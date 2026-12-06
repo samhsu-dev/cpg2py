@@ -75,6 +75,8 @@ test_storage_remove_node_removes_incident_edges:
 test_storage_remove_node_leaves_no_dead_edge_in_other_endpoint:
     No remaining node lists an out-edge, in-edge or self-loop of the
     removed node.
+test_storage_remove_node_keeps_unrelated_edge_of_other_endpoint:
+    The other endpoint still lists its edge to a third node.
 test_storage_remove_edge_existing_edge_updates_incidence:
     remove_edge removes the edge from both endpoints.
 test_storage_remove_edge_missing_edge_returns_false:
@@ -566,6 +568,20 @@ def test_storage_remove_node_leaves_no_dead_edge_in_other_endpoint(
         assert list(storage.in_edges(node)) == []
         assert list(storage.successors(node)) == []
         assert list(storage.predecessors(node)) == []
+
+
+def test_storage_remove_node_keeps_unrelated_edge_of_other_endpoint(
+    storage: Storage,
+) -> None:
+    for node in ("1", "2", "3"):
+        storage.add_node(node)
+    storage.add_edge(("1", "2", "T"))
+    storage.add_edge(("3", "2", "U"))
+
+    storage.remove_node("1")
+
+    assert list(storage.in_edges("2")) == [("3", "2", "U")]
+    assert list(storage.out_edges("3")) == [("3", "2", "U")]
 
 
 def test_storage_remove_edge_existing_edge_updates_incidence(
