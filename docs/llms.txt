@@ -1,0 +1,30 @@
+# cpg2py
+
+> Load a Joern code property graph (CPG) from its CSV export into memory and query its nodes, edges and traversals from Python.
+
+`cpg_graph` reads the tab-separated node and edge CSV files into a `Storage` and returns a `CpgGraph`. `CpgGraph` returns `CpgNode` and `CpgEdge` objects with typed accessors for Joern properties. `Storage` saves and loads the graph as JSON, and the base classes `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier` build queriers for other graph schemas.
+
+## Instructions for Agents
+
+- Import every name from the top-level package `cpg2py`; never import from `cpg2py._abc`, `cpg2py._cpg` or `cpg2py._loaders`.
+- Call `cpg_graph(node_csv, edge_csv)` with `pathlib.Path` arguments to load a Joern export.
+- Pass node identifiers as `str` values, such as `graph.node("2")`.
+- Catch `NodeNotFoundError` around `CpgGraph.node`, `EdgeNotFoundError` around `CpgGraph.edge` and `TopFileNotFoundError` around `CpgGraph.topfile_node`.
+- Compare `CpgEdge.type` or `CpgEdge.edge_type` with the strings `"PARENT_OF"`, `"FLOWS_TO"`, `"ENTRY"` and `"EXIT"`.
+- Call `CpgGraph.topfile_node.cache_clear()` after changing the storage of a graph whose `topfile_node` was called.
+- Set the `type` edge property to the edge type when building edges with `Storage.add_edge`; `CpgGraph.children`, `parent`, `flow_to`, `flow_from` and `topfile_node` follow only edges with that property.
+- Never call `Storage.remove_node` on a node with edges; call `Storage.remove_edge` on each of its edges first.
+- Never use the edge CSV headers `start:str`, `end:str` or `type:str`; use `start`, `end` and `type`.
+- Name the first parameter of an `AbcGraphQuerier.node` override `whose_id_is`.
+
+## Modules
+
+- [CPG graph](llms/cpg-graph.md): Load Joern CSV files and query `CpgGraph`, `CpgNode` and `CpgEdge`.
+- [Storage](llms/storage.md): Build, change, save and load the in-memory graph `Storage`.
+- [Extending](llms/extending.md): Subclass the querier base classes for another graph schema.
+
+## Optional
+
+- [Full documentation](llms/full.txt): `llms.txt` and every module page in one file.
+- [Domain model](model.md): Entities, invariants and the CSV and JSON mappings.
+- [Glossary](glossary-graph.md): Definitions of graph, storage and querier terms.

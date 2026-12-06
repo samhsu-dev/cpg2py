@@ -1,132 +1,94 @@
 # cpg2py
 
-Python graph query engine for Code Property Graphs from Joern CSV exports. Directed multi-graph with generic ABCs for custom node/edge/graph types.
+[![PyPI](https://img.shields.io/pypi/v/cpg2py)](https://pypi.org/project/cpg2py/)
+[![Python](https://img.shields.io/pypi/pyversions/cpg2py)](https://pypi.org/project/cpg2py/)
+[![License](https://img.shields.io/github/license/samhsu-dev/cpg2py)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/samhsu-dev/cpg2py)](https://github.com/samhsu-dev/cpg2py)
+[![Repo size](https://img.shields.io/github/repo-size/samhsu-dev/cpg2py)](https://github.com/samhsu-dev/cpg2py)
 
-**Features**: Load from `nodes.csv` + `rels.csv`; query/update nodes and edges (`get_property`, `set_property`, `set_properties`); traverse succ/prev/children/parent/flow_to/flow_from; JSON persistence (`save_json`, `load_json`, `storage_from_json`). Concrete types: `CpgGraph`, `CpgNode`, `CpgEdge`.
+> **cpg2py**: [code property graph](docs/glossary-graph.md#code-property-graph-cpg) (CPG) to Python.
 
----
+Load [Joern](https://joern.io/) code property graph CSV exports into Python and query nodes, edges and traversals.
 
-## Installation
+## Install
+
+Prerequisites: Python 3.8 or later and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-pip install cpg2py
+uv add cpg2py
 ```
-
-From source (e.g. with [uv](https://github.com/astral-sh/uv)):
-
-```bash
-git clone https://github.com/samhsu-dev/cpg2py.git && cd cpg2py
-uv sync --dev
-uv run pytest tests/
-```
-
----
-
-## Input format
-
-- **nodes.csv**: tab-delimited; must include node id (e.g. `id:int` or `id`). Other columns become node properties.
-- **rels.csv**: tab-delimited; columns `start`, `end`, `type` (or `start:str`, `end:str`, `type:str`).
-
----
 
 ## Usage
 
-**Load from CSV**
+Tab-separated Joern export, `nodes.csv` and `rels.csv`:
+
+```text
+id:int	name	type	flags:string_array	lineno:int
+1	f.php	File	TOPLEVEL_FILE	1
+2	main	AST_FUNC_DECL		3
+3	x	AST_VAR		4
+```
+
+```text
+start	end	type	var
+1	2	PARENT_OF	
+2	3	PARENT_OF	
+3	2	FLOWS_TO	x
+```
 
 ```python
 from pathlib import Path
-from cpg2py import cpg_graph, CpgGraph, CpgNode, CpgEdge
 
-graph: CpgGraph = cpg_graph(Path("nodes.csv"), Path("rels.csv"))
+from cpg2py import cpg_graph
+
+graph = cpg_graph(Path("nodes.csv"), Path("rels.csv"))
+func = graph.node("2")
+print(func.name, func.line_num)
+print([child.name for child in graph.children(func)])
+print([node.id for node in graph.flow_to(graph.node("3"))])
+print(graph.topfile_node("3").name)
 ```
 
-**Nodes and edges** (edge identified by `(from_id, to_id, edge_type)`; `edge_type` is string)
-
-```python
-node: CpgNode = graph.node("2")
-node.name
-node.set_property("name", "x")
-node.set_properties({"k": "v"})
-
-edge: CpgEdge = graph.edge("2", "3", "ENTRY")
-edge.from_nid, edge.to_nid, edge.type
-edge.set_property("weight", 0.5)
+```text
+main 3
+['x']
+['2']
+f.php
 ```
 
-**Traversal**
+## API
 
-```python
-graph.succ(node)  # successors
-graph.prev(node)  # predecessors
-graph.children(node)
-graph.parent(node)
-graph.flow_to(node)
-graph.flow_from(node)
-graph.topfile_node("5")  # top-level file node for given node ID
-```
+All names are imported from `cpg2py`.
 
-**Filtered iteration** (optional predicate)
+| Name | Signature or role |
+|------|-------------------|
+| `cpg_graph` | `cpg_graph(node_csv: Path, edge_csv: Path, verbose: bool = False) -> CpgGraph` — loads a Joern CSV export |
+| `storage_from_json` | `storage_from_json(path: Path \| str) -> Storage` — loads a graph saved by `Storage.save_json` |
+| `CpgGraph` | `CpgGraph(target: Storage)` — `node`, `edge`, `nodes`, `first_node`, `edges`, `succ`, `prev`, `children`, `parent`, `flow_to`, `flow_from`, `descendants`, `ancestors`, `topfile_node` |
+| `CpgNode` | node view — `id`, `code`, `label`, `flags`, `line_num`, `children_num`, `func_id`, `class_name`, `namespace`, `name`, `end_num`, `comment`, `type` |
+| `CpgEdge` | edge view — `id`, `start`, `end`, `type`, `var`, `from_nid`, `to_nid`, `edge_type` |
+| `Storage` | `Storage()` — in-memory directed multigraph with node and edge properties; `save_json`, `load_json` |
+| `AbcGraphQuerier`, `AbcNodeQuerier`, `AbcEdgeQuerier` | base classes for queriers of other graph schemas |
+| `CPGError` | base exception; `NodeNotFoundError`, `EdgeNotFoundError`, `TopFileNotFoundError` extend it |
 
-```python
-graph.nodes(lambda n: n.type == "Function")
-graph.edges(lambda e: e.edge_type == "FLOWS_TO")
-graph.succ(node, who_satisifies=lambda e: e.edge_type == "PARENT_OF")
-graph.descendants(node, condition=...)
-graph.ancestors(node, condition=...)
-```
+Full API: [docs/design-cpg.md](docs/design-cpg.md), [docs/design-storage.md](docs/design-storage.md), [docs/design-querier.md](docs/design-querier.md).
 
-**JSON persistence**
+## Contributing
 
-```python
-graph.storage.save_json("graph.json")
+Development setup and checks: [docs/impl.md](docs/impl.md).
 
-storage = Storage()
-storage.load_json("graph.json")
-graph2 = CpgGraph(storage)
+## Documentation
 
-# or
-storage = storage_from_json(Path("graph.json"))
-```
+- [docs/concept.md](docs/concept.md) — problem, scope, core concepts and usage scenarios.
+- [docs/model.md](docs/model.md) — graph invariants and the CSV and JSON file mappings.
+- [docs/design-storage.md](docs/design-storage.md) — `Storage` and JSON persistence.
+- [docs/design-querier.md](docs/design-querier.md) — querier base classes, traversal semantics and exceptions.
+- [docs/design-cpg.md](docs/design-cpg.md) — `CpgGraph`, `CpgNode`, `CpgEdge` and the CSV loader.
 
-JSON schema: `{"nodes": { "<id>": { "<key>": <value>, ... }, ... }, "edges": [ {"from": str, "to": str, "type": str, "props": {...} }, ... ]}`. See [design.md](docs/design.md).
+## For Agents
 
----
-
-## Extending (ABCs)
-
-Implement `AbcGraphQuerier[MyNode, MyEdge]`, `AbcNodeQuerier`, `AbcEdgeQuerier`; inject `Storage`. Full interface and contracts: [docs/design.md](docs/design.md).
-
-Minimal custom graph:
-
-```python
-from cpg2py import AbcGraphQuerier, AbcNodeQuerier, AbcEdgeQuerier, Storage
-from typing import Optional
-
-
-class MyNode(AbcNodeQuerier):
-    pass
-
-
-class MyEdge(AbcEdgeQuerier):
-    pass
-
-
-class MyGraph(AbcGraphQuerier[MyNode, MyEdge]):
-    def node(self, whose_id_is: str) -> Optional[MyNode]:
-        return MyNode(self.storage, whose_id_is)
-
-    def edge(self, fid: str, tid: str, eid: str) -> Optional[MyEdge]:
-        return MyEdge(self.storage, fid, tid, eid)
-
-
-g = MyGraph(Storage())
-```
-
----
-
-Interface specifications (classes, methods, signatures, validation): [docs/design.md](docs/design.md).
-
----
+Agent-consumable documentation index at [`docs/llms.txt`](docs/llms.txt) (llmstxt.org format).
 
 ## License
-MIT.
+
+[MIT](LICENSE)
