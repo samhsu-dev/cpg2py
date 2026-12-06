@@ -28,7 +28,7 @@ Structure:
 - **`add_node(nid: str) -> bool`** — Adds a node; `False` when it exists.
 - **`add_edge(eid: tuple[str, str, str]) -> bool`** — Adds the edge `(from, to, type)`; `False` when it exists or an endpoint is missing.
 - **`contains_node(nid: str) -> bool`** / **`contains_edge(eid: tuple[str, str, str]) -> bool`** — Tests membership.
-- **`remove_node(nid: str) -> bool`** / **`remove_edge(eid: tuple[str, str, str]) -> bool`** — Removes the element; `False` when it is absent.
+- **`remove_node(nid: str) -> bool`** / **`remove_edge(eid: tuple[str, str, str]) -> bool`** — Removes the element; `remove_node` also removes every edge of the node. Returns `False` when the element is absent.
 - **`get_nodes() -> Iterable[str]`** / **`get_edges() -> Iterable[tuple[str, str, str]]`** — Returns every node identifier / edge identifier in insertion order.
 - **`out_edges(nid: str)`** / **`in_edges(nid: str)`** — Yields the outgoing / incoming edge identifiers of a node.
 - **`successors(nid: str)`** / **`predecessors(nid: str)`** — Yields the targets of outgoing / sources of incoming edges.
@@ -64,7 +64,6 @@ JSON file layout read and written by `save_json` and `load_json`:
 
 - Every node identifier, edge identifier component and property key is converted to `str`.
 - `get_nodes`, `get_edges`, `get_node_props` and `get_edge_props` return live objects; adding or removing nodes or edges while iterating raises `RuntimeError`, and changing a returned dictionary changes the storage.
-- `remove_node` leaves its edges listed at their other endpoint; call `remove_edge` on each incident edge before `remove_node`.
 - A self-loop edge appears twice in `out_edges` and `in_edges`.
 - `load_json` raising `KeyError` leaves the storage partly loaded.
 - `load_json` creates a node with no properties for an edge endpoint missing from `"nodes"`.

@@ -170,13 +170,20 @@ class Storage:
         return self.__edges.keys()
 
     def remove_node(self, nid: str) -> bool:
-        """Remove a node from the graph."""
+        """Remove a node and every edge whose source or target it is.
+
+        Each removed edge also leaves the incidence list of its other
+        endpoint.
+        """
         nid = str(nid)
         if nid not in self.__nodes:
             return False
         self.__nodes.pop(nid)
-        for eid in self.__struct.pop(nid, []):
+        # A self-loop is listed twice; dict.fromkeys keeps one of each.
+        for eid in dict.fromkeys(self.__struct.pop(nid, [])):
             self.__edges.pop(eid, None)
+            for end in {eid[0], eid[1]} - {nid}:
+                self.__struct[end].remove(eid)
         return True
 
     def remove_edge(self, eid: tuple[str, str, str]) -> bool:

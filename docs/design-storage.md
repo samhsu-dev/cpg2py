@@ -34,7 +34,7 @@ Structure methods:
 - **`predecessors(nid: str) -> Iterable[str]`** — yields the source of each edge `in_edges` yields.
 - **`get_nodes() -> Iterable[str]`** — returns a live view of the node identifiers in insertion order; adding or removing a node while iterating it raises `RuntimeError`.
 - **`get_edges() -> Iterable[tuple[str, str, str]]`** — returns a live view of the edge identifiers in insertion order, with the same restriction.
-- **`remove_node(nid: str) -> bool`** — removes the node, its property dictionary and every edge in its incidence list from the edge map; returns `False` when the node is absent.
+- **`remove_node(nid: str) -> bool`** — removes the node, its property dictionary and every edge in its incidence list, from the edge map and from the incidence list of the edge's other endpoint; returns `False` when the node is absent.
 - **`remove_edge(eid: tuple[str, str, str]) -> bool`** — removes the edge from the edge map and from the incidence lists of its source and target; returns `False` when the edge is absent.
 
 Property methods:
@@ -80,6 +80,5 @@ print([n.id for n in graph.children(graph.node("1"))])  # ['2']
 
 ## Open Gaps
 
-- `Storage.remove_node` leaves the removed edges in the incidence list of their other endpoint, against the [model.md](model.md) invariant that every listed incident edge exists. `in_edges`, `out_edges`, `successors` and `predecessors` of that endpoint still yield them, and `CpgGraph.succ` and `CpgGraph.prev` raise `EdgeNotFoundError` on them.
 - Should a self-loop edge appear once in `out_edges` and `in_edges`? `add_edge` appends it twice to the incidence list of its node, so each method yields it twice.
 - Should `load_json` leave the storage unchanged when it raises `KeyError`? It clears the storage before it reads the edges, so a malformed edge object leaves the nodes and the edges read before it.

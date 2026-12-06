@@ -73,7 +73,8 @@ test_storage_remove_node_missing_node_returns_false:
 test_storage_remove_node_removes_incident_edges:
     The edges of a removed node leave the storage.
 test_storage_remove_node_leaves_no_dead_edge_in_other_endpoint:
-    The other endpoint lists no edge of the removed node.
+    No remaining node lists an out-edge, in-edge or self-loop of the
+    removed node.
 test_storage_remove_edge_existing_edge_updates_incidence:
     remove_edge removes the edge from both endpoints.
 test_storage_remove_edge_missing_edge_returns_false:
@@ -542,18 +543,29 @@ def test_storage_remove_node_removes_incident_edges(
     assert storage_with_single_edge.contains_edge(("1", "2", "T")) is False
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="remove_node leaves the removed edges in the incidence "
-    "list of the other endpoint (model: Invariants)",
+@pytest.mark.parametrize(
+    "edges,removed",
+    [
+        ([("1", "2", "T")], "1"),  # out-edge of the removed node
+        ([("1", "2", "T")], "2"),  # in-edge of the removed node
+        ([("1", "1", "L"), ("1", "2", "T")], "1"),  # self-loop and out-edge
+    ],
 )
 def test_storage_remove_node_leaves_no_dead_edge_in_other_endpoint(
-    storage_with_single_edge: Storage,
+    storage: Storage, edges: list[tuple[str, str, str]], removed: str
 ) -> None:
-    storage_with_single_edge.remove_node("1")
+    for node in ("1", "2"):
+        storage.add_node(node)
+    for eid in edges:
+        storage.add_edge(eid)
 
-    assert list(storage_with_single_edge.in_edges("2")) == []
-    assert list(storage_with_single_edge.predecessors("2")) == []
+    storage.remove_node(removed)
+
+    for node in storage.get_nodes():
+        assert list(storage.out_edges(node)) == []
+        assert list(storage.in_edges(node)) == []
+        assert list(storage.successors(node)) == []
+        assert list(storage.predecessors(node)) == []
 
 
 def test_storage_remove_edge_existing_edge_updates_incidence(
