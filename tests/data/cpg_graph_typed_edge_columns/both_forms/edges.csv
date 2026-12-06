@@ -1,0 +1,2 @@
+start	start:str	end	end:str	type	type:str
+1	9	2	9	PARENT_OF	OTHER

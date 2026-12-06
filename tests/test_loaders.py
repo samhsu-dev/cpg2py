@@ -18,7 +18,7 @@ test_cpg_graph_missing_file_raises_os_error:
     An absent node file or edge file raises OSError.
 test_cpg_graph_typed_edge_columns_reads_endpoints:
     start, end and type name the edge, each by its plain header or
-    else by its :str header.
+    else by its :str header; with both, the plain header wins.
 """
 
 from __future__ import annotations
@@ -217,6 +217,8 @@ def test_cpg_graph_missing_file_raises_os_error(
         "plain_headers",  # start, end, type
         "str_headers",  # start:str, end:str, type:str
         "no_edge_columns",  # neither header: each part is "None"
+        "both_forms",  # plain and :str header per column: plain wins
+        "mixed_forms",  # start and type plain, end:str
     ],
 )
 def test_cpg_graph_typed_edge_columns_reads_endpoints(
