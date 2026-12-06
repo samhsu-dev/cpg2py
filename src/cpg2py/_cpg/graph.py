@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import functools
-from typing import Callable, Iterable
+from collections.abc import Iterable
+from typing import Callable
 
 from .._abc import AbcGraphQuerier, Storage
 from .._abc.graph import _always_true
@@ -28,7 +29,7 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
     def __init__(self, target: Storage) -> None:
         super().__init__(target)
 
-    def node(self, whose_id_is: str) -> CpgNode | None:
+    def node(self, whose_id_is: str) -> CpgNode:
         """
         Returns a node by its ID.
 
@@ -51,7 +52,7 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
             )
             raise NodeNotFoundError(whose_id_is) from e
 
-    def edge(self, fid: str, tid: str, eid: str) -> CpgEdge | None:
+    def edge(self, fid: str, tid: str, eid: str) -> CpgEdge:
         """
         Returns an edge by its source, target, and edge type.
 

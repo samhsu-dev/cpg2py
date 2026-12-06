@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import abc
 from collections import deque
-from typing import Callable, Generic, Iterable, TypeVar
+from collections.abc import Iterable
+from typing import Callable, Generic, TypeVar
 
 from .edge import AbcEdgeQuerier
 from .node import AbcNodeQuerier
@@ -12,6 +13,8 @@ from .storage import Storage
 # Used as Generic params so type checkers infer node/edge types at call sites.
 _GenericNode = TypeVar("_GenericNode", bound=AbcNodeQuerier)
 _GenericEdge = TypeVar("_GenericEdge", bound=AbcEdgeQuerier)
+_NodeCondition = Callable[[_GenericNode], bool]
+_EdgeCondition = Callable[[_GenericEdge], bool]
 
 
 def _always_true(_: object) -> bool:
@@ -38,8 +41,8 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         _GenericEdge: The concrete edge type returned by edge() and used in conditions
     """
 
-    NodeCondition = Callable[[_GenericNode], bool]
-    EdgeCondition = Callable[[_GenericEdge], bool]
+    NodeCondition = _NodeCondition
+    EdgeCondition = _EdgeCondition
 
     def __init__(self, target: Storage, maxdepth: int = -1) -> None:
         """
@@ -92,7 +95,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
 
     def nodes(
         self,
-        who_satisifies: Callable[[_GenericNode], bool] = _always_true,
+        who_satisifies: _NodeCondition[_GenericNode] = _always_true,
     ) -> Iterable[_GenericNode]:
         """
         Returns all nodes matching the condition.
@@ -110,7 +113,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
 
     def first_node(
         self,
-        who_satisifies: NodeCondition = _always_true,
+        who_satisifies: _NodeCondition[_GenericNode] = _always_true,
     ) -> _GenericNode | None:
         """
         Returns the first node matching the condition.
@@ -121,11 +124,11 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Returns:
             First matching node, or None if no match
         """
-        return next(self.nodes(who_satisifies), None)
+        return next(iter(self.nodes(who_satisifies)), None)
 
     def edges(
         self,
-        who_satisifies: EdgeCondition = _always_true,
+        who_satisifies: _EdgeCondition[_GenericEdge] = _always_true,
     ) -> Iterable[_GenericEdge]:
         """
         Returns all edges matching the condition.
@@ -144,7 +147,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
     def succ(
         self,
         of: _GenericNode,
-        who_satisifies: EdgeCondition = _always_true,
+        who_satisifies: _EdgeCondition[_GenericEdge] = _always_true,
     ) -> Iterable[_GenericNode]:
         """
         Returns successor nodes connected to the input node.
@@ -166,7 +169,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
     def prev(
         self,
         of: _GenericNode,
-        who_satisifies: EdgeCondition = _always_true,
+        who_satisifies: _EdgeCondition[_GenericEdge] = _always_true,
     ) -> Iterable[_GenericNode]:
         """
         Returns predecessor nodes connected to the input node.
@@ -188,7 +191,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
     def __bfs_search(
         self,
         root: _GenericNode,
-        condition: EdgeCondition,
+        condition: _EdgeCondition[_GenericEdge],
         reverse: bool,
     ) -> Iterable[_GenericNode]:
         """
@@ -205,7 +208,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         if root is None:
             return
         visited_nids: list[str] = []
-        nodes_queue: deque[_GenericNode] = deque([root, None])
+        nodes_queue: deque[_GenericNode | None] = deque([root, None])
         depth = self.__maxdepth
         while depth != 0 and len(nodes_queue) > 1:
             cur_node = nodes_queue.popleft()
@@ -225,7 +228,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
     def descendants(
         self,
         src: _GenericNode,
-        condition: EdgeCondition = _always_true,
+        condition: _EdgeCondition[_GenericEdge] = _always_true,
     ) -> Iterable[_GenericNode]:
         """
         Returns descendants from src node by BFS order (src node not included).
@@ -242,7 +245,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
     def ancestors(
         self,
         src: _GenericNode,
-        condition: EdgeCondition = _always_true,
+        condition: _EdgeCondition[_GenericEdge] = _always_true,
     ) -> Iterable[_GenericNode]:
         """
         Returns ancestors from src node by BFS order (src node not included).

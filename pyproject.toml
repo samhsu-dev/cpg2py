@@ -50,6 +50,10 @@ markers = [
 ]
 filterwarnings = ["error", "ignore::DeprecationWarning"]
 
+[tool.mypy]
+strict = true
+files = ["src"]
+
 [tool.ruff]
 line-length = 88
 
