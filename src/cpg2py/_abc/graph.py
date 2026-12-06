@@ -9,8 +9,8 @@ from .edge import AbcEdgeQuerier
 from .node import AbcNodeQuerier
 from .storage import Storage
 
-# Type variables for concrete implementations (invariant).
-# Used as Generic params so type checkers infer node/edge types at call sites.
+# Invariant type variables of the concrete node and edge classes; as
+# Generic parameters they let type checkers infer them at call sites.
 _GenericNode = TypeVar("_GenericNode", bound=AbcNodeQuerier)
 _GenericEdge = TypeVar("_GenericEdge", bound=AbcEdgeQuerier)
 _NodeCondition = Callable[[_GenericNode], bool]
@@ -23,42 +23,44 @@ def _always_true(_: object) -> bool:
 
 
 class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
-    """
-    Abstract base class for graph query operations.
+    """Base class for node and edge queries and graph traversal.
 
-    Provides interface for querying nodes, edges, and traversing graph structures.
-
-    This is a generic class that allows type-safe operations based on the concrete
-    node and edge types. When you create a concrete implementation, specify the
-    node and edge types:
+    The class is generic in its node and edge types; a concrete
+    implementation names them, and every query returns those types:
 
     Example:
         class MyGraph(AbcGraphQuerier[MyNode, MyEdge]):
             ...
 
     Type Parameters:
-        _GenericNode: The concrete node type returned by node() and related methods
-        _GenericEdge: The concrete edge type returned by edge() and used in conditions
+        _GenericNode: Node type returned by node() and related methods.
+        _GenericEdge: Edge type returned by edge() and passed to edge
+            conditions.
+
+    Attributes:
+        NodeCondition: Generic alias of a node predicate,
+            Callable[[node], bool].
+        EdgeCondition: Generic alias of an edge predicate,
+            Callable[[edge], bool].
+        storage: Storage the querier reads.
     """
 
     NodeCondition = _NodeCondition
     EdgeCondition = _EdgeCondition
 
     def __init__(self, target: Storage, maxdepth: int = -1) -> None:
-        """
-        Initializes a graph querier.
+        """Initialize a graph querier.
 
         Args:
             target: Storage instance containing the graph
-            maxdepth: Maximum depth for traversal operations (-1 for unlimited)
+            maxdepth: Maximum traversal depth, or -1 for no limit
         """
         self.__graph: Storage = target
         self.__maxdepth: int = maxdepth
 
     @property
     def storage(self) -> Storage:
-        """
-        Returns the underlying storage instance.
+        """Return the underlying storage instance.
 
         Returns:
             Storage instance
@@ -67,8 +69,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
 
     @abc.abstractmethod
     def node(self, whose_id_is: str) -> _GenericNode | None:
-        """
-        Returns a node by its ID.
+        """Return a node by its ID.
 
         Args:
             whose_id_is: Node ID to look up
@@ -80,8 +81,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
 
     @abc.abstractmethod
     def edge(self, fid: str, tid: str, eid: str) -> _GenericEdge | None:
-        """
-        Returns an edge by its source, target, and edge type.
+        """Return an edge by its source, target, and edge type.
 
         Args:
             fid: Source node ID
@@ -97,8 +97,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         self,
         who_satisifies: _NodeCondition[_GenericNode] = _always_true,
     ) -> Iterable[_GenericNode]:
-        """
-        Returns all nodes matching the condition.
+        """Return all nodes matching the condition.
 
         Args:
             who_satisifies: Node condition filter
@@ -115,8 +114,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         self,
         who_satisifies: _NodeCondition[_GenericNode] = _always_true,
     ) -> _GenericNode | None:
-        """
-        Returns the first node matching the condition.
+        """Return the first node matching the condition.
 
         Args:
             who_satisifies: Node condition filter
@@ -130,8 +128,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         self,
         who_satisifies: _EdgeCondition[_GenericEdge] = _always_true,
     ) -> Iterable[_GenericEdge]:
-        """
-        Returns all edges matching the condition.
+        """Return all edges matching the condition.
 
         Args:
             who_satisifies: Edge condition filter
@@ -149,8 +146,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         of: _GenericNode,
         who_satisifies: _EdgeCondition[_GenericEdge] = _always_true,
     ) -> Iterable[_GenericNode]:
-        """
-        Returns successor nodes connected to the input node.
+        """Return successor nodes connected to the input node.
 
         Args:
             of: Source node
@@ -171,8 +167,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         of: _GenericNode,
         who_satisifies: _EdgeCondition[_GenericEdge] = _always_true,
     ) -> Iterable[_GenericNode]:
-        """
-        Returns predecessor nodes connected to the input node.
+        """Return predecessor nodes connected to the input node.
 
         Args:
             of: Target node
@@ -194,8 +189,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         condition: _EdgeCondition[_GenericEdge],
         reverse: bool,
     ) -> Iterable[_GenericNode]:
-        """
-        Returns nodes from src node by BFS order (src node not included).
+        """Return the nodes reachable from root in BFS order, not root.
 
         Args:
             root: Starting node
@@ -230,8 +224,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         src: _GenericNode,
         condition: _EdgeCondition[_GenericEdge] = _always_true,
     ) -> Iterable[_GenericNode]:
-        """
-        Returns descendants from src node by BFS order (src node not included).
+        """Return the descendants of src in BFS order, src excluded.
 
         Args:
             src: Source node
@@ -247,8 +240,7 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         src: _GenericNode,
         condition: _EdgeCondition[_GenericEdge] = _always_true,
     ) -> Iterable[_GenericNode]:
-        """
-        Returns ancestors from src node by BFS order (src node not included).
+        """Return the ancestors of src in BFS order, src excluded.
 
         Args:
             src: Source node

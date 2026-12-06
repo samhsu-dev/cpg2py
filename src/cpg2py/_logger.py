@@ -1,6 +1,4 @@
-"""
-Logging configuration for cpg2py package.
-"""
+"""Logger of the cpg2py package and its level setting."""
 
 from __future__ import annotations
 
@@ -11,8 +9,7 @@ _logger: logging.Logger | None = None
 
 
 def get_logger(name: str | None = None) -> logging.Logger:
-    """
-    Returns a logger instance for the specified module.
+    """Return a logger instance for the specified module.
 
     Args:
         name: Module name (defaults to 'cpg2py')
@@ -43,8 +40,7 @@ def get_logger(name: str | None = None) -> logging.Logger:
 
 
 def set_log_level(level: int) -> None:
-    """
-    Sets the logging level for the cpg2py logger.
+    """Set the logging level for the cpg2py logger.
 
     Args:
         level: Logging level (e.g., logging.DEBUG, logging.INFO,

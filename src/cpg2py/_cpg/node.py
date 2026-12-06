@@ -4,7 +4,29 @@ from .._abc import AbcNodeQuerier
 
 
 class CpgNode(AbcNodeQuerier):
-    """Concrete node implementation with CPG-specific property accessors."""
+    """Node of a code property graph with accessors for its columns.
+
+    An accessor that names several columns returns the first present
+    one.
+    An integer accessor returns None when the column is absent or not a
+    decimal number.
+
+    Attributes:
+        id: Node identifier, the same as node_id.
+        code: Column "code".
+        label: Column "labels:label" or "labels".
+        flags: Column "flags:string_array", "flags:string[]" or "flags"
+            split at spaces; empty when absent.
+        line_num: Column "lineno:int" or "lineno" as an integer.
+        children_num: Column "childnum:int" or "childnum" as an integer.
+        func_id: Column "funcid:int" or "funcid" as an integer.
+        class_name: Column "classname".
+        namespace: Column "namespace".
+        name: Column "name".
+        end_num: Column "endlineno:int" or "endlineno" as an integer.
+        comment: Column "doccomment".
+        type: Column "type".
+    """
 
     @property
     def id(self) -> str:

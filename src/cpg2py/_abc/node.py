@@ -7,14 +7,18 @@ from .._exceptions import NodeNotFoundError
 from .storage import Storage
 
 
-class AbcNodeQuerier(abc.ABC):  # noqa: B024 - subclasses instantiate it as is
-    """
-    Abstract base class for node property access, queries, and updates.
+# B024: subclasses need not override any method, so none is abstract.
+class AbcNodeQuerier(abc.ABC):  # noqa: B024
+    """Base class for node property access, queries, and updates.
+
+    Attributes:
+        node_id: Identifier of the node; the constructor checks that the
+            storage contains it.
+        properties: Property dictionary of the node, or None if absent.
     """
 
     def __init__(self, graph: Storage, nid: str) -> None:
-        """
-        Initializes node querier and validates node existence.
+        """Initialize node querier and validates node existence.
 
         Args:
             graph: Storage instance containing the graph.
@@ -30,17 +34,16 @@ class AbcNodeQuerier(abc.ABC):  # noqa: B024 - subclasses instantiate it as is
 
     @property
     def node_id(self) -> str:
-        """Returns the node identifier."""
+        """Return the node identifier."""
         return self.__nid
 
     @property
     def properties(self) -> dict[str, Any] | None:
-        """Returns all node properties dictionary, or None if not found."""
+        """Return the node property dictionary, or None if absent."""
         return self.__graph.get_node_props(self.__nid)
 
     def get_property(self, *prop_names: str) -> Any | None:
-        """
-        Returns first found property value trying multiple name alternatives.
+        """Return the first non-None value of the given property names.
 
         Args:
             prop_names: Property name alternatives to try.
@@ -54,8 +57,7 @@ class AbcNodeQuerier(abc.ABC):  # noqa: B024 - subclasses instantiate it as is
         return next((value for value in prop_values if value is not None), None)
 
     def set_property(self, key: str, value: Any) -> bool:
-        """
-        Sets single node property value.
+        """Set single node property value.
 
         Args:
             key: Property key.
@@ -67,13 +69,13 @@ class AbcNodeQuerier(abc.ABC):  # noqa: B024 - subclasses instantiate it as is
         return self.__graph.set_node_prop(self.__nid, key, value)
 
     def set_properties(self, props: dict[str, Any]) -> bool:
-        """
-        Updates multiple node properties at once.
+        """Update multiple node properties at once.
 
         Args:
             props: Dictionary of property key-value pairs.
 
         Returns:
-            True if properties were updated, False if node does not exist.
+            True if the properties were updated, False if the node
+            does not exist.
         """
         return self.__graph.set_node_props(self.__nid, props)

@@ -1,14 +1,18 @@
-"""Custom exceptions for cpg2py package."""
+"""Exceptions that cpg2py raises."""
 
 from __future__ import annotations
 
 
 class CPGError(Exception):
-    """Base exception for all CPG-related errors."""
+    """Base class of every cpg2py exception."""
 
 
 class NodeNotFoundError(CPGError):
-    """Raised when node identifier does not exist in storage."""
+    """Raised when a node identifier does not exist in storage.
+
+    Attributes:
+        node_id: The missing node identifier.
+    """
 
     def __init__(self, node_id: str, message: str | None = None) -> None:
         self.node_id = node_id
@@ -18,7 +22,13 @@ class NodeNotFoundError(CPGError):
 
 
 class EdgeNotFoundError(CPGError):
-    """Raised when edge identifier tuple does not exist in storage."""
+    """Raised when an edge identifier does not exist in storage.
+
+    Attributes:
+        from_id: Source node identifier of the missing edge.
+        to_id: Target node identifier of the missing edge.
+        edge_type: Type of the missing edge.
+    """
 
     def __init__(
         self, from_id: str, to_id: str, edge_type: str, message: str | None = None
@@ -35,7 +45,11 @@ class EdgeNotFoundError(CPGError):
 
 
 class TopFileNotFoundError(CPGError):
-    """Raised when top file node cannot be found during upward traversal."""
+    """Raised when no file node is found above a node.
+
+    Attributes:
+        node_id: Identifier of the node whose top file node is missing.
+    """
 
     def __init__(self, node_id: str, message: str | None = None) -> None:
         self.node_id = node_id

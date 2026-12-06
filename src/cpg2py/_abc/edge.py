@@ -7,14 +7,21 @@ from .._exceptions import EdgeNotFoundError
 from .storage import Storage
 
 
-class AbcEdgeQuerier(abc.ABC):  # noqa: B024 - subclasses instantiate it as is
-    """
-    Abstract base class for edge property access, queries, and updates.
+# B024: subclasses need not override any method, so none is abstract.
+class AbcEdgeQuerier(abc.ABC):  # noqa: B024
+    """Base class for edge property access, queries, and updates.
+
+    Attributes:
+        edge_id: Identifier (from_nid, to_nid, edge_type) of the edge;
+            the constructor checks that the storage contains it.
+        from_nid: Source node identifier.
+        to_nid: Target node identifier.
+        edge_type: Edge type string.
+        properties: Property dictionary of the edge, or None if absent.
     """
 
     def __init__(self, graph: Storage, f_nid: str, t_nid: str, e_type: str) -> None:
-        """
-        Initializes edge querier and validates edge existence.
+        """Initialize edge querier and validates edge existence.
 
         Args:
             graph: Storage instance containing the graph.
@@ -32,34 +39,31 @@ class AbcEdgeQuerier(abc.ABC):  # noqa: B024 - subclasses instantiate it as is
 
     @property
     def edge_id(self) -> tuple[str, str, str]:
-        """
-        Returns the edge identifier tuple (from_nid, to_nid, edge_type).
-        """
+        """Return the edge identifier (from_nid, to_nid, edge_type)."""
         return self.__edge_id
 
     @property
     def from_nid(self) -> str:
-        """Returns the source node identifier."""
+        """Return the source node identifier."""
         return self.__edge_id[0]
 
     @property
     def to_nid(self) -> str:
-        """Returns the target node identifier."""
+        """Return the target node identifier."""
         return self.__edge_id[1]
 
     @property
     def edge_type(self) -> str:
-        """Returns the edge type string."""
+        """Return the edge type string."""
         return self.__edge_id[2]
 
     @property
     def properties(self) -> dict[str, Any] | None:
-        """Returns all edge properties dictionary, or None if not found."""
+        """Return the edge property dictionary, or None if absent."""
         return self.__graph.get_edge_props(self.__edge_id)
 
     def get_property(self, *prop_names: str) -> Any | None:
-        """
-        Returns first found property value trying multiple name alternatives.
+        """Return the first non-None value of the given property names.
 
         Args:
             prop_names: Property name alternatives to try.
@@ -73,8 +77,7 @@ class AbcEdgeQuerier(abc.ABC):  # noqa: B024 - subclasses instantiate it as is
         return next((value for value in prop_values if value is not None), None)
 
     def set_property(self, key: str, value: Any) -> bool:
-        """
-        Sets single edge property value.
+        """Set single edge property value.
 
         Args:
             key: Property key.
@@ -86,13 +89,13 @@ class AbcEdgeQuerier(abc.ABC):  # noqa: B024 - subclasses instantiate it as is
         return self.__graph.set_edge_prop(self.__edge_id, key, value)
 
     def set_properties(self, props: dict[str, Any]) -> bool:
-        """
-        Updates multiple edge properties at once.
+        """Update multiple edge properties at once.
 
         Args:
             props: Dictionary of property key-value pairs.
 
         Returns:
-            True if properties were updated, False if edge does not exist.
+            True if the properties were updated, False if the edge
+            does not exist.
         """
         return self.__graph.set_edge_props(self.__edge_id, props)

@@ -4,7 +4,22 @@ from .._abc import AbcEdgeQuerier
 
 
 class CpgEdge(AbcEdgeQuerier):
-    """Concrete edge implementation with CPG-specific property accessors."""
+    """Edge of a code property graph with accessors for its columns.
+
+    An accessor that names several columns returns the first present
+    one.
+
+    Attributes:
+        id: Edge identifier, the same as edge_id.
+        start: Column "start" or "start:START_ID" as an integer; the
+            source node identifier as an integer when that is absent or
+            not a decimal number.
+        end: Column "end" or "end:END_ID" as an integer; the target
+            node identifier as an integer when that is absent or not a
+            decimal number.
+        type: Column "type" or "type:TYPE".
+        var: Column "var".
+    """
 
     @property
     def id(self) -> tuple[str, str, str]:

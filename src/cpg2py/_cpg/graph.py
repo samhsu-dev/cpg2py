@@ -15,13 +15,12 @@ logger = get_logger(__name__)
 
 
 class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
-    """
-    Graph implementation for Object Property Diagram (OPG) used by ODgen and FAST.
+    """Graph querier over the Object Property Graph (OPG) of ODgen/FAST.
 
-    Provides concrete implementation of graph query operations for CPG data.
+    Every query returns CpgNode and CpgEdge instances.
 
-    This class is parameterized with CpgNode and CpgEdge types, ensuring type safety
-    throughout the graph operations.
+    Attributes:
+        EdgeCondition: Edge predicate type, Callable[[CpgEdge], bool].
     """
 
     EdgeCondition = Callable[[CpgEdge], bool]
@@ -30,8 +29,7 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
         super().__init__(target)
 
     def node(self, whose_id_is: str) -> CpgNode:
-        """
-        Returns a node by its ID.
+        """Return a node by its ID.
 
         Args:
             whose_id_is: Node ID to look up
@@ -53,8 +51,7 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
             raise NodeNotFoundError(whose_id_is) from e
 
     def edge(self, fid: str, tid: str, eid: str) -> CpgEdge:
-        """
-        Returns an edge by its source, target, and edge type.
+        """Return an edge by its source, target, and edge type.
 
         Args:
             fid: Source node ID
@@ -80,10 +77,10 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
             )
             raise EdgeNotFoundError(fid, tid, str(eid)) from e
 
-    @functools.lru_cache  # noqa: B019 - cache_clear is reachable from callers
+    # B019: the cache keeps each graph alive in exchange for speed.
+    @functools.lru_cache  # noqa: B019
     def topfile_node(self, of_nid: str) -> CpgNode:
-        """
-        Finds the top file node from the input node.
+        """Find the top file node from the input node.
 
         Args:
             of_nid: Starting node ID
@@ -113,8 +110,7 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
     def succ(
         self, of: CpgNode, who_satisifies: EdgeCondition = _always_true
     ) -> Iterable[CpgNode]:
-        """
-        Returns successor nodes connected to the input node.
+        """Return successor nodes connected to the input node.
 
         Args:
             of: Source node
@@ -128,8 +124,7 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
     def prev(
         self, of: CpgNode, who_satisifies: EdgeCondition = _always_true
     ) -> Iterable[CpgNode]:
-        """
-        Returns predecessor nodes connected to the input node.
+        """Return predecessor nodes connected to the input node.
 
         Args:
             of: Target node
@@ -143,8 +138,7 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
     def children(
         self, of: CpgNode, extra: EdgeCondition = _always_true
     ) -> Iterable[CpgNode]:
-        """
-        Returns child nodes connected via PARENT_OF edges.
+        """Return child nodes connected via PARENT_OF edges.
 
         Args:
             of: Parent node
@@ -158,8 +152,7 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
     def parent(
         self, of: CpgNode, extra: EdgeCondition = _always_true
     ) -> Iterable[CpgNode]:
-        """
-        Returns parent nodes connected via PARENT_OF edges.
+        """Return parent nodes connected via PARENT_OF edges.
 
         Args:
             of: Child node
@@ -173,8 +166,7 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
     def flow_to(
         self, of: CpgNode, extra: EdgeCondition = _always_true
     ) -> Iterable[CpgNode]:
-        """
-        Returns successor nodes connected via FLOWS_TO edges.
+        """Return successor nodes connected via FLOWS_TO edges.
 
         Args:
             of: Source node
@@ -188,8 +180,7 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
     def flow_from(
         self, of: CpgNode, extra: EdgeCondition = _always_true
     ) -> Iterable[CpgNode]:
-        """
-        Returns predecessor nodes connected via FLOWS_TO edges.
+        """Return predecessor nodes connected via FLOWS_TO edges.
 
         Args:
             of: Target node

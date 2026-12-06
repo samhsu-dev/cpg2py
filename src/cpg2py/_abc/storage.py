@@ -11,10 +11,10 @@ logger = get_logger(__name__)
 
 
 class Storage:
-    """A directed multi-graph implementation supporting multiple edges between nodes."""
+    """Directed multigraph with several typed edges per node pair."""
 
     def __init__(self) -> None:
-        """Initializes an empty directed graph."""
+        """Initialize an empty directed graph."""
         self.__nodes: dict[str, dict[str, Any]] = {}
         self.__edges: dict[tuple[str, str, str], dict[str, Any]] = {}
         self.__struct: dict[str, list[tuple[str, str, str]]] = {}
@@ -22,8 +22,7 @@ class Storage:
     # Graph structure
 
     def add_node(self, nid: str) -> bool:
-        """
-        Adds a node to the graph.
+        """Add a node to the graph.
 
         Args:
             nid: Node ID to add
@@ -39,8 +38,7 @@ class Storage:
         return True
 
     def contains_node(self, nid: str) -> bool:
-        """
-        Checks if a node exists in the graph.
+        """Check if a node exists in the graph.
 
         Args:
             nid: Node ID to check
@@ -52,14 +50,14 @@ class Storage:
         return nid in self.__nodes
 
     def add_edge(self, eid: tuple[str, str, str]) -> bool:
-        """
-        Adds a directed edge to the graph.
+        """Add a directed edge to the graph.
 
         Args:
             eid: Edge ID tuple (from_node, to_node, edge_type)
 
         Returns:
-            True if edge was added, False if it already exists or nodes are missing
+            True if the edge was added, False if it already exists or an
+            end node is missing
         """
         eid = (str(eid[0]), str(eid[1]), str(eid[2]))
         if eid in self.__edges:
@@ -74,34 +72,34 @@ class Storage:
         return True
 
     def contains_edge(self, eid: tuple[str, str, str]) -> bool:
-        """Checks if an edge exists in the graph."""
+        """Check if an edge exists in the graph."""
         eid = (str(eid[0]), str(eid[1]), str(eid[2]))
         return eid in self.__edges
 
     def out_edges(self, nid: str) -> Iterable[tuple[str, str, str]]:
-        """Returns a list of outgoing edges from a given node."""
+        """Return a list of outgoing edges from a given node."""
         nid = str(nid)
         return (eid for eid in self.__struct.get(nid, []) if eid[0] == nid)
 
     def in_edges(self, nid: str) -> Iterable[tuple[str, str, str]]:
-        """Returns a list of incoming edges to a given node."""
+        """Return a list of incoming edges to a given node."""
         nid = str(nid)
         return (eid for eid in self.__struct.get(nid, []) if eid[1] == nid)
 
     def successors(self, nid: str) -> Iterable[str]:
-        """Returns all successor nodes of a given node."""
+        """Return all successor nodes of a given node."""
         nid = str(nid)
         return (eid[1] for eid in self.__struct.get(nid, []) if eid[0] == nid)
 
     def predecessors(self, nid: str) -> Iterable[str]:
-        """Returns all predecessor nodes of a given node."""
+        """Return all predecessor nodes of a given node."""
         nid = str(nid)
         return (eid[0] for eid in self.__struct.get(nid, []) if eid[1] == nid)
 
     # Graph properties
 
     def set_node_props(self, node: str, props: dict[str, Any]) -> bool:
-        """Sets the properties of a node."""
+        """Set the properties of a node."""
         node = str(node)
         if node not in self.__nodes:
             return False
@@ -110,12 +108,12 @@ class Storage:
         return True
 
     def get_node_props(self, node: str) -> dict[str, Any] | None:
-        """Returns the properties of a node."""
+        """Return the properties of a node."""
         node = str(node)
         return self.__nodes.get(node, None)
 
     def set_node_prop(self, node: str, key: str, value: Any) -> bool:
-        """Sets the properties of a node."""
+        """Set the properties of a node."""
         node, key = str(node), str(key)
         if node not in self.__nodes:
             return False
@@ -123,12 +121,12 @@ class Storage:
         return True
 
     def get_node_prop(self, node: str, key: str) -> Any | None:
-        """Returns the properties of a node."""
+        """Return the properties of a node."""
         node, key = str(node), str(key)
         return self.__nodes.get(node, {}).get(key, None)
 
     def set_edge_props(self, eid: tuple[str, str, str], props: dict[str, Any]) -> bool:
-        """Sets the properties of an edge."""
+        """Set the properties of an edge."""
         eid = (str(eid[0]), str(eid[1]), str(eid[2]))
         if eid not in self.__edges:
             return False
@@ -137,12 +135,12 @@ class Storage:
         return True
 
     def get_edge_props(self, eid: tuple[str, str, str]) -> dict[str, Any] | None:
-        """Returns the properties of an edge."""
+        """Return the properties of an edge."""
         eid = (str(eid[0]), str(eid[1]), str(eid[2]))
         return self.__edges.get(eid)
 
     def set_edge_prop(self, eid: tuple[str, str, str], key: str, value: Any) -> bool:
-        """Sets the properties of an edge."""
+        """Set the properties of an edge."""
         eid = (str(eid[0]), str(eid[1]), str(eid[2]))
         key = str(key)
         if eid not in self.__edges:
@@ -151,28 +149,28 @@ class Storage:
         return True
 
     def get_edge_prop(self, eid: tuple[str, str, str], key: str) -> Any | None:
-        """Returns the properties of an edge."""
+        """Return the properties of an edge."""
         eid = (str(eid[0]), str(eid[1]), str(eid[2]))
         key = str(key)
         return self.__edges.get(eid, {}).get(key, None)
 
     def __repr__(self) -> str:
-        """Returns a string representation of the graph."""
+        """Return a string representation of the graph."""
         nodes, edges = len(list(self.__nodes)), len(list(self.__edges))
         return f"MultiDiGraph(nodes={nodes}, edges={edges})"
 
     # Graph contents
 
     def get_nodes(self) -> Iterable[str]:
-        """Returns a list of all nodes in the graph."""
+        """Return a list of all nodes in the graph."""
         return self.__nodes.keys()
 
     def get_edges(self) -> Iterable[tuple[str, str, str]]:
-        """Returns a list of all edges in the graph."""
+        """Return a list of all edges in the graph."""
         return self.__edges.keys()
 
     def remove_node(self, nid: str) -> bool:
-        """Removes a node from the graph."""
+        """Remove a node from the graph."""
         nid = str(nid)
         if nid not in self.__nodes:
             return False
@@ -182,7 +180,7 @@ class Storage:
         return True
 
     def remove_edge(self, eid: tuple[str, str, str]) -> bool:
-        """Removes an edge from the graph."""
+        """Remove an edge from the graph."""
         eid = (str(eid[0]), str(eid[1]), str(eid[2]))
         if eid not in self.__edges:
             return False
@@ -192,8 +190,7 @@ class Storage:
         return True
 
     def save_json(self, path: Path | str) -> None:
-        """
-        Serializes the graph (nodes and edges with properties) to a UTF-8 JSON file.
+        """Write the nodes, edges and properties to a UTF-8 JSON file.
 
         Args:
             path: File path (Path or str).
@@ -213,19 +210,18 @@ class Storage:
             json.dump(payload, f, ensure_ascii=False, indent=2)
 
     def load_json(self, path: Path | str) -> None:
-        """
-        Replaces the current graph with the contents of the JSON file.
+        """Replace the current graph with the contents of the JSON file.
 
-        Clears existing nodes and edges, then loads nodes, edges, and their
-        properties. Expects top-level keys "nodes" and "edges".
+        Clears existing nodes and edges, then loads nodes, edges, and
+        their properties. Expects top-level keys "nodes" and "edges".
 
         Args:
             path: File path (Path or str).
 
         Raises:
             OSError: If the file cannot be read.
-            ValueError: If JSON structure is invalid (missing "nodes" or "edges").
-            KeyError: If an edge object is missing "from", "to", or "type".
+            ValueError: If the JSON lacks the "nodes" or "edges" key.
+            KeyError: If an edge object lacks "from", "to", or "type".
         """
         with open(path, encoding="utf-8") as f:
             data: dict[str, Any] = json.load(f)
