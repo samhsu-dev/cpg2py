@@ -45,7 +45,7 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 **Joern edge CSV file → storage**
 
 - The file is UTF-8, tab-separated, with a header row.
-- Each row becomes the edge identifier (`start`, `end`, `type`) from those three columns.
+- Each row becomes the edge identifier (source, target, edge type) from the columns `start`, `end` and `type`. A row with no cell under one of these headers takes that part from `start:str`, `end:str` or `type:str` instead.
 - A source or target that no node row created becomes a node with no properties.
 - Every column of the row becomes a property of the edge; a second row with the same edge identifier adds no edge and overwrites the properties of the same keys.
 

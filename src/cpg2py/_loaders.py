@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from csv import DictReader
 from pathlib import Path
 
@@ -11,6 +12,23 @@ from ._logger import get_logger
 
 # The package name gives this module the logger "cpg2py.cpg2py".
 logger = get_logger(__package__)
+
+
+def _edge_column(row: Mapping[str, str | None], name: str) -> str:
+    """Return the text of an edge column, by plain or ``:str`` header.
+
+    Args:
+        row: One edge CSV row, keyed by header.
+        name: The plain header: ``start``, ``end`` or ``type``.
+
+    Returns:
+        The cell under ``name``, else the cell under ``name:str``,
+        converted with ``str()``; ``"None"`` when the row has neither.
+    """
+    value = row.get(name)
+    if value is None:
+        value = row.get(f"{name}:str")
+    return str(value)
 
 
 def storage_from_json(path: Path | str) -> Storage:
@@ -59,15 +77,9 @@ def cpg_graph(node_csv: Path, edge_csv: Path, verbose: bool = False) -> CpgGraph
     with open(edge_csv, encoding="utf-8") as f:
         reader = DictReader(f, delimiter="\t")
         for edge_props in reader:
-            f_nid = str(edge_props.get("start", None))
-            if f_nid is None:
-                f_nid = str(edge_props.get("start:str"))
-            t_nid = str(edge_props.get("end", None))
-            if t_nid is None:
-                t_nid = str(edge_props.get("end:str"))
-            e_type = str(edge_props.get("type", None))
-            if e_type is None:
-                e_type = str(edge_props.get("type:str"))
+            f_nid = _edge_column(edge_props, "start")
+            t_nid = _edge_column(edge_props, "end")
+            e_type = _edge_column(edge_props, "type")
             edge_id = (f_nid, t_nid, e_type)
             if not storage.contains_node(edge_id[0]):
                 storage.add_node(edge_id[0])

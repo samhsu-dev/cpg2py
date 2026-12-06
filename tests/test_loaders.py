@@ -17,7 +17,8 @@ test_cpg_graph_warns_when_quiet_logs_nothing:
 test_cpg_graph_missing_file_raises_os_error:
     An absent node file or edge file raises OSError.
 test_cpg_graph_typed_edge_columns_reads_endpoints:
-    The columns start:str, end:str and type:str name the edge.
+    start, end and type name the edge, each by its plain header or
+    else by its :str header.
 """
 
 from __future__ import annotations
@@ -207,15 +208,21 @@ def test_cpg_graph_missing_file_raises_os_error(
         cpg_graph(files["nodes.csv"], files["edges.csv"])
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "known defect: start, end and type are read with str(), so the "
-        "start:str, end:str and type:str columns are never used"
-    ),
+# cpg_graph: edge columns
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "plain_headers",  # start, end, type
+        "str_headers",  # start:str, end:str, type:str
+        "no_edge_columns",  # neither header: each part is "None"
+    ],
 )
-def test_cpg_graph_typed_edge_columns_reads_endpoints(data_dir: Path) -> None:
-    directory = _case(data_dir, "cpg_graph_typed_edge_columns")
+def test_cpg_graph_typed_edge_columns_reads_endpoints(
+    data_dir: Path, case: str
+) -> None:
+    directory = _case(data_dir, "cpg_graph_typed_edge_columns", case)
 
     graph = _load(directory)
 

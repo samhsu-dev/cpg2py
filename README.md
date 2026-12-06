@@ -20,7 +20,7 @@ uv add cpg2py
 
 ## Usage
 
-Tab-separated Joern export, `nodes.csv` and `rels.csv`:
+Tab-separated Joern export, `nodes.csv` and `rels.csv`. The edge file names its columns `start`, `end`, `type`, or `start:str`, `end:str`, `type:str`:
 
 ```text
 id:int	name	type	flags:string_array	lineno:int

@@ -14,7 +14,6 @@
 - Call `CpgGraph.topfile_node.cache_clear()` after changing the storage of a graph whose `topfile_node` was called.
 - Set the `type` edge property to the edge type when building edges with `Storage.add_edge`; `CpgGraph.children`, `parent`, `flow_to`, `flow_from` and `topfile_node` follow only edges with that property.
 - Never call `Storage.remove_node` on a node with edges; call `Storage.remove_edge` on each of its edges first.
-- Never use the edge CSV headers `start:str`, `end:str` or `type:str`; use `start`, `end` and `type`.
 - Name the first parameter of an `AbcGraphQuerier.node` override `whose_id_is`.
 
 ## Modules

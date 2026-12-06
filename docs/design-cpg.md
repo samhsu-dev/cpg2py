@@ -64,7 +64,7 @@ The traversals above filter on `CpgEdge.type`, the edge's `type` property, not o
 
 ## Function Specifications
 
-- **`cpg_graph(node_csv: Path, edge_csv: Path, verbose: bool = False) -> CpgGraph`** (`cpg2py`) — reads the node CSV file, then the edge CSV file, into a new `Storage` under [model.md](model.md) Cross-Structure Contracts, and returns `CpgGraph` over it. The edge identifier comes from the columns `start`, `end` and `type`. With `verbose`, it logs a warning for a duplicate node, a duplicate edge and each edge endpoint it creates. Raises `OSError` when a file cannot be read.
+- **`cpg_graph(node_csv: Path, edge_csv: Path, verbose: bool = False) -> CpgGraph`** (`cpg2py`) — reads the node CSV file, then the edge CSV file, into a new `Storage` under [model.md](model.md) Cross-Structure Contracts, and returns `CpgGraph` over it. The edge identifier columns, `start`, `end` and `type` or their `:str` forms, follow that contract. With `verbose`, it logs a warning for a duplicate node, a duplicate edge and each edge endpoint it creates. Raises `OSError` when a file cannot be read.
 - **`get_logger(name: str | None = None) -> logging.Logger`** (`cpg2py._logger`) — on first call configures the logger `cpg2py` at level `WARNING` with one `stderr` handler formatting `%(asctime)s - %(name)s - %(levelname)s - %(message)s`; returns that logger, or its child `name`.
 - **`set_log_level(level: int) -> None`** (`cpg2py._logger`) — sets the level of the `cpg2py` logger and of its handlers.
 
@@ -92,5 +92,4 @@ except NodeNotFoundError as error:
 
 ## Open Gaps
 
-- Should `cpg_graph` accept the edge CSV headers `start:str`, `end:str` and `type:str`? It reads only `start`, `end` and `type`; a file with the suffixed headers loads every row as the edge `("None", "None", "None")`.
 - Should the traversals of `CpgGraph` and `CpgEdge.type` fall back to `edge_type` when an edge has no `type` property? Edges built through `Storage.add_edge` alone are never followed.

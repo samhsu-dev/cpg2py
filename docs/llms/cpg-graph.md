@@ -53,7 +53,7 @@ print([e.var for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 | Input | Format |
 |-------|--------|
 | `node_csv` | UTF-8, tab-separated, header row; node identifier column `id:int` or `id`; every column becomes a node property |
-| `edge_csv` | UTF-8, tab-separated, header row; columns `start`, `end`, `type`; every column becomes an edge property |
+| `edge_csv` | UTF-8, tab-separated, header row; columns `start`, `end`, `type`, or `start:str`, `end:str`, `type:str`; every column becomes an edge property |
 | `verbose=True` | logs duplicate nodes, duplicate edges and created edge endpoints as warnings to the `cpg2py` logger |
 
 ## Gotchas
