@@ -2,14 +2,15 @@
 Logging configuration for cpg2py package.
 """
 
+from __future__ import annotations
+
 import logging
 import sys
-from typing import Optional
 
-_logger: Optional[logging.Logger] = None
+_logger: logging.Logger | None = None
 
 
-def get_logger(name: Optional[str] = None) -> logging.Logger:
+def get_logger(name: str | None = None) -> logging.Logger:
     """
     Returns a logger instance for the specified module.
 
@@ -30,7 +31,8 @@ def get_logger(name: Optional[str] = None) -> logging.Logger:
             handler.setLevel(logging.WARNING)
 
             formatter = logging.Formatter(
-                "%(asctime)s - %(name)s - %(levelname)s - %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
+                "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+                datefmt="%Y-%m-%d %H:%M:%S",
             )
             handler.setFormatter(formatter)
             _logger.addHandler(handler)
@@ -45,7 +47,8 @@ def set_log_level(level: int) -> None:
     Sets the logging level for the cpg2py logger.
 
     Args:
-        level: Logging level (e.g., logging.DEBUG, logging.INFO, logging.WARNING, logging.ERROR)
+        level: Logging level (e.g., logging.DEBUG, logging.INFO,
+            logging.WARNING, logging.ERROR)
     """
     logger = get_logger()
     logger.setLevel(level)

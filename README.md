@@ -56,13 +56,13 @@ edge.set_property("weight", 0.5)
 **Traversal**
 
 ```python
-graph.succ(node)   # successors
-graph.prev(node)   # predecessors
+graph.succ(node)  # successors
+graph.prev(node)  # predecessors
 graph.children(node)
 graph.parent(node)
 graph.flow_to(node)
 graph.flow_from(node)
-graph.topfile_node("5")   # top-level file node for given node ID
+graph.topfile_node("5")  # top-level file node for given node ID
 ```
 
 **Filtered iteration** (optional predicate)
@@ -102,14 +102,22 @@ Minimal custom graph:
 from cpg2py import AbcGraphQuerier, AbcNodeQuerier, AbcEdgeQuerier, Storage
 from typing import Optional
 
-class MyNode(AbcNodeQuerier): pass
-class MyEdge(AbcEdgeQuerier): pass
+
+class MyNode(AbcNodeQuerier):
+    pass
+
+
+class MyEdge(AbcEdgeQuerier):
+    pass
+
 
 class MyGraph(AbcGraphQuerier[MyNode, MyEdge]):
     def node(self, whose_id_is: str) -> Optional[MyNode]:
         return MyNode(self.storage, whose_id_is)
+
     def edge(self, fid: str, tid: str, eid: str) -> Optional[MyEdge]:
         return MyEdge(self.storage, fid, tid, eid)
+
 
 g = MyGraph(Storage())
 ```

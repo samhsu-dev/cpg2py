@@ -63,9 +63,10 @@
 class MyGraph(AbcGraphQuerier[MyNode, MyEdge]):
     def node(self, whose_id_is: str) -> Optional[MyNode]:
         return MyNode(self.storage, whose_id_is)
-    
+
     def edge(self, fid: str, tid: str, eid: str) -> Optional[MyEdge]:
         return MyEdge(self.storage, fid, tid, eid)
+
 
 graph = MyGraph(storage)
 for node in graph.nodes(lambda n: n.type == "Function"):
@@ -100,6 +101,7 @@ class MyNode(AbcNodeQuerier):
     @property
     def name(self):
         return self.get_property("name", "name:str")
+
 
 node = MyNode(storage, "123")
 print(node.node_id, node.name)
@@ -138,6 +140,7 @@ class MyEdge(AbcEdgeQuerier):
     @property
     def weight(self):
         return self.get_property("weight", "weight:float")
+
 
 edge = MyEdge(storage, "1", "2", "CONNECTS")
 print(edge.from_nid, edge.to_nid, edge.edge_type)
@@ -356,6 +359,7 @@ print(edge.from_nid, edge.to_nid, edge.type)
 - **Example Usage**:
 ```python
 from pathlib import Path
+
 storage = storage_from_json(Path("graph.json"))
 graph = _Graph(storage)
 ```
@@ -369,6 +373,7 @@ graph = _Graph(storage)
 - **Example Usage**:
 ```python
 from pathlib import Path
+
 graph = cpg_graph(Path("nodes.csv"), Path("rels.csv"))
 node = graph.node("123")
 ```

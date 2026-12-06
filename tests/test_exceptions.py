@@ -6,7 +6,12 @@ from typing import List
 
 import pytest
 
-from cpg2py._exceptions import CPGError, EdgeNotFoundError, NodeNotFoundError, TopFileNotFoundError
+from cpg2py._exceptions import (
+    CPGError,
+    EdgeNotFoundError,
+    NodeNotFoundError,
+    TopFileNotFoundError,
+)
 
 
 @pytest.mark.unit
@@ -103,7 +108,10 @@ class TestExceptions:
         Assert: Error message contains edge info and attributes are set
         """
         error = EdgeNotFoundError("node1", "node2", "TYPE")
-        assert str(error) == "Edge from 'node1' to 'node2' with type 'TYPE' not found in graph"
+        assert (
+            str(error)
+            == "Edge from 'node1' to 'node2' with type 'TYPE' not found in graph"
+        )
         assert error.from_id == "node1"
         assert error.to_id == "node2"
         assert error.edge_type == "TYPE"
@@ -144,7 +152,9 @@ class TestExceptions:
         assert str(error) == "Cannot find top file node from node 'node1'"
         assert error.node_id == "node1"
 
-    def test_top_file_not_found_error_custom_message_uses_provided_message(self) -> None:
+    def test_top_file_not_found_error_custom_message_uses_provided_message(
+        self,
+    ) -> None:
         """
         Tests TopFileNotFoundError with custom message.
 

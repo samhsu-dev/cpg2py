@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from .edge import AbcEdgeQuerier
 from .graph import AbcGraphQuerier
 from .node import AbcNodeQuerier

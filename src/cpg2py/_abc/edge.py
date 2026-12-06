@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import abc
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 from .._exceptions import EdgeNotFoundError
 from .storage import Storage
 
 
-class AbcEdgeQuerier(abc.ABC):
+class AbcEdgeQuerier(abc.ABC):  # noqa: B024 - subclasses instantiate it as is
     """
     Abstract base class for edge property access, queries, and updates.
     """
@@ -26,12 +26,12 @@ class AbcEdgeQuerier(abc.ABC):
             EdgeNotFoundError: If edge does not exist in the graph.
         """
         self.__graph: Storage = graph
-        self.__edge_id: Tuple[str, str, str] = (str(f_nid), str(t_nid), str(e_type))
+        self.__edge_id: tuple[str, str, str] = (str(f_nid), str(t_nid), str(e_type))
         if not graph.contains_edge(self.__edge_id):
             raise EdgeNotFoundError(f_nid, t_nid, e_type)
 
     @property
-    def edge_id(self) -> Tuple[str, str, str]:
+    def edge_id(self) -> tuple[str, str, str]:
         """
         Returns the edge identifier tuple (from_nid, to_nid, edge_type).
         """
@@ -53,11 +53,11 @@ class AbcEdgeQuerier(abc.ABC):
         return self.__edge_id[2]
 
     @property
-    def properties(self) -> Optional[Dict[str, Any]]:
+    def properties(self) -> dict[str, Any] | None:
         """Returns all edge properties dictionary, or None if not found."""
         return self.__graph.get_edge_props(self.__edge_id)
 
-    def get_property(self, *prop_names: str) -> Optional[Any]:
+    def get_property(self, *prop_names: str) -> Any | None:
         """
         Returns first found property value trying multiple name alternatives.
 
@@ -67,7 +67,9 @@ class AbcEdgeQuerier(abc.ABC):
         Returns:
             First found value, or None if none found.
         """
-        prop_values = (self.__graph.get_edge_prop(self.__edge_id, p_name) for p_name in prop_names)
+        prop_values = (
+            self.__graph.get_edge_prop(self.__edge_id, p_name) for p_name in prop_names
+        )
         return next((value for value in prop_values if value is not None), None)
 
     def set_property(self, key: str, value: Any) -> bool:
@@ -83,7 +85,7 @@ class AbcEdgeQuerier(abc.ABC):
         """
         return self.__graph.set_edge_prop(self.__edge_id, key, value)
 
-    def set_properties(self, props: Dict[str, Any]) -> bool:
+    def set_properties(self, props: dict[str, Any]) -> bool:
         """
         Updates multiple edge properties at once.
 

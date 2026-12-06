@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import functools
-from typing import Callable, Iterable, Optional
+from typing import Callable, Iterable
 
 from .._abc import AbcGraphQuerier, Storage
+from .._abc.graph import _always_true
 from .._exceptions import EdgeNotFoundError, NodeNotFoundError, TopFileNotFoundError
 from .._logger import get_logger
 from .edge import CpgEdge
@@ -23,12 +24,11 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
     """
 
     EdgeCondition = Callable[[CpgEdge], bool]
-    __always_true = lambda _: True
 
     def __init__(self, target: Storage) -> None:
         super().__init__(target)
 
-    def node(self, whose_id_is: str) -> Optional[CpgNode]:
+    def node(self, whose_id_is: str) -> CpgNode | None:
         """
         Returns a node by its ID.
 
@@ -46,10 +46,12 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
         except NodeNotFoundError:
             raise
         except Exception as e:
-            logger.exception("Unexpected error while finding node with id %s", whose_id_is)
+            logger.exception(
+                "Unexpected error while finding node with id %s", whose_id_is
+            )
             raise NodeNotFoundError(whose_id_is) from e
 
-    def edge(self, fid: str, tid: str, eid: str) -> Optional[CpgEdge]:
+    def edge(self, fid: str, tid: str, eid: str) -> CpgEdge | None:
         """
         Returns an edge by its source, target, and edge type.
 
@@ -70,11 +72,14 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
             raise
         except Exception as e:
             logger.exception(
-                "Unexpected error while finding edge from %s to %s, eid is %s", fid, tid, eid
+                "Unexpected error while finding edge from %s to %s, eid is %s",
+                fid,
+                tid,
+                eid,
             )
             raise EdgeNotFoundError(fid, tid, str(eid)) from e
 
-    @functools.lru_cache()
+    @functools.lru_cache  # noqa: B019 - cache_clear is reachable from callers
     def topfile_node(self, of_nid: str) -> CpgNode:
         """
         Finds the top file node from the input node.
@@ -105,7 +110,7 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
         raise TopFileNotFoundError(of_nid)
 
     def succ(
-        self, of: CpgNode, who_satisifies: EdgeCondition = __always_true
+        self, of: CpgNode, who_satisifies: EdgeCondition = _always_true
     ) -> Iterable[CpgNode]:
         """
         Returns successor nodes connected to the input node.
@@ -120,7 +125,7 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
         return super().succ(of, who_satisifies)
 
     def prev(
-        self, of: CpgNode, who_satisifies: EdgeCondition = __always_true
+        self, of: CpgNode, who_satisifies: EdgeCondition = _always_true
     ) -> Iterable[CpgNode]:
         """
         Returns predecessor nodes connected to the input node.
@@ -134,7 +139,9 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
         """
         return super().prev(of, who_satisifies)
 
-    def children(self, of: CpgNode, extra: EdgeCondition = __always_true) -> Iterable[CpgNode]:
+    def children(
+        self, of: CpgNode, extra: EdgeCondition = _always_true
+    ) -> Iterable[CpgNode]:
         """
         Returns child nodes connected via PARENT_OF edges.
 
@@ -147,7 +154,9 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
         """
         return self.succ(of, lambda e: extra(e) and (e.type == "PARENT_OF"))
 
-    def parent(self, of: CpgNode, extra: EdgeCondition = __always_true) -> Iterable[CpgNode]:
+    def parent(
+        self, of: CpgNode, extra: EdgeCondition = _always_true
+    ) -> Iterable[CpgNode]:
         """
         Returns parent nodes connected via PARENT_OF edges.
 
@@ -160,7 +169,9 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
         """
         return self.prev(of, lambda e: extra(e) and (e.type == "PARENT_OF"))
 
-    def flow_to(self, of: CpgNode, extra: EdgeCondition = __always_true) -> Iterable[CpgNode]:
+    def flow_to(
+        self, of: CpgNode, extra: EdgeCondition = _always_true
+    ) -> Iterable[CpgNode]:
         """
         Returns successor nodes connected via FLOWS_TO edges.
 
@@ -173,7 +184,9 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
         """
         return self.succ(of, lambda e: extra(e) and (e.type == "FLOWS_TO"))
 
-    def flow_from(self, of: CpgNode, extra: EdgeCondition = __always_true) -> Iterable[CpgNode]:
+    def flow_from(
+        self, of: CpgNode, extra: EdgeCondition = _always_true
+    ) -> Iterable[CpgNode]:
         """
         Returns predecessor nodes connected via FLOWS_TO edges.
 

@@ -1,11 +1,13 @@
+from __future__ import annotations
+
 import abc
-from typing import Any, Dict, Optional
+from typing import Any
 
 from .._exceptions import NodeNotFoundError
 from .storage import Storage
 
 
-class AbcNodeQuerier(abc.ABC):
+class AbcNodeQuerier(abc.ABC):  # noqa: B024 - subclasses instantiate it as is
     """
     Abstract base class for node property access, queries, and updates.
     """
@@ -32,11 +34,11 @@ class AbcNodeQuerier(abc.ABC):
         return self.__nid
 
     @property
-    def properties(self) -> Optional[Dict[str, Any]]:
+    def properties(self) -> dict[str, Any] | None:
         """Returns all node properties dictionary, or None if not found."""
         return self.__graph.get_node_props(self.__nid)
 
-    def get_property(self, *prop_names: str) -> Optional[Any]:
+    def get_property(self, *prop_names: str) -> Any | None:
         """
         Returns first found property value trying multiple name alternatives.
 
@@ -46,7 +48,9 @@ class AbcNodeQuerier(abc.ABC):
         Returns:
             First found value, or None if none found.
         """
-        prop_values = (self.__graph.get_node_prop(self.__nid, p_name) for p_name in prop_names)
+        prop_values = (
+            self.__graph.get_node_prop(self.__nid, p_name) for p_name in prop_names
+        )
         return next((value for value in prop_values if value is not None), None)
 
     def set_property(self, key: str, value: Any) -> bool:
@@ -62,7 +66,7 @@ class AbcNodeQuerier(abc.ABC):
         """
         return self.__graph.set_node_prop(self.__nid, key, value)
 
-    def set_properties(self, props: Dict[str, Any]) -> bool:
+    def set_properties(self, props: dict[str, Any]) -> bool:
         """
         Updates multiple node properties at once.
 

@@ -1,6 +1,8 @@
+from __future__ import annotations
+
 import json
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
+from typing import Any, Dict, Iterable, Tuple
 
 from .._logger import get_logger
 
@@ -16,11 +18,11 @@ class Storage:
 
     def __init__(self):
         """Initializes an empty directed graph."""
-        self.__nodes: Dict[str, Dict[str, Any]] = {}
-        self.__edges: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
-        self.__struct: Dict[str, List[Tuple[str, str, str]]] = {}
+        self.__nodes: dict[str, dict[str, Any]] = {}
+        self.__edges: dict[tuple[str, str, str], dict[str, Any]] = {}
+        self.__struct: dict[str, list[tuple[str, str, str]]] = {}
 
-    ################################ GRAPH STRUCTURE APIs ################################
+    # Graph structure
 
     def add_node(self, nid: __NodeID) -> bool:
         """
@@ -99,7 +101,7 @@ class Storage:
         nid = str(nid)
         return (eid[0] for eid in self.__struct.get(nid, []) if eid[1] == nid)
 
-    ################################ GRAPH PROPERTIES APIs ################################
+    # Graph properties
 
     def set_node_props(self, node: __NodeID, props: __Property) -> bool:
         """Sets the properties of a node."""
@@ -110,7 +112,7 @@ class Storage:
         prev_data.update({str(k): v for k, v in props.items()})
         return True
 
-    def get_node_props(self, node: __NodeID) -> Optional[__Property]:
+    def get_node_props(self, node: __NodeID) -> __Property | None:
         """Returns the properties of a node."""
         node = str(node)
         return self.__nodes.get(node, None)
@@ -123,7 +125,7 @@ class Storage:
         self.__nodes[node][key] = value
         return True
 
-    def get_node_prop(self, node: __NodeID, key: str) -> Optional[Any]:
+    def get_node_prop(self, node: __NodeID, key: str) -> Any | None:
         """Returns the properties of a node."""
         node, key = str(node), str(key)
         return self.__nodes.get(node, {}).get(key, None)
@@ -137,7 +139,7 @@ class Storage:
         prev_data.update({str(k): v for k, v in props.items()})
         return True
 
-    def get_edge_props(self, eid: __EdgeID) -> Optional[__Property]:
+    def get_edge_props(self, eid: __EdgeID) -> __Property | None:
         """Returns the properties of an edge."""
         eid = (str(eid[0]), str(eid[1]), str(eid[2]))
         return self.__edges.get(eid)
@@ -151,7 +153,7 @@ class Storage:
         self.__edges[eid][key] = value
         return True
 
-    def get_edge_prop(self, eid: __EdgeID, key: str) -> Optional[__Property]:
+    def get_edge_prop(self, eid: __EdgeID, key: str) -> __Property | None:
         """Returns the properties of an edge."""
         eid = (str(eid[0]), str(eid[1]), str(eid[2]))
         key = str(key)
@@ -159,9 +161,10 @@ class Storage:
 
     def __repr__(self):
         """Returns a string representation of the graph."""
-        return f"MultiDiGraph(nodes={len(list(self.__nodes))}, edges={len(list(self.__edges))})"
+        nodes, edges = len(list(self.__nodes)), len(list(self.__edges))
+        return f"MultiDiGraph(nodes={nodes}, edges={edges})"
 
-    ################################ GRAPH COMMON APIs ################################
+    # Graph contents
 
     def get_nodes(self) -> Iterable[__NodeID]:
         """Returns a list of all nodes in the graph."""
@@ -191,7 +194,7 @@ class Storage:
         self.__edges.pop(eid)
         return True
 
-    def save_json(self, path: Union[Path, str]) -> None:
+    def save_json(self, path: Path | str) -> None:
         """
         Serializes the graph (nodes and edges with properties) to a UTF-8 JSON file.
 
@@ -202,7 +205,7 @@ class Storage:
             OSError: If the file cannot be written.
             TypeError: If a property value is not JSON-serializable.
         """
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "nodes": dict(self.__nodes),
             "edges": [
                 {"from": eid[0], "to": eid[1], "type": eid[2], "props": props}
@@ -212,7 +215,7 @@ class Storage:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(payload, f, ensure_ascii=False, indent=2)
 
-    def load_json(self, path: Union[Path, str]) -> None:
+    def load_json(self, path: Path | str) -> None:
         """
         Replaces the current graph with the contents of the JSON file.
 
@@ -227,14 +230,14 @@ class Storage:
             ValueError: If JSON structure is invalid (missing "nodes" or "edges").
             KeyError: If an edge object is missing "from", "to", or "type".
         """
-        with open(path, "r", encoding="utf-8") as f:
-            data: Dict[str, Any] = json.load(f)
+        with open(path, encoding="utf-8") as f:
+            data: dict[str, Any] = json.load(f)
         if "nodes" not in data or "edges" not in data:
             raise ValueError("JSON must contain top-level 'nodes' and 'edges'")
         self.__nodes = {}
         self.__edges = {}
         self.__struct = {}
-        nodes_data: Dict[str, Dict[str, Any]] = data["nodes"]
+        nodes_data: dict[str, dict[str, Any]] = data["nodes"]
         for nid, props in nodes_data.items():
             nid_str = str(nid)
             self.__nodes[nid_str] = dict(props) if props else {}

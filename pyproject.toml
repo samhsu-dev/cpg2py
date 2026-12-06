@@ -49,3 +49,14 @@ markers = [
     "integration: Integration tests (cross-module or external interaction)",
 ]
 filterwarnings = ["error", "ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "C4", "SIM", "PLC2701"]
+preview = true
+explicit-preview-rules = true
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["PLC2701"]

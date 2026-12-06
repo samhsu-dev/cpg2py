@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import List, Optional
-
 from .._abc import AbcNodeQuerier
 
 
@@ -13,54 +11,54 @@ class CpgNode(AbcNodeQuerier):
         return self.node_id
 
     @property
-    def code(self) -> Optional[str]:
+    def code(self) -> str | None:
         return self.get_property("code")
 
     @property
-    def label(self) -> Optional[str]:
+    def label(self) -> str | None:
         return self.get_property("labels:label", "labels")
 
     @property
-    def flags(self) -> List[str]:
+    def flags(self) -> list[str]:
         flags_str = self.get_property("flags:string_array", "flags:string[]", "flags")
         return str(flags_str).split(" ") if flags_str is not None else []
 
     @property
-    def line_num(self) -> Optional[int]:
+    def line_num(self) -> int | None:
         linenum_str = str(self.get_property("lineno:int", "lineno"))
         return int(linenum_str) if linenum_str.isnumeric() else None
 
     @property
-    def children_num(self) -> Optional[int]:
+    def children_num(self) -> int | None:
         num_str = str(self.get_property("childnum:int", "childnum"))
         return int(num_str) if num_str.isnumeric() else None
 
     @property
-    def func_id(self) -> Optional[int]:
+    def func_id(self) -> int | None:
         fid_str = str(self.get_property("funcid:int", "funcid"))
         return int(fid_str) if fid_str.isnumeric() else None
 
     @property
-    def class_name(self) -> Optional[str]:
+    def class_name(self) -> str | None:
         return self.get_property("classname")
 
     @property
-    def namespace(self) -> Optional[str]:
+    def namespace(self) -> str | None:
         return self.get_property("namespace")
 
     @property
-    def name(self) -> Optional[str]:
+    def name(self) -> str | None:
         return self.get_property("name")
 
     @property
-    def end_num(self) -> Optional[int]:
+    def end_num(self) -> int | None:
         end_str = str(self.get_property("endlineno:int", "endlineno"))
         return int(end_str) if end_str.isnumeric() else None
 
     @property
-    def comment(self) -> Optional[str]:
+    def comment(self) -> str | None:
         return self.get_property("doccomment")
 
     @property
-    def type(self) -> Optional[str]:
+    def type(self) -> str | None:
         return self.get_property("type")
