@@ -179,8 +179,7 @@ class Storage:
         if nid not in self.__nodes:
             return False
         self.__nodes.pop(nid)
-        # A self-loop is listed twice; dict.fromkeys keeps one of each.
-        for eid in dict.fromkeys(self.__struct.pop(nid, [])):
+        for eid in self.__struct.pop(nid, []):
             self.__edges.pop(eid, None)
             for end in {eid[0], eid[1]} - {nid}:
                 self.__struct[end].remove(eid)
