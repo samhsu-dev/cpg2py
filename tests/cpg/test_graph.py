@@ -1,5 +1,7 @@
 """Tests of CpgGraph (cpg2py._cpg.graph).
 
+test_cpg_graph_class_is_abc_graph_querier_of_cpg_types:
+    CpgGraph subclasses AbcGraphQuerier[CpgNode, CpgEdge].
 test_cpg_graph_query_methods_return_concrete_types:
     Query methods return CpgNode and CpgEdge instances.
 test_cpg_graph_node_existing_id_returns_cpg_node:
@@ -62,6 +64,7 @@ from unittest.mock import create_autospec
 import pytest
 
 from cpg2py import (
+    AbcGraphQuerier,
     EdgeNotFoundError,
     NodeNotFoundError,
     TopFileNotFoundError,
@@ -102,6 +105,15 @@ def _ids(nodes: Any) -> list[str]:
 
 
 # Construction
+
+
+def test_cpg_graph_class_is_abc_graph_querier_of_cpg_types(
+    storage: Storage,
+) -> None:
+    graph = CpgGraph(storage)
+
+    assert isinstance(graph, AbcGraphQuerier)
+    assert AbcGraphQuerier[CpgNode, CpgEdge] in vars(CpgGraph)["__orig_bases__"]
 
 
 def test_cpg_graph_query_methods_return_concrete_types(
@@ -150,6 +162,8 @@ def test_cpg_graph_node_missing_id_raises_node_not_found(
 def test_cpg_graph_node_storage_failure_raises_node_not_found_with_cause(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    # A real Storage cannot fail here: contains_node and contains_edge
+    # look up str keys in a dict, so only a stand-in raises.
     broken = create_autospec(Storage, instance=True)
     broken.contains_node.side_effect = RuntimeError("storage failed")
 
@@ -198,6 +212,8 @@ def test_cpg_graph_edge_missing_id_raises_edge_not_found(
 def test_cpg_graph_edge_storage_failure_raises_edge_not_found_with_cause(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    # A real Storage cannot fail here: contains_node and contains_edge
+    # look up str keys in a dict, so only a stand-in raises.
     broken = create_autospec(Storage, instance=True)
     broken.contains_edge.side_effect = RuntimeError("storage failed")
 
