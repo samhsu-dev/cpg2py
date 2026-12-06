@@ -556,7 +556,7 @@ wheels = [
 
 [[package]]
 name = "cpg2py"
-version = "1.2.2"
+version = "1.2.3"
 source = { editable = "." }
 
 [package.dev-dependencies]
