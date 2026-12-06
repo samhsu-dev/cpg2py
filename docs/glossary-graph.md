@@ -59,6 +59,17 @@ Routing file: [glossary.md](glossary.md).
 - **Example:** `lambda e: e.edge_type == "PARENT_OF"` → follows only `PARENT_OF` edges.
 - **Source:** `src/cpg2py/_abc/graph.py` `EdgeCondition`; `src/cpg2py/_cpg/graph.py` `EdgeCondition`
 
+### Top file node
+- **Definition:** For a given node, the first node reached by following `PARENT_OF`, `ENTRY` and `EXIT` edges from target to source, starting at the node itself, whose `type` property is `File` or whose `flags` include `TOPLEVEL_FILE`.
+- **Example:** nodes `1` (type `File`), `2`, `3` with `PARENT_OF` edges `1→2` and `2→3` → the top file node of `3` is `1`.
+- **Source:** `src/cpg2py/_cpg/graph.py` `topfile_node`
+
+### CPG graph querier
+- **Is a:** Graph querier
+- **Definition:** A graph querier over a code property graph whose node queriers and edge queriers read Joern properties under typed names and that adds child, parent and data flow queries and the top file node search.
+- **Example:** `cpg_graph(Path("nodes.csv"), Path("rels.csv"))` on the Joern export of the CPG example → a CPG graph querier whose `children(graph.node("1"))` yields node `2`.
+- **Source:** `src/cpg2py/_cpg/graph.py` `CpgGraph`; `src/cpg2py/_loaders.py` `cpg_graph`
+
 ## CPG edge types
 
 ### CPG edge type
@@ -72,8 +83,3 @@ Routing file: [glossary.md](glossary.md).
 | `FLOWS_TO` | Data flow edge from the node a value flows from to the node it flows to. | none | none | none |
 | `ENTRY` | Edge type that the top file node search follows from target to source, besides `PARENT_OF`. | none | none | none |
 | `EXIT` | Edge type that the top file node search follows from target to source, besides `PARENT_OF`. | none | none | none |
-
-### Top file node
-- **Definition:** For a given node, the first node reached by following `PARENT_OF`, `ENTRY` and `EXIT` edges from target to source, starting at the node itself, whose `type` property is `File` or whose `flags` include `TOPLEVEL_FILE`.
-- **Example:** nodes `1` (type `File`), `2`, `3` with `PARENT_OF` edges `1→2` and `2→3` → the top file node of `3` is `1`.
-- **Source:** `src/cpg2py/_cpg/graph.py` `topfile_node`

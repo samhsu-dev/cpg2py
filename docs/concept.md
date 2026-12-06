@@ -18,7 +18,7 @@ cpg2py is the layer between a CPG on disk (Joern CSV export or JSON file) and th
 
 **Scope Boundaries**
 
-- **Owned:** loading a Joern CSV export and a JSON file into a storage; writing a storage to JSON; query interface definitions; traversal; filtering by node conditions and edge conditions; generic typing of graph queriers; the CPG-specific graph querier with its node and edge property accessors.
+- **Owned:** loading a Joern CSV export and a JSON file into a storage; writing a storage to JSON; query interface definitions; traversal; filtering by node conditions and edge conditions; generic typing of graph queriers; the [CPG graph querier](glossary-graph.md#cpg-graph-querier) with its node and edge property accessors.
 - **Not Owned:** producing the CPG from source code (Joern does this); analyses built on the queries, such as data flow analysis in application code.
 
 ## 2. Concepts
@@ -69,7 +69,7 @@ JSON file ───────load────┤
   - **Relationships:** passed by application code to graph querier operations.
 - **Name:** [Top file node](glossary-graph.md#top-file-node)
   - **Role:** names the file a code element belongs to.
-  - **Scope:** found by the CPG graph querier; defined only for a CPG.
+  - **Scope:** found by the [CPG graph querier](glossary-graph.md#cpg-graph-querier); defined only for a CPG.
   - **Relationships:** reached from a node through [CPG edge types](glossary-graph.md#cpg-edge-type) followed from target to source.
 
 ## 3. Contracts & Flow

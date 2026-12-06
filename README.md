@@ -12,10 +12,11 @@ Load [Joern](https://joern.io/) code property graph CSV exports into Python and 
 
 ## Install
 
-Prerequisites: Python 3.8 or later and [uv](https://docs.astral.sh/uv/).
+Prerequisites: Python 3.8 or later, and either [uv](https://docs.astral.sh/uv/) or pip.
 
 ```bash
 uv add cpg2py
+pip install cpg2py
 ```
 
 ## Usage

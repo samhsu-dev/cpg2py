@@ -17,39 +17,113 @@ The generic [graph querier](glossary-graph.md#graph-querier), [node querier](glo
 - **Responsibility**: retrieves, filters and traverses nodes and edges of one storage, typed by its node querier type `_GenericNode` (bound `AbcNodeQuerier`) and edge querier type `_GenericEdge` (bound `AbcEdgeQuerier`).
 - **State**: the storage; `maxdepth`, the traversal depth limit.
 - **Class attributes**: `NodeCondition = Callable[[_GenericNode], bool]` and `EdgeCondition = Callable[[_GenericEdge], bool]`, the types of a [node condition](glossary-graph.md#node-condition) and an [edge condition](glossary-graph.md#edge-condition). Every condition parameter defaults to a predicate that accepts everything.
-- **`__init__(target: Storage, maxdepth: int = -1) -> None`** — stores both; `-1` means no depth limit.
-- **`storage -> Storage`** (property) — the storage.
-- **`node(whose_id_is: str) -> _GenericNode | None`** (abstract) — the node querier for a node identifier. The base methods call it by keyword, so an override keeps the parameter name `whose_id_is`.
-- **`edge(fid: str, tid: str, eid: str) -> _GenericEdge | None`** (abstract) — the edge querier for source `fid`, target `tid` and edge type `eid`.
-- **`nodes(who_satisifies: NodeCondition = ...) -> Iterable[_GenericNode]`** — yields, in storage insertion order, each node querier that `node` returns and the condition accepts.
-- **`first_node(who_satisifies: NodeCondition = ...) -> _GenericNode | None`** — the first node `nodes` yields, or `None`.
-- **`edges(who_satisifies: EdgeCondition = ...) -> Iterable[_GenericEdge]`** — yields, in storage insertion order, each edge querier that `edge` returns and the condition accepts.
-- **`succ(of: _GenericNode, who_satisifies: EdgeCondition = ...) -> Iterable[_GenericNode]`** — for each outgoing edge of `of` whose edge querier the condition accepts, yields the node querier of its target.
-- **`prev(of: _GenericNode, who_satisifies: EdgeCondition = ...) -> Iterable[_GenericNode]`** — for each incoming edge of `of` whose edge querier the condition accepts, yields the node querier of its source.
-- **`descendants(src: _GenericNode, condition: EdgeCondition = ...) -> Iterable[_GenericNode]`** — breadth-first search over `succ` with `condition`; yields each reachable node once, level by level, never `src` itself.
-- **`ancestors(src: _GenericNode, condition: EdgeCondition = ...) -> Iterable[_GenericNode]`** — the same search over `prev`.
-- **Depth limit**: with `maxdepth = -1` the search is unbounded; with `maxdepth = k ≥ 1` it yields the nodes at distance 1 to `k − 1` from `src`; with `maxdepth = 0` it yields nothing.
 - **Skipped results**: `nodes`, `edges`, `succ` and `prev` skip a `None` (or otherwise false) result of `node` or `edge`; an exception from `node` or `edge` propagates.
-- **Laziness**: all iterables above are generators; they read the storage while the caller iterates.
+- **Laziness**: `nodes`, `edges`, `succ`, `prev`, `descendants` and `ancestors` are generators; they read the storage while the caller iterates.
+- **Depth limit**: with `maxdepth = -1` the search of `descendants` and `ancestors` is unbounded; with `maxdepth = k ≥ 1` it yields the nodes at distance 1 to `k − 1` from `src`; with `maxdepth = 0` it yields nothing.
+- **Errors**: a method with no Errors entry raises no exception of its own.
+
+Methods:
+
+- **`__init__(target: Storage, maxdepth: int = -1) -> None`**
+  - **Behavior:** stores both arguments.
+  - **Input:** `target`, the storage; `maxdepth`, the depth limit, where `-1` means no limit.
+  - **Output:** none.
+- **`storage -> Storage`** (property)
+  - **Behavior:** returns the storage.
+  - **Input:** none.
+  - **Output:** the storage given at construction.
+- **`node(whose_id_is: str) -> _GenericNode | None`** (abstract)
+  - **Behavior:** creates the node querier for a node identifier. The base methods call it by keyword, so an override keeps the parameter name `whose_id_is`.
+  - **Input:** `whose_id_is`, the node identifier.
+  - **Output:** the node querier, or `None` when the subclass reports an absent node that way.
+- **`edge(fid: str, tid: str, eid: str) -> _GenericEdge | None`** (abstract)
+  - **Behavior:** creates the edge querier for source `fid`, target `tid` and edge type `eid`.
+  - **Input:** `fid`, `tid`, the source and target node identifiers; `eid`, the edge type.
+  - **Output:** the edge querier, or `None` when the subclass reports an absent edge that way.
+- **`nodes(who_satisifies: NodeCondition = ...) -> Iterable[_GenericNode]`**
+  - **Behavior:** iterates the node identifiers of the storage, calls `node` on each and keeps the node queriers the condition accepts.
+  - **Input:** `who_satisifies`, the node condition.
+  - **Output:** the accepted node queriers in storage insertion order.
+- **`first_node(who_satisifies: NodeCondition = ...) -> _GenericNode | None`**
+  - **Behavior:** takes the first node `nodes` yields.
+  - **Input:** `who_satisifies`, the node condition.
+  - **Output:** the node querier, or `None` when none is accepted.
+- **`edges(who_satisifies: EdgeCondition = ...) -> Iterable[_GenericEdge]`**
+  - **Behavior:** iterates the edge identifiers of the storage, calls `edge` on each and keeps the edge queriers the condition accepts.
+  - **Input:** `who_satisifies`, the edge condition.
+  - **Output:** the accepted edge queriers in storage insertion order.
+- **`succ(of: _GenericNode, who_satisifies: EdgeCondition = ...) -> Iterable[_GenericNode]`**
+  - **Behavior:** for each outgoing edge of `of` whose edge querier the condition accepts, creates the node querier of its target.
+  - **Input:** `of`, the node querier to start from; `who_satisifies`, the edge condition.
+  - **Output:** the target node queriers.
+- **`prev(of: _GenericNode, who_satisifies: EdgeCondition = ...) -> Iterable[_GenericNode]`**
+  - **Behavior:** for each incoming edge of `of` whose edge querier the condition accepts, creates the node querier of its source.
+  - **Input:** `of`, the node querier to start from; `who_satisifies`, the edge condition.
+  - **Output:** the source node queriers.
+- **`descendants(src: _GenericNode, condition: EdgeCondition = ...) -> Iterable[_GenericNode]`**
+  - **Behavior:** breadth-first search over `succ` with `condition`, limited by `maxdepth`.
+  - **Input:** `src`, the node querier to start from; `condition`, the edge condition.
+  - **Output:** each reachable node querier once, level by level, never `src` itself.
+- **`ancestors(src: _GenericNode, condition: EdgeCondition = ...) -> Iterable[_GenericNode]`**
+  - **Behavior:** the same search over `prev`.
+  - **Input:** `src`, the node querier to start from; `condition`, the edge condition.
+  - **Output:** each reachable node querier once, level by level, never `src` itself.
 
 ### AbcNodeQuerier
 
 - **Responsibility**: reads and writes the properties of one node.
 - **State**: the storage; the node identifier.
-- **`__init__(graph: Storage, nid: str) -> None`** — stores `str(nid)`; raises `NodeNotFoundError` when the storage has no such node.
-- **`node_id -> str`** (property) — the node identifier.
-- **`properties -> dict[str, Any] | None`** (property) — the stored property dictionary of the node, or `None` once the node is removed.
-- **`get_property(*prop_names: str) -> Any | None`** — the first value that is not `None` among the given property names, tried in order; `None` when none matches. Several names cover schema variations such as `lineno:int` and `lineno`.
-- **`set_property(key: str, value: Any) -> bool`** — sets one property; `False` when the node is absent.
-- **`set_properties(props: dict[str, Any]) -> bool`** — merges `props` into the properties; `False` when the node is absent.
+- **Errors**: a method with no Errors entry raises no exception of its own.
+
+Methods:
+
+- **`__init__(graph: Storage, nid: str) -> None`**
+  - **Behavior:** stores `str(nid)` and the storage after checking that the storage holds the node.
+  - **Input:** `graph`, the storage; `nid`, the node identifier.
+  - **Output:** none.
+  - **Errors:** `NodeNotFoundError` when the storage has no such node.
+- **`node_id -> str`** (property)
+  - **Behavior:** returns the node identifier.
+  - **Input:** none.
+  - **Output:** the node identifier.
+- **`properties -> dict[str, Any] | None`** (property)
+  - **Behavior:** reads the property dictionary of the node from the storage.
+  - **Input:** none.
+  - **Output:** the stored dictionary, or `None` once the node is removed.
+- **`get_property(*prop_names: str) -> Any | None`**
+  - **Behavior:** tries the names in order. Several names cover schema variations such as `lineno:int` and `lineno`.
+  - **Input:** `prop_names`, the property names to try.
+  - **Output:** the first value that is not `None`; `None` when none matches.
+- **`set_property(key: str, value: Any) -> bool`**
+  - **Behavior:** sets one property.
+  - **Input:** `key`, the property key; `value`, the property value.
+  - **Output:** `True` when set, `False` when the node is absent.
+- **`set_properties(props: dict[str, Any]) -> bool`**
+  - **Behavior:** merges `props` into the properties.
+  - **Input:** `props`, the properties to merge.
+  - **Output:** `True` when merged, `False` when the node is absent.
 
 ### AbcEdgeQuerier
 
 - **Responsibility**: reads and writes the properties of one edge.
 - **State**: the storage; the edge identifier.
-- **`__init__(graph: Storage, f_nid: str, t_nid: str, e_type: str) -> None`** — stores `(str(f_nid), str(t_nid), str(e_type))`; raises `EdgeNotFoundError` when the storage has no such edge.
-- **`edge_id -> tuple[str, str, str]`**, **`from_nid -> str`**, **`to_nid -> str`**, **`edge_type -> str`** (properties) — the [edge identifier](glossary-graph.md#edge-identifier) and its three components.
-- **`properties`**, **`get_property`**, **`set_property`**, **`set_properties`** — as in `AbcNodeQuerier`, on the edge.
+- **Errors**: a method with no Errors entry raises no exception of its own.
+
+Methods:
+
+- **`__init__(graph: Storage, f_nid: str, t_nid: str, e_type: str) -> None`**
+  - **Behavior:** stores `(str(f_nid), str(t_nid), str(e_type))` and the storage after checking that the storage holds the edge.
+  - **Input:** `graph`, the storage; `f_nid`, `t_nid`, the source and target node identifiers; `e_type`, the edge type.
+  - **Output:** none.
+  - **Errors:** `EdgeNotFoundError` when the storage has no such edge.
+- **`edge_id -> tuple[str, str, str]`**, **`from_nid -> str`**, **`to_nid -> str`**, **`edge_type -> str`** (properties)
+  - **Behavior:** return the [edge identifier](glossary-graph.md#edge-identifier) and its three components.
+  - **Input:** none.
+  - **Output:** the edge identifier, its source, its target and its edge type.
+- **`properties`**, **`get_property`**, **`set_property`**, **`set_properties`**
+  - **Behavior:** as in `AbcNodeQuerier`, on the edge.
+  - **Input:** as in `AbcNodeQuerier`.
+  - **Output:** as in `AbcNodeQuerier`, with "edge" in place of "node".
 
 ## Exception / Error Types
 

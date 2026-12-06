@@ -29,7 +29,7 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 - A storage holds at most one node per node identifier.
 - A storage holds at most one edge per edge identifier; two edges between the same source and target differ in edge type.
 - The source and the target of every edge are nodes of the storage.
-- Every edge identifier that the incident edges of a node list names an edge of the storage.
+- The outgoing edges of a node are edges of the storage whose source is that node; its incoming edges are edges of the storage whose target is that node.
 - A node querier names a node that the storage held when the querier was created; an edge querier names an edge that the storage held when the querier was created.
 - A node is its own top file node when its `type` property is `File` or its `flags` include `TOPLEVEL_FILE`.
 

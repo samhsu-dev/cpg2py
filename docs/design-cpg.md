@@ -16,27 +16,60 @@ The [graph querier](glossary-graph.md#graph-querier) for a [code property graph 
 
 - **Responsibility**: queries a CPG through `CpgNode` and `CpgEdge`, with traversals along [CPG edge types](glossary-graph.md#cpg-edge-type).
 - **State**: the storage; `maxdepth` fixed at `-1` (no depth limit).
-- **`EdgeCondition = Callable[[CpgEdge], bool]`** (class attribute) — the [edge condition](glossary-graph.md#edge-condition) type of its methods.
-- **`__init__(target: Storage) -> None`** — wraps the storage.
-- **`node(whose_id_is: str) -> CpgNode`** — never returns `None`; raises `NodeNotFoundError` when the node is absent. Any other exception during creation is logged and re-raised as `NodeNotFoundError`.
-- **`edge(fid: str, tid: str, eid: str) -> CpgEdge`** — never returns `None`; raises `EdgeNotFoundError` when the edge is absent, with the same wrapping.
-- **`succ(of: CpgNode, who_satisifies: EdgeCondition = ...) -> Iterable[CpgNode]`** and **`prev(...)`** — the base traversals, typed for `CpgEdge` conditions.
-- **`children(of: CpgNode, extra: EdgeCondition = ...) -> Iterable[CpgNode]`** — `succ` over edges with `CpgEdge.type == "PARENT_OF"` that `extra` accepts.
-- **`parent(of: CpgNode, extra: EdgeCondition = ...) -> Iterable[CpgNode]`** — `prev` over the same edges.
-- **`flow_to(of: CpgNode, extra: EdgeCondition = ...) -> Iterable[CpgNode]`** — `succ` over edges with `CpgEdge.type == "FLOWS_TO"` that `extra` accepts.
-- **`flow_from(of: CpgNode, extra: EdgeCondition = ...) -> Iterable[CpgNode]`** — `prev` over the same edges.
-- **`topfile_node(of_nid: str) -> CpgNode`** — the [top file node](glossary-graph.md#top-file-node) of `of_nid`: returns the node itself when its `type` is `File` or its `flags` contain `TOPLEVEL_FILE`; otherwise calls itself on each predecessor over edges with `CpgEdge.type` in `PARENT_OF`, `ENTRY`, `EXIT`, in incidence order, and returns the first result. Raises `NodeNotFoundError` when `of_nid` is absent and `TopFileNotFoundError` when no predecessor yields a result; the failure is logged at level `ERROR`.
-- **`topfile_node` cache**: `functools.lru_cache` (128 entries) keys results by graph and `of_nid`; the cache survives storage changes and keeps each graph alive until `CpgGraph.topfile_node.cache_clear()`.
+- **Class attributes**: `EdgeCondition = Callable[[CpgEdge], bool]`, the [edge condition](glossary-graph.md#edge-condition) type of its methods.
+- **Edge type test**: `children`, `parent`, `flow_to`, `flow_from` and `topfile_node` filter on `CpgEdge.type`, the edge's `type` property, not on `edge_type`. An edge without a `type` or `type:TYPE` property is never followed by them; `cpg_graph` sets the property from the `type` column.
+- **Errors**: a method with no Errors entry raises no exception of its own.
 
-The traversals above filter on `CpgEdge.type`, the edge's `type` property, not on `edge_type`. An edge without a `type` or `type:TYPE` property is never followed by them; `cpg_graph` sets the property from the `type` column.
+Methods:
+
+- **`__init__(target: Storage) -> None`**
+  - **Behavior:** wraps the storage.
+  - **Input:** `target`, the storage.
+  - **Output:** none.
+- **`node(whose_id_is: str) -> CpgNode`**
+  - **Behavior:** creates the `CpgNode`. Any exception other than `NodeNotFoundError` during creation is logged and re-raised as `NodeNotFoundError`.
+  - **Input:** `whose_id_is`, the node identifier.
+  - **Output:** the `CpgNode`; never `None`.
+  - **Errors:** `NodeNotFoundError` when the node is absent.
+- **`edge(fid: str, tid: str, eid: str) -> CpgEdge`**
+  - **Behavior:** creates the `CpgEdge`, with the same wrapping of other exceptions as `node`.
+  - **Input:** `fid`, `tid`, the source and target node identifiers; `eid`, the edge type.
+  - **Output:** the `CpgEdge`; never `None`.
+  - **Errors:** `EdgeNotFoundError` when the edge is absent.
+- **`succ(of: CpgNode, who_satisifies: EdgeCondition = ...) -> Iterable[CpgNode]`** and **`prev(...)`**
+  - **Behavior:** the base traversals of `AbcGraphQuerier`, typed for `CpgEdge` conditions.
+  - **Input:** `of`, the node to start from; `who_satisifies`, the edge condition.
+  - **Output:** the target nodes for `succ`, the source nodes for `prev`.
+- **`children(of: CpgNode, extra: EdgeCondition = ...) -> Iterable[CpgNode]`**
+  - **Behavior:** `succ` over edges with `CpgEdge.type == "PARENT_OF"` that `extra` accepts.
+  - **Input:** `of`, the parent node; `extra`, an additional edge condition.
+  - **Output:** the child nodes.
+- **`parent(of: CpgNode, extra: EdgeCondition = ...) -> Iterable[CpgNode]`**
+  - **Behavior:** `prev` over the same edges.
+  - **Input:** `of`, the child node; `extra`, an additional edge condition.
+  - **Output:** the parent nodes.
+- **`flow_to(of: CpgNode, extra: EdgeCondition = ...) -> Iterable[CpgNode]`**
+  - **Behavior:** `succ` over edges with `CpgEdge.type == "FLOWS_TO"` that `extra` accepts.
+  - **Input:** `of`, the node a value flows from; `extra`, an additional edge condition.
+  - **Output:** the nodes the value flows to.
+- **`flow_from(of: CpgNode, extra: EdgeCondition = ...) -> Iterable[CpgNode]`**
+  - **Behavior:** `prev` over the same edges.
+  - **Input:** `of`, the node a value flows to; `extra`, an additional edge condition.
+  - **Output:** the nodes the value flows from.
+- **`topfile_node(of_nid: str) -> CpgNode`**
+  - **Behavior:** finds the [top file node](glossary-graph.md#top-file-node) of `of_nid`. It returns the node itself when its `type` is `File` or its `flags` contain `TOPLEVEL_FILE`; otherwise it calls itself on each predecessor over edges with `CpgEdge.type` in `PARENT_OF`, `ENTRY`, `EXIT`, in incidence order, and returns the first result. It logs the failure at level `ERROR`. `functools.lru_cache` (128 entries) keys results by graph and `of_nid`; the cache survives storage changes and keeps each graph alive until `CpgGraph.topfile_node.cache_clear()`.
+  - **Input:** `of_nid`, the identifier of the node to start from.
+  - **Output:** the top file node.
+  - **Errors:** `NodeNotFoundError` when `of_nid` is absent; `TopFileNotFoundError` when no predecessor yields a result.
 
 ### CpgNode
 
 - **Responsibility**: reads the Joern node properties under typed names. Each accessor returns the first property found among the listed keys (`AbcNodeQuerier.get_property`).
+- **Input and errors**: each accessor is a property with no input and raises no exception.
 
-| Accessor | Keys tried | Result |
-|----------|------------|--------|
-| `id -> str` | — | the node identifier |
+| Accessor | Behavior (keys tried) | Output |
+|----------|-----------------------|--------|
+| `id -> str` | none | the node identifier |
 | `code -> str \| None` | `code` | value |
 | `label -> str \| None` | `labels:label`, `labels` | value |
 | `flags -> list[str]` | `flags:string_array`, `flags:string[]`, `flags` | value split on single spaces; `[]` when absent, `['']` for an empty cell |
@@ -53,20 +86,31 @@ The traversals above filter on `CpgEdge.type`, the edge's `type` property, not o
 ### CpgEdge
 
 - **Responsibility**: reads the Joern edge properties under typed names.
+- **Input**: each accessor is a property with no input.
 
-| Accessor | Keys tried | Result |
-|----------|------------|--------|
-| `id -> tuple[str, str, str]` | — | the edge identifier |
-| `start -> int \| None` | `start`, `start:START_ID` | `int` when all digits, else `int(from_nid)`, which raises `ValueError` for a non-numeric source |
-| `end -> int \| None` | `end`, `end:END_ID` | same, with `to_nid` |
-| `type -> str \| None` | `type`, `type:TYPE` | value |
-| `var -> str \| None` | `var` | value |
+| Accessor | Behavior (keys tried) | Output | Errors |
+|----------|-----------------------|--------|--------|
+| `id -> tuple[str, str, str]` | none | the edge identifier | none |
+| `start -> int \| None` | `start`, `start:START_ID` | `int` when all digits, else `int(from_nid)` | `ValueError` for a non-numeric source |
+| `end -> int \| None` | `end`, `end:END_ID` | same, with `to_nid` | `ValueError` for a non-numeric target |
+| `type -> str \| None` | `type`, `type:TYPE` | value | none |
+| `var -> str \| None` | `var` | value | none |
 
 ## Function Specifications
 
-- **`cpg_graph(node_csv: Path, edge_csv: Path, verbose: bool = False) -> CpgGraph`** (`cpg2py`) — reads the node CSV file, then the edge CSV file, into a new `Storage` under [model.md](model.md) Cross-Structure Contracts, and returns `CpgGraph` over it. The edge identifier columns, `start`, `end` and `type` or their `:str` forms, follow that contract. With `verbose`, it logs a warning for a duplicate node, a duplicate edge and each edge endpoint it creates. Raises `OSError` when a file cannot be read.
-- **`get_logger(name: str | None = None) -> logging.Logger`** (`cpg2py._logger`) — on first call configures the logger `cpg2py` at level `WARNING` with one `stderr` handler formatting `%(asctime)s - %(name)s - %(levelname)s - %(message)s`; returns that logger, or its child `name`.
-- **`set_log_level(level: int) -> None`** (`cpg2py._logger`) — sets the level of the `cpg2py` logger and of its handlers.
+- **`cpg_graph(node_csv: Path, edge_csv: Path, verbose: bool = False) -> CpgGraph`** (`cpg2py`) — Responsibility: loads a Joern CSV export into a `CpgGraph`.
+  - **Behavior:** reads the node CSV file, then the edge CSV file, into a new `Storage` under [model.md](model.md) Cross-Structure Contracts. The edge identifier columns, `start`, `end` and `type` or their `:str` forms, follow that contract. With `verbose`, it logs a warning for a duplicate node, a duplicate edge and each edge endpoint it creates.
+  - **Input:** `node_csv`, the node file; `edge_csv`, the edge file; `verbose`, whether to log those warnings.
+  - **Output:** the `CpgGraph` over the new storage.
+  - **Errors:** `OSError` when a file cannot be read.
+- **`get_logger(name: str | None = None) -> logging.Logger`** (`cpg2py._logger`) — Responsibility: gives the package logger.
+  - **Behavior:** on first call configures the logger `cpg2py` at level `WARNING` with one `stderr` handler formatting `%(asctime)s - %(name)s - %(levelname)s - %(message)s`.
+  - **Input:** `name`, the name of a child logger, or `None`.
+  - **Output:** the logger `cpg2py`, or its child `name`.
+- **`set_log_level(level: int) -> None`** (`cpg2py._logger`) — Responsibility: sets the logging level.
+  - **Behavior:** sets the level of the `cpg2py` logger and of its handlers.
+  - **Input:** `level`, a `logging` level.
+  - **Output:** none.
 
 ## Exception / Error Types
 
