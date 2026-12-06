@@ -33,7 +33,6 @@ yarn.lock
 __pycache__/
 *.py[cod]
 *$py.class
-.python-version
 env/
 venv/
 .venv/
@@ -113,7 +112,6 @@ Desktop.ini
 .LSOverride
 
 # Misc
-*.lock
 *.sqlite3
 
 # Generated directories
