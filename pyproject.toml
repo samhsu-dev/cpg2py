@@ -44,11 +44,15 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--import-mode=importlib", "--strict-markers"]
-markers = [
-    "unit: Unit tests (isolated from external systems)",
-    "integration: Integration tests (cross-module or external interaction)",
-]
 filterwarnings = ["error", "ignore::DeprecationWarning"]
+
+[tool.coverage.run]
+branch = true
+source_pkgs = ["cpg2py"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 90
 
 [tool.mypy]
 strict = true
@@ -61,6 +65,9 @@ line-length = 88
 select = ["E", "W", "F", "I", "N", "UP", "B", "C4", "SIM", "PLC2701"]
 preview = true
 explicit-preview-rules = true
+
+[tool.ruff.lint.pycodestyle]
+max-doc-length = 72
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["PLC2701"]

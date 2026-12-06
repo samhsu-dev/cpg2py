@@ -1,0 +1,416 @@
+"""Tests of the AbcGraphQuerier base class (cpg2py._abc.graph).
+
+test_abc_graph_querier_instantiation_raises_type_error:
+    The class is abstract: node and edge have no implementation.
+test_abc_graph_querier_storage_returns_target:
+    storage returns the storage given to the constructor.
+test_abc_graph_querier_nodes_default_yields_all_in_insertion_order:
+    Without a condition nodes yields every node in order.
+test_abc_graph_querier_nodes_condition_yields_accepted_nodes:
+    nodes yields only the nodes the condition accepts.
+test_abc_graph_querier_nodes_hidden_node_is_skipped:
+    A false result of node() is skipped.
+test_abc_graph_querier_nodes_node_error_propagates:
+    An exception from node() reaches the caller.
+test_abc_graph_querier_first_node_returns_first_accepted_node:
+    first_node returns the first accepted node, or None.
+test_abc_graph_querier_edges_default_yields_all_in_insertion_order:
+    Without a condition edges yields every edge in order.
+test_abc_graph_querier_edges_condition_yields_accepted_edges:
+    edges yields only the edges the condition accepts.
+test_abc_graph_querier_edges_hidden_edge_is_skipped:
+    A false result of edge() is skipped.
+test_abc_graph_querier_succ_yields_targets_of_accepted_out_edges:
+    succ yields the target of each accepted outgoing edge.
+test_abc_graph_querier_prev_yields_sources_of_accepted_in_edges:
+    prev yields the source of each accepted incoming edge.
+test_abc_graph_querier_succ_hidden_target_is_skipped:
+    succ skips a target whose node() result is false.
+test_abc_graph_querier_prev_hidden_source_is_skipped:
+    prev skips a source whose node() result is false.
+test_abc_graph_querier_succ_hidden_edge_is_skipped:
+    succ skips an edge whose edge() result is false.
+test_abc_graph_querier_descendants_returns_breadth_first_order:
+    Descendants come level by level and never include the source.
+test_abc_graph_querier_descendants_shared_node_yielded_once:
+    A node reachable by two paths is yielded once.
+test_abc_graph_querier_descendants_cycle_terminates_without_source:
+    A cycle through the source ends and omits the source.
+test_abc_graph_querier_descendants_leaf_returns_empty:
+    A node with no outgoing edge has no descendants.
+test_abc_graph_querier_descendants_condition_limits_traversal:
+    Only edges accepted by the condition are followed.
+test_abc_graph_querier_ancestors_returns_breadth_first_order:
+    Ancestors follow incoming edges level by level.
+test_abc_graph_querier_ancestors_root_returns_empty:
+    A node with no incoming edge has no ancestors.
+test_abc_graph_querier_ancestors_condition_limits_traversal:
+    Only edges accepted by the condition are followed.
+test_abc_graph_querier_descendants_maxdepth_limits_distance:
+    maxdepth k yields the nodes at distance 1 to k - 1.
+test_abc_graph_querier_ancestors_maxdepth_limits_distance:
+    The depth limit applies to the reverse search as well.
+"""
+
+from __future__ import annotations
+
+from typing import Callable
+
+import pytest
+
+from cpg2py._abc import (
+    AbcEdgeQuerier,
+    AbcGraphQuerier,
+    AbcNodeQuerier,
+    Storage,
+)
+
+
+class _Graph(AbcGraphQuerier[AbcNodeQuerier, AbcEdgeQuerier]):
+    """Concrete querier over the node and edge base classes."""
+
+    def node(self, whose_id_is: str) -> AbcNodeQuerier | None:
+        return AbcNodeQuerier(self.storage, whose_id_is)
+
+    def edge(self, fid: str, tid: str, eid: str) -> AbcEdgeQuerier | None:
+        return AbcEdgeQuerier(self.storage, fid, tid, eid)
+
+
+class _HidingGraph(_Graph):
+    """Querier whose node() and edge() return None for chosen items."""
+
+    hidden_nodes = ("3",)
+    hidden_edge_types = ("HIDDEN",)
+
+    def node(self, whose_id_is: str) -> AbcNodeQuerier | None:
+        if whose_id_is in self.hidden_nodes:
+            return None
+        return super().node(whose_id_is)
+
+    def edge(self, fid: str, tid: str, eid: str) -> AbcEdgeQuerier | None:
+        if eid in self.hidden_edge_types:
+            return None
+        return super().edge(fid, tid, eid)
+
+
+class _RaisingGraph(_Graph):
+    """Querier whose node() raises an unexpected error."""
+
+    def node(self, whose_id_is: str) -> AbcNodeQuerier | None:
+        raise RuntimeError(whose_id_is)
+
+
+def _ids(nodes: object) -> list[str]:
+    return [n.node_id for n in nodes]
+
+
+@pytest.fixture
+def tree_storage(storage: Storage) -> Storage:
+    """Edges 1->2, 1->3, 2->4 and 3->4 of type T, 2->5 of type U."""
+    for nid in ("1", "2", "3", "4", "5"):
+        storage.add_node(nid)
+    for eid in (
+        ("1", "2", "T"),
+        ("1", "3", "T"),
+        ("2", "4", "T"),
+        ("3", "4", "T"),
+        ("2", "5", "U"),
+    ):
+        storage.add_edge(eid)
+    return storage
+
+
+@pytest.fixture
+def tree(tree_storage: Storage) -> _Graph:
+    return _Graph(tree_storage)
+
+
+@pytest.fixture
+def chain_storage(storage: Storage) -> Storage:
+    """Chain 1->2->3->4->5 of edges of type T."""
+    for nid in ("1", "2", "3", "4", "5"):
+        storage.add_node(nid)
+    for src, dst in (("1", "2"), ("2", "3"), ("3", "4"), ("4", "5")):
+        storage.add_edge((src, dst, "T"))
+    return storage
+
+
+def test_abc_graph_querier_instantiation_raises_type_error(
+    storage: Storage,
+) -> None:
+    with pytest.raises(TypeError):
+        AbcGraphQuerier(storage)
+
+
+def test_abc_graph_querier_storage_returns_target(storage: Storage) -> None:
+    assert _Graph(storage).storage is storage
+
+
+# Nodes and edges
+
+
+def test_abc_graph_querier_nodes_default_yields_all_in_insertion_order(
+    tree: _Graph,
+) -> None:
+    assert _ids(tree.nodes()) == ["1", "2", "3", "4", "5"]
+
+
+def test_abc_graph_querier_nodes_condition_yields_accepted_nodes(
+    tree: _Graph,
+) -> None:
+    assert _ids(tree.nodes(lambda n: int(n.node_id) % 2 == 0)) == ["2", "4"]
+    assert _ids(tree.nodes(lambda n: False)) == []
+
+
+def test_abc_graph_querier_nodes_hidden_node_is_skipped(
+    tree_storage: Storage,
+) -> None:
+    assert _ids(_HidingGraph(tree_storage).nodes()) == ["1", "2", "4", "5"]
+
+
+def test_abc_graph_querier_nodes_node_error_propagates(
+    tree_storage: Storage,
+) -> None:
+    with pytest.raises(RuntimeError):
+        list(_RaisingGraph(tree_storage).nodes())
+
+
+@pytest.mark.parametrize(
+    "condition,expected",
+    [
+        (None, "1"),  # no condition: the first node
+        (lambda n: n.node_id in ("4", "5"), "4"),  # first of several
+        (lambda n: n.node_id == "5", "5"),  # only the last matches
+        (lambda n: False, None),  # no match
+    ],
+)
+def test_abc_graph_querier_first_node_returns_first_accepted_node(
+    tree: _Graph,
+    condition: Callable[[AbcNodeQuerier], bool] | None,
+    expected: str | None,
+) -> None:
+    found = tree.first_node() if condition is None else tree.first_node(condition)
+
+    assert (found.node_id if found else None) == expected
+
+
+def test_abc_graph_querier_edges_default_yields_all_in_insertion_order(
+    tree: _Graph,
+) -> None:
+    assert [e.edge_id for e in tree.edges()] == [
+        ("1", "2", "T"),
+        ("1", "3", "T"),
+        ("2", "4", "T"),
+        ("3", "4", "T"),
+        ("2", "5", "U"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "edge_type,expected",
+    [
+        ("U", [("2", "5", "U")]),  # one edge type
+        ("none", []),  # no edge accepted
+    ],
+)
+def test_abc_graph_querier_edges_condition_yields_accepted_edges(
+    tree: _Graph, edge_type: str, expected: list[tuple[str, str, str]]
+) -> None:
+    accepted = tree.edges(lambda e: e.edge_type == edge_type)
+
+    assert [e.edge_id for e in accepted] == expected
+
+
+def test_abc_graph_querier_edges_hidden_edge_is_skipped(
+    tree_storage: Storage,
+) -> None:
+    tree_storage.add_edge(("4", "5", "HIDDEN"))
+
+    ids = [e.edge_id for e in _HidingGraph(tree_storage).edges()]
+
+    assert ("4", "5", "HIDDEN") not in ids
+    assert len(ids) == 5
+
+
+# Neighbours
+
+
+@pytest.mark.parametrize(
+    "nid,edge_type,expected",
+    [
+        ("1", None, ["2", "3"]),  # all outgoing edges
+        ("2", "U", ["5"]),  # condition selects one edge
+        ("2", "none", []),  # condition accepts no edge
+        ("4", None, []),  # no outgoing edge
+    ],
+)
+def test_abc_graph_querier_succ_yields_targets_of_accepted_out_edges(
+    tree: _Graph, nid: str, edge_type: str | None, expected: list[str]
+) -> None:
+    if edge_type is None:
+        found = tree.succ(tree.node(nid))
+    else:
+        found = tree.succ(
+            tree.node(nid),
+            lambda e: e.edge_type == edge_type,
+        )
+
+    assert _ids(found) == expected
+
+
+@pytest.mark.parametrize(
+    "nid,edge_type,expected",
+    [
+        ("4", None, ["2", "3"]),  # all incoming edges
+        ("5", "U", ["2"]),  # condition selects one edge
+        ("5", "T", []),  # condition accepts no edge
+        ("1", None, []),  # no incoming edge
+    ],
+)
+def test_abc_graph_querier_prev_yields_sources_of_accepted_in_edges(
+    tree: _Graph, nid: str, edge_type: str | None, expected: list[str]
+) -> None:
+    if edge_type is None:
+        found = tree.prev(tree.node(nid))
+    else:
+        found = tree.prev(
+            tree.node(nid),
+            lambda e: e.edge_type == edge_type,
+        )
+
+    assert _ids(found) == expected
+
+
+def test_abc_graph_querier_succ_hidden_target_is_skipped(
+    tree_storage: Storage,
+) -> None:
+    graph = _HidingGraph(tree_storage)
+
+    assert _ids(graph.succ(graph.node("1"))) == ["2"]
+
+
+def test_abc_graph_querier_prev_hidden_source_is_skipped(
+    tree_storage: Storage,
+) -> None:
+    graph = _HidingGraph(tree_storage)
+
+    assert _ids(graph.prev(graph.node("4"))) == ["2"]
+
+
+def test_abc_graph_querier_succ_hidden_edge_is_skipped(
+    tree_storage: Storage,
+) -> None:
+    tree_storage.add_edge(("4", "5", "HIDDEN"))
+    graph = _HidingGraph(tree_storage)
+
+    assert _ids(graph.succ(graph.node("4"))) == []
+
+
+# Traversal
+
+
+def test_abc_graph_querier_descendants_returns_breadth_first_order(
+    tree: _Graph,
+) -> None:
+    found = tree.descendants(tree.node("1"))
+
+    assert _ids(found) == ["2", "3", "4", "5"]
+
+
+def test_abc_graph_querier_descendants_shared_node_yielded_once(
+    tree: _Graph,
+) -> None:
+    found = _ids(tree.descendants(tree.node("1")))
+
+    assert found.count("4") == 1
+
+
+def test_abc_graph_querier_descendants_cycle_terminates_without_source(
+    tree_storage: Storage,
+) -> None:
+    tree_storage.add_edge(("4", "1", "T"))
+    graph = _Graph(tree_storage)
+
+    found = graph.descendants(graph.node("1"))
+
+    assert _ids(found) == ["2", "3", "4", "5"]
+
+
+def test_abc_graph_querier_descendants_leaf_returns_empty(
+    tree: _Graph,
+) -> None:
+    assert _ids(tree.descendants(tree.node("5"))) == []
+
+
+def test_abc_graph_querier_descendants_condition_limits_traversal(
+    tree: _Graph,
+) -> None:
+    only_t = tree.descendants(
+        tree.node("1"),
+        lambda e: e.edge_type == "T",
+    )
+
+    assert _ids(only_t) == ["2", "3", "4"]
+
+
+def test_abc_graph_querier_ancestors_returns_breadth_first_order(
+    tree: _Graph,
+) -> None:
+    found = tree.ancestors(tree.node("4"))
+
+    assert _ids(found) == ["2", "3", "1"]
+
+
+def test_abc_graph_querier_ancestors_root_returns_empty(tree: _Graph) -> None:
+    assert _ids(tree.ancestors(tree.node("1"))) == []
+
+
+def test_abc_graph_querier_ancestors_condition_limits_traversal(
+    tree: _Graph,
+) -> None:
+    only_u = tree.ancestors(
+        tree.node("5"),
+        lambda e: e.edge_type == "U",
+    )
+
+    assert _ids(only_u) == ["2"]
+
+
+@pytest.mark.parametrize(
+    "maxdepth,expected",
+    [
+        (-1, ["2", "3", "4", "5"]),  # no limit
+        (0, []),  # zero: nothing
+        (1, []),  # minimum positive: distance 1 to 0
+        (2, ["2"]),  # distance 1
+        (3, ["2", "3"]),  # distance 1 and 2
+        (5, ["2", "3", "4", "5"]),  # limit beyond the chain length
+    ],
+)
+def test_abc_graph_querier_descendants_maxdepth_limits_distance(
+    chain_storage: Storage, maxdepth: int, expected: list[str]
+) -> None:
+    graph = _Graph(chain_storage, maxdepth=maxdepth)
+
+    found = graph.descendants(graph.node("1"))
+
+    assert _ids(found) == expected
+
+
+@pytest.mark.parametrize(
+    "maxdepth,expected",
+    [
+        (-1, ["4", "3", "2", "1"]),  # no limit
+        (0, []),  # zero: nothing
+        (2, ["4"]),  # distance 1
+        (3, ["4", "3"]),  # distance 1 and 2
+    ],
+)
+def test_abc_graph_querier_ancestors_maxdepth_limits_distance(
+    chain_storage: Storage, maxdepth: int, expected: list[str]
+) -> None:
+    graph = _Graph(chain_storage, maxdepth=maxdepth)
+
+    found = graph.ancestors(graph.node("5"))
+
+    assert _ids(found) == expected

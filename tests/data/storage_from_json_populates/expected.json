@@ -1,0 +1,6 @@
+{
+  "graph": {
+    "nodes": {"1": {"name": "a"}, "2": {}},
+    "edges": [{"from": "1", "to": "2", "type": "T", "props": {"k": "v"}}]
+  }
+}

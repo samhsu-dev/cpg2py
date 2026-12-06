@@ -1,12 +1,30 @@
-"""
-Unit tests for custom exceptions.
+"""Tests of the exception classes (cpg2py._exceptions).
+
+test_exceptions_subclass_inherits_from_cpg_error:
+    Each concrete exception derives from CPGError.
+test_exceptions_cpg_error_derives_from_exception:
+    CPGError derives from Exception.
+test_exceptions_concrete_error_is_caught_as_cpg_error:
+    An except CPGError clause catches a concrete exception.
+test_exceptions_node_not_found_default_message_names_node:
+    The default message names the node and node_id is set.
+test_exceptions_node_not_found_custom_message_replaces_default:
+    A given message replaces the default one.
+test_exceptions_edge_not_found_default_message_names_edge:
+    The default message names the edge parts and they are set.
+test_exceptions_edge_not_found_custom_message_replaces_default:
+    A given message replaces the default one.
+test_exceptions_top_file_not_found_default_message_names_node:
+    The default message names the node and node_id is set.
+test_exceptions_top_file_not_found_custom_message_replaces_default:
+    A given message replaces the default one.
 """
 
-from typing import List
+from __future__ import annotations
 
 import pytest
 
-from cpg2py._exceptions import (
+from cpg2py import (
     CPGError,
     EdgeNotFoundError,
     NodeNotFoundError,
@@ -14,154 +32,87 @@ from cpg2py._exceptions import (
 )
 
 
-@pytest.mark.unit
-class TestExceptions:
-    """Test cases for custom exceptions."""
+@pytest.mark.parametrize(
+    "error_type",
+    [
+        NodeNotFoundError,  # node lookup failure
+        EdgeNotFoundError,  # edge lookup failure
+        TopFileNotFoundError,  # file search failure
+    ],
+)
+def test_exceptions_subclass_inherits_from_cpg_error(
+    error_type: type[Exception],
+) -> None:
+    assert issubclass(error_type, CPGError)
 
-    def test_cpg_error_inherits_from_exception(self) -> None:
-        """
-        Tests that CPGError inherits from Exception.
 
-        Arrange: None
-        Act: Check inheritance
-        Assert: CPGError is subclass of Exception
-        """
-        assert issubclass(CPGError, Exception)
+def test_exceptions_cpg_error_derives_from_exception() -> None:
+    assert issubclass(CPGError, Exception)
 
-    def test_exception_instances_catchable_as_cpg_error(self) -> None:
-        """
-        Tests that concrete exception instances can be caught as CPGError.
 
-        Arrange: Raise NodeNotFoundError
-        Act: except CPGError
-        Assert: Caught and has correct node_id
-        """
-        caught: List[CPGError] = []
-        try:
-            raise NodeNotFoundError("n1")
-        except CPGError as e:
-            caught.append(e)
-        assert len(caught) == 1
-        assert caught[0].node_id == "n1"
+def test_exceptions_concrete_error_is_caught_as_cpg_error() -> None:
+    with pytest.raises(CPGError) as excinfo:
+        raise NodeNotFoundError("n1")
 
-    def test_node_not_found_error_inherits_from_cpg_error(self) -> None:
-        """
-        Tests that NodeNotFoundError inherits from CPGError.
+    assert isinstance(excinfo.value, NodeNotFoundError)
 
-        Arrange: None
-        Act: Check inheritance
-        Assert: NodeNotFoundError is subclass of CPGError
-        """
-        assert issubclass(NodeNotFoundError, CPGError)
 
-    def test_node_not_found_error_default_message_contains_node_id(self) -> None:
-        """
-        Tests NodeNotFoundError with default message.
+@pytest.mark.parametrize(
+    "node_id",
+    [
+        "node1",  # ordinary identifier
+        "",  # empty identifier
+    ],
+)
+def test_exceptions_node_not_found_default_message_names_node(
+    node_id: str,
+) -> None:
+    error = NodeNotFoundError(node_id)
 
-        Arrange: None
-        Act: Create error with node ID
-        Assert: Error message contains node ID and node_id attribute is set
-        """
-        error = NodeNotFoundError("node1")
-        assert str(error) == "Node with id 'node1' not found in graph"
-        assert error.node_id == "node1"
+    assert str(error) == f"Node with id '{node_id}' not found in graph"
+    assert error.node_id == node_id
 
-    def test_node_not_found_error_custom_message_uses_provided_message(self) -> None:
-        """
-        Tests NodeNotFoundError with custom message.
 
-        Arrange: None
-        Act: Create error with custom message
-        Assert: Error message is custom message and node_id attribute is set
-        """
-        error = NodeNotFoundError("node1", "Custom error message")
-        assert str(error) == "Custom error message"
-        assert error.node_id == "node1"
+def test_exceptions_node_not_found_custom_message_replaces_default() -> None:
+    error = NodeNotFoundError("node1", "Custom error message")
 
-    def test_node_not_found_error_empty_node_id_attribute_set(self) -> None:
-        """
-        Tests NodeNotFoundError with empty string node_id still sets attribute.
+    assert str(error) == "Custom error message"
+    assert error.node_id == "node1"
 
-        Arrange: None
-        Act: Create error with empty node_id
-        Assert: node_id attribute is ""
-        """
-        error = NodeNotFoundError("")
-        assert error.node_id == ""
 
-    def test_edge_not_found_error_inherits_from_cpg_error(self) -> None:
-        """
-        Tests that EdgeNotFoundError inherits from CPGError.
+def test_exceptions_edge_not_found_default_message_names_edge() -> None:
+    error = EdgeNotFoundError("node1", "node2", "TYPE")
 
-        Arrange: None
-        Act: Check inheritance
-        Assert: EdgeNotFoundError is subclass of CPGError
-        """
-        assert issubclass(EdgeNotFoundError, CPGError)
+    assert str(error) == (
+        "Edge from 'node1' to 'node2' with type 'TYPE' not found in graph"
+    )
+    assert (error.from_id, error.to_id, error.edge_type) == (
+        "node1",
+        "node2",
+        "TYPE",
+    )
 
-    def test_edge_not_found_error_default_message_contains_edge_info(self) -> None:
-        """
-        Tests EdgeNotFoundError with default message.
 
-        Arrange: None
-        Act: Create error with edge info
-        Assert: Error message contains edge info and attributes are set
-        """
-        error = EdgeNotFoundError("node1", "node2", "TYPE")
-        assert (
-            str(error)
-            == "Edge from 'node1' to 'node2' with type 'TYPE' not found in graph"
-        )
-        assert error.from_id == "node1"
-        assert error.to_id == "node2"
-        assert error.edge_type == "TYPE"
+def test_exceptions_edge_not_found_custom_message_replaces_default() -> None:
+    error = EdgeNotFoundError("node1", "node2", "TYPE", "Custom message")
 
-    def test_edge_not_found_error_custom_message_uses_provided_message(self) -> None:
-        """
-        Tests EdgeNotFoundError with custom message.
+    assert str(error) == "Custom message"
+    assert (error.from_id, error.to_id, error.edge_type) == (
+        "node1",
+        "node2",
+        "TYPE",
+    )
 
-        Arrange: None
-        Act: Create error with custom message
-        Assert: Error message is custom message and attributes are set
-        """
-        error = EdgeNotFoundError("node1", "node2", "TYPE", "Custom message")
-        assert str(error) == "Custom message"
-        assert error.from_id == "node1"
-        assert error.to_id == "node2"
-        assert error.edge_type == "TYPE"
 
-    def test_top_file_not_found_error_inherits_from_cpg_error(self) -> None:
-        """
-        Tests that TopFileNotFoundError inherits from CPGError.
+def test_exceptions_top_file_not_found_default_message_names_node() -> None:
+    error = TopFileNotFoundError("node1")
 
-        Arrange: None
-        Act: Check inheritance
-        Assert: TopFileNotFoundError is subclass of CPGError
-        """
-        assert issubclass(TopFileNotFoundError, CPGError)
+    assert str(error) == "Cannot find top file node from node 'node1'"
+    assert error.node_id == "node1"
 
-    def test_top_file_not_found_error_default_message_contains_node_id(self) -> None:
-        """
-        Tests TopFileNotFoundError with default message.
 
-        Arrange: None
-        Act: Create error with node ID
-        Assert: Error message contains node ID and node_id attribute is set
-        """
-        error = TopFileNotFoundError("node1")
-        assert str(error) == "Cannot find top file node from node 'node1'"
-        assert error.node_id == "node1"
+def test_exceptions_top_file_not_found_custom_message_replaces_default() -> None:
+    error = TopFileNotFoundError("node1", "Custom message")
 
-    def test_top_file_not_found_error_custom_message_uses_provided_message(
-        self,
-    ) -> None:
-        """
-        Tests TopFileNotFoundError with custom message.
-
-        Arrange: None
-        Act: Create error with custom message
-        Assert: Error message is custom message and node_id attribute is set
-        """
-        error = TopFileNotFoundError("node1", "Custom message")
-        assert str(error) == "Custom message"
-        assert error.node_id == "node1"
+    assert str(error) == "Custom message"
+    assert error.node_id == "node1"

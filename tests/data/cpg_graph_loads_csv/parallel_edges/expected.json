@@ -1,0 +1,12 @@
+{
+  "nodes": {
+    "1": {"id:int": "1", "name": "a"},
+    "2": {"id:int": "2", "name": "b"}
+  },
+  "edges": [
+    {"from": "1", "to": "2", "type": "FLOWS_TO",
+     "props": {"start": "1", "end": "2", "type": "FLOWS_TO"}},
+    {"from": "1", "to": "2", "type": "PARENT_OF",
+     "props": {"start": "1", "end": "2", "type": "PARENT_OF"}}
+  ]
+}
