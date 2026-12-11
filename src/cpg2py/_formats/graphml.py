@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
-from .neo4jcsv import DECODERS, NodeTable, add_edge, edge_property_name
+from ._export import DECODERS, NodeTable, add_edge, edge_property_name
 from .schema import JoernSchema
 
 _NODE_LABEL = "labelV"

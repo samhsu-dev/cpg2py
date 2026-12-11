@@ -59,5 +59,5 @@ Paired designs: [design-storage.md](design-storage.md), [design-formats.md](desi
 - In the tiny sample, the second of two parallel `REACHING_DEF` edges has an empty `VARIABLE` cell in neo4jcsv and an empty `<data>` element in GraphML, and the flatgraph file holds `""` for it.
 - A GraphSON vertex property is `{"@type": "g:VertexProperty", "@value": {"@type": "g:List", "@value": [...]}}`; the edge property is `{"@type": "g:Property", "@value": <value>}` under the key `EdgeProperty`. Node identifiers are `g:Int64`, integer values `g:Int32`.
 - No reference property (`evidence`, `keyValuePairs`, `node`, `tag`) occurs in any export of the tiny sample; the readers turn a reference value into `str(value)`, which only constructed GraphSON input checks.
-- The node property rule that the neo4jcsv, GraphML and GraphSON readers share (`NodeTable`), the value decoders and the edge property name live in `_formats/neo4jcsv.py`; the other two readers import them from there.
+- The node property rule that the neo4jcsv, GraphML and GraphSON readers share (`NodeTable`), the value decoders and the edge property name live in `_formats/_export.py`, which the three readers import.
 - `joern-export --format graphml` writes `export.xml` and `--format graphson` writes `export.json` into the output folder.
