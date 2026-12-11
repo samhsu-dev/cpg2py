@@ -9,7 +9,7 @@ from typing import Any
 from .._abc.base import GraphBase, GraphBuilder
 from .._exceptions import FormatError
 from ._export import DECODERS, NodeTable, add_edge, edge_property_name
-from .schema import JoernSchema, Quantity
+from .schema import JoernSchema
 
 _LIST_SEPARATOR = ";"
 _HEADER_SUFFIX = "_header.csv"
@@ -75,7 +75,7 @@ class _File:
         return rows
 
 
-def _read_nodes(header: Path, table: NodeTable, schema: JoernSchema) -> None:
+def _read_nodes(header: Path, table: NodeTable) -> None:
     file = _File(header)
     special = (":ID", ":LABEL")
     at_id, at_label = (file.position(c) for c in special)
@@ -92,13 +92,8 @@ def _read_nodes(header: Path, table: NodeTable, schema: JoernSchema) -> None:
                 except ValueError as error:
                     raise FormatError(path, f"row {line}: {error}") from None
                 continue
-            spec = schema.property(label, column.name)
-            default = schema.default(column.name)
-            if (
-                spec is not None
-                and spec.quantity is Quantity.ONE
-                and default is not None
-            ):
+            default = table.default(label, column.name)
+            if default is not None:
                 values[column.name] = [default]
         table.add(nid, label, values)
 
@@ -140,7 +135,7 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
     folder = Path(path)
     table = NodeTable(str(folder), schema)
     for header in sorted(folder.glob("nodes_*" + _HEADER_SUFFIX)):
-        _read_nodes(header, table, schema)
+        _read_nodes(header, table)
     builder = table.builder()
     for header in sorted(folder.glob("edges_*" + _HEADER_SUFFIX)):
         _read_edges(header, builder, schema)

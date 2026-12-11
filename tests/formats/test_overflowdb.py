@@ -3,7 +3,8 @@
 test_overflowdb_read_joern_sample:
     The Joern 2.0.448 file of the tiny sample whose AST pass failed
     yields its five nodes with labels and properties, OVERLAYS as a
-    list, and its REF and SOURCE_FILE edges.
+    list, the schema default for each single-valued, required
+    property a record lacks, and its REF and SOURCE_FILE edges.
 test_overflowdb_read_graph_selects_reader:
     detect_format names the file OVERFLOWDB, and read_graph runs this
     reader for it.
@@ -14,6 +15,10 @@ test_overflowdb_read_values_and_edges:
     outgoing side in record order with edge keys for parallel edges,
     the edge property of REACHING_DEF becomes VARIABLE whatever its
     key, and that of an unknown edge type PROPERTY.
+test_overflowdb_read_incoming_order:
+    The incoming edges of a node follow the incoming edges of its
+    record, edge label after edge label, and parallel edges take
+    their places in edge key order.
 test_overflowdb_read_broken_file_raises_format_error:
     A file without the map nodes, a meta map entry that is not
     hexadecimal, a record that is no byte array, a record of another
@@ -21,7 +26,8 @@ test_overflowdb_read_broken_file_raises_format_error:
     value type, a property value that is no [value type id, value]
     pair or whose value does not fit its value type, a malformed
     property map, a non-integer count, an edge with two properties, an
-    edge to no node, a truncated record and a single-valued property
+    edge to no node, an incoming edge from no node or naming an edge
+    its source lacks, a truncated record and a single-valued property
     with two values raise FormatError naming the file.
 """
 
@@ -54,6 +60,20 @@ STRINGS = {
     "AST": 14,
     "X_EDGE": 15,
     "VAR": 16,
+    "CFG": 17,
+}
+
+# The single-valued, required CALL properties and their schema
+# defaults, which a CALL record lacking them reads as.
+CALL_DEFAULTS = {
+    "ARGUMENT_INDEX": -1,
+    "CODE": "<empty>",
+    "DISPATCH_TYPE": "<empty>",
+    "METHOD_FULL_NAME": "<empty>",
+    "NAME": "<empty>",
+    "ORDER": -1,
+    "SIGNATURE": "",
+    "TYPE_FULL_NAME": "<empty>",
 }
 
 
@@ -83,13 +103,23 @@ def test_overflowdb_read_joern_sample(
             "FULL_NAME": "<global>",
             "FILENAME": "<unknown>",
             "NAME": "<global>",
+            "CODE": "<empty>",
         },
-        "4": {"label": "FILE", "ORDER": 0, "NAME": "<unknown>"},
-        "5": {"label": "NAMESPACE", "NAME": "<global>"},
+        "4": {
+            "label": "FILE",
+            "ORDER": 0,
+            "NAME": "<unknown>",
+            "CODE": "<empty>",
+            "CONTENT": "<empty>",
+        },
+        "5": {"label": "NAMESPACE", "NAME": "<global>", "ORDER": -1, "CODE": "<empty>"},
         "6": {
             "label": "NAMESPACE_BLOCK",
             "FULL_NAME": "<speculatedMethods>",
             "NAME": "<speculatedMethods>",
+            "ORDER": -1,
+            "FILENAME": "<empty>",
+            "CODE": "<empty>",
         },
     }
     assert edges == {("2", "5", "REF", 0): {}, ("2", "4", "SOURCE_FILE", 0): {}}
@@ -172,6 +202,7 @@ def test_overflowdb_read_values_and_edges(
     storage = _storage(path, schema)
 
     assert storage.get_node_props("10") == {
+        **CALL_DEFAULTS,
         "label": "CALL",
         "NAME": "f",
         "LINE_NUMBER": 3,
@@ -186,6 +217,7 @@ def test_overflowdb_read_values_and_edges(
         "X_ONE": "only",
     }
     assert storage.get_node_props("11") == {
+        **CALL_DEFAULTS,
         "label": "CALL",
         "NAME": "g",
         "DYNAMIC_TYPE_HINT_FULL_NAME": [],
@@ -196,6 +228,32 @@ def test_overflowdb_read_values_and_edges(
         ("10", "11", "AST", 0): {},
         ("10", "10", "X_EDGE", 0): {"PROPERTY": 7},
     }
+
+
+def test_overflowdb_read_incoming_order(
+    odb: Any, tmp_path: Path, schema: JoernSchema
+) -> None:
+    s = STRINGS
+    records = {
+        1: odb.pack(
+            1, s["CALL"], {}, 2, s["AST"], 1, 3, {}, s["CFG"], 2, 3, {}, 3, {}, 0
+        ),
+        2: odb.pack(2, s["CALL"], {}, 1, s["CFG"], 1, 3, {}, 0),
+        # Incoming CFG edges from 2, then the two from 1, then AST.
+        3: odb.pack(
+            3, s["CALL"], {}, 0, 2, s["CFG"], 3, 2, {}, 1, {}, 1, {}, s["AST"], 1, 1, {}
+        ),
+    }
+    path = _write(tmp_path, odb.graph(records, STRINGS))
+
+    storage = _storage(path, schema)
+
+    assert list(storage.in_edges("3")) == [
+        ("2", "3", "CFG", 0),
+        ("1", "3", "CFG", 0),
+        ("1", "3", "CFG", 1),
+        ("1", "3", "AST", 0),
+    ]
 
 
 def _without_nodes(odb: Any) -> bytes:
@@ -261,6 +319,9 @@ def _meta_text(name_value: str, root_value: str) -> Any:
         (_graph(1, 1, {}, "x"), "not an integer"),
         (_graph(1, 1, {}, 1, 13, 1, 1, {1: [1, "a"], 2: [1, "b"]}, 0), "edge with"),
         (_graph(1, 1, {}, 1, 14, 1, 7, {}, 0), "no node"),
+        (_graph(1, 1, {}, 0, 1, 14, 1, 7, {}), "incoming AST edge 7 -> 1: no node"),
+        (_graph(1, 1, {}, 0, 1, 14, 1, 1, {}), "names more edges"),
+        (_graph(1, 1, {}, 0, 1, 14, 1, 1, [1]), "not a property map"),
         (_graph(1, 1), "ends inside"),
         (_graph(1, 1, {2: [8, [[1, "a"], [1, "b"]]]}, 0, 0), "holds 2 values"),
     ],

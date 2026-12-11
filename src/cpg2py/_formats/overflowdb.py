@@ -131,7 +131,8 @@ def _int(found: Any, nid: Any, what: str) -> int:
 
 def _record(key: Any, data: Any, names: _Names, schema: JoernSchema) -> Any:
     """Decode one node record into (node identifier, label, property
-    values, outgoing edges as (target, edge type, edge properties))."""
+    values, outgoing edges as (target, edge type, edge properties),
+    incoming edges as (edge type, sources) per edge label group)."""
     if not isinstance(data, bytes):
         raise FormatError("", f"node {key}: the record is not a byte array")
     unpacker = _msgpack.Unpacker(data)
@@ -154,16 +155,26 @@ def _record(key: Any, data: Any, names: _Names, schema: JoernSchema) -> Any:
             if found:
                 props[edge_property_name(schema, etype)] = _value(found[0], nid)
             edges.append((target, etype, props))
-    # The incoming edges repeat outgoing edges of other nodes and are
-    # not read.
-    return str(nid), label, values, edges
+    # The incoming edges repeat outgoing edges of other nodes; only
+    # their order is read, so their properties are checked and dropped.
+    incoming: list[tuple[str, list[str]]] = []
+    for _ in range(_int(unpacker.value(), nid, "edge group count")):
+        etype = names(unpacker.value(), nid)
+        sources = []
+        for _ in range(_int(unpacker.value(), nid, "edge count")):
+            sources.append(str(_int(unpacker.value(), nid, "adjacent node")))
+            _typed_map(unpacker.value(), nid)
+        incoming.append((etype, sources))
+    return str(nid), label, values, edges, incoming
 
 
 def read(path: Path, schema: JoernSchema) -> GraphBase:
     """Read an OverflowDB file into a base layer.
 
     Nodes are read in identifier order; edges from the outgoing side of
-    each source node, in file order.
+    each source node, in file order; the incoming edges of each node in
+    the order of its incoming side. A single-valued, required property
+    a record lacks takes its schema default.
 
     Raises:
         FormatError: If the file breaks the MVStore or OverflowDB
@@ -180,12 +191,20 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
         names = _Names(store)
         table = NodeTable(name, schema)
         edges: list[tuple[str, str, str, dict[str, Any]]] = []
+        incoming: list[tuple[str, str, list[str]]] = []
         for key, record in store.read_map(
             "nodes", _mvstore.object_value, _mvstore.object_value
         ):
-            nid, label, values, out = _record(key, record, names, schema)
+            nid, label, values, out, into = _record(key, record, names, schema)
+            # Once per node over the properties of its node label.
+            for pname in schema.properties(label):
+                if pname not in values:
+                    default = table.default(label, pname)
+                    if default is not None:
+                        values[pname] = [default]
             table.add(nid, label, values)
             edges.extend((nid, *edge) for edge in out)
+            incoming.extend((nid, etype, srcs) for etype, srcs in into)
     except FormatError as error:
         if error.path:
             raise
@@ -193,4 +212,14 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
     builder = table.builder()
     for src, dst, etype, props in edges:
         add_edge(builder, name, src, dst, etype, props)
-    return builder.freeze()
+    for dst, etype, srcs in incoming:
+        try:
+            builder.add_in_edges(dst, etype, srcs)
+        except KeyError as error:
+            raise FormatError(
+                name, f"incoming {etype} edge {error.args[0]} -> {dst}: no node"
+            ) from None
+    try:
+        return builder.freeze()
+    except ValueError as error:
+        raise FormatError(name, str(error)) from None
