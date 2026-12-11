@@ -11,13 +11,18 @@ test_exceptions_node_not_found_default_message_names_node:
 test_exceptions_node_not_found_custom_message_replaces_default:
     A given message replaces the default one.
 test_exceptions_edge_not_found_default_message_names_edge:
-    The default message names the edge parts and they are set.
+    The default message names the edge parts, edge key included, and
+    they are set.
 test_exceptions_edge_not_found_custom_message_replaces_default:
     A given message replaces the default one.
 test_exceptions_top_file_not_found_default_message_names_node:
     The default message names the node and node_id is set.
 test_exceptions_top_file_not_found_custom_message_replaces_default:
     A given message replaces the default one.
+test_exceptions_format_error_names_path_and_message:
+    FormatError keeps the path and message and names both.
+test_exceptions_schema_error_lists_problems:
+    SchemaError keeps the problem list and its message names each one.
 """
 
 from __future__ import annotations
@@ -30,6 +35,7 @@ from cpg2py import (
     NodeNotFoundError,
     TopFileNotFoundError,
 )
+from cpg2py._exceptions import FormatError, SchemaError
 
 
 @pytest.mark.parametrize(
@@ -38,6 +44,8 @@ from cpg2py import (
         NodeNotFoundError,  # node lookup failure
         EdgeNotFoundError,  # edge lookup failure
         TopFileNotFoundError,  # file search failure
+        FormatError,  # graph file layout failure
+        SchemaError,  # Joern schema check failure
     ],
 )
 def test_exceptions_subclass_inherits_from_cpg_error(
@@ -80,16 +88,25 @@ def test_exceptions_node_not_found_custom_message_replaces_default() -> None:
     assert error.node_id == "node1"
 
 
-def test_exceptions_edge_not_found_default_message_names_edge() -> None:
-    error = EdgeNotFoundError("node1", "node2", "TYPE")
+@pytest.mark.parametrize(
+    "key",
+    [
+        0,  # default edge key
+        2,  # key of a parallel edge
+    ],
+)
+def test_exceptions_edge_not_found_default_message_names_edge(key: int) -> None:
+    error = EdgeNotFoundError("node1", "node2", "TYPE", key=key)
 
     assert str(error) == (
-        "Edge from 'node1' to 'node2' with type 'TYPE' not found in graph"
+        f"Edge from 'node1' to 'node2' with type 'TYPE' and key {key}"
+        " not found in graph"
     )
-    assert (error.from_id, error.to_id, error.edge_type) == (
+    assert (error.from_id, error.to_id, error.edge_type, error.key) == (
         "node1",
         "node2",
         "TYPE",
+        key,
     )
 
 
@@ -116,3 +133,18 @@ def test_exceptions_top_file_not_found_custom_message_replaces_default() -> None
 
     assert str(error) == "Custom message"
     assert error.node_id == "node1"
+
+
+def test_exceptions_format_error_names_path_and_message() -> None:
+    error = FormatError("out/cpg.bin", "bad magic bytes")
+
+    assert (error.path, error.message) == ("out/cpg.bin", "bad magic bytes")
+    assert str(error) == "out/cpg.bin: bad magic bytes"
+
+
+def test_exceptions_schema_error_lists_problems() -> None:
+    error = SchemaError(["node 1: no label", "edge (1, 2, X, 0): unknown"])
+
+    assert error.problems == ["node 1: no label", "edge (1, 2, X, 0): unknown"]
+    assert "node 1: no label" in str(error)
+    assert "edge (1, 2, X, 0): unknown" in str(error)

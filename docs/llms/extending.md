@@ -24,8 +24,8 @@ class MyGraph(AbcGraphQuerier[MyNode, MyEdge]):
     def node(self, whose_id_is: str) -> MyNode:
         return MyNode(self.storage, whose_id_is)
 
-    def edge(self, fid: str, tid: str, eid: str) -> MyEdge:
-        return MyEdge(self.storage, fid, tid, eid)
+    def edge(self, fid: str, tid: str, eid: str, key: int = 0) -> MyEdge:
+        return MyEdge(self.storage, fid, tid, eid, key)
 
 
 storage = Storage()
@@ -42,16 +42,16 @@ Constructors:
 
 - **`AbcGraphQuerier(target: Storage, maxdepth: int = -1)`** — Wraps a storage; `maxdepth` limits `descendants` and `ancestors`.
 - **`AbcNodeQuerier(graph: Storage, nid: str)`** — Views one node. Raises `NodeNotFoundError` when it is absent.
-- **`AbcEdgeQuerier(graph: Storage, f_nid: str, t_nid: str, e_type: str)`** — Views one edge. Raises `EdgeNotFoundError` when it is absent.
+- **`AbcEdgeQuerier(graph: Storage, f_nid: str, t_nid: str, e_type: str, key: int = 0)`** — Views one edge. Raises `EdgeNotFoundError` when it is absent.
 
 Abstract methods of `AbcGraphQuerier` (implement both):
 
 - **`node(whose_id_is: str) -> _GenericNode | None`** — Returns the node querier for an identifier.
-- **`edge(fid: str, tid: str, eid: str) -> _GenericEdge | None`** — Returns the edge querier for an edge identifier.
+- **`edge(fid: str, tid: str, eid: str, key: int = 0) -> _GenericEdge | None`** — Returns the edge querier for an edge identifier; `key` is the edge key that tells parallel edges apart.
 
 Inherited methods of `AbcGraphQuerier`: `storage`, `nodes`, `first_node`, `edges`, `succ`, `prev`, `descendants`, `ancestors`; signatures as on [CPG graph](cpg-graph.md).
 
-Inherited members of `AbcNodeQuerier`: `node_id`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`. `AbcEdgeQuerier` adds `edge_id`, `from_nid`, `to_nid`, `edge_type`.
+Inherited members of `AbcNodeQuerier`: `node_id`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`. `AbcEdgeQuerier` adds `edge_id`, `from_nid`, `to_nid`, `edge_type`, `edge_key`.
 
 ```python
 print([n.node_id for n in graph.descendants(graph.node("1"))])  # ['2', '3']
@@ -68,6 +68,7 @@ print([n.node_id for n in shallow.descendants(shallow.node("1"))])  # ['2']
 ## Gotchas
 
 - Name the first parameter of a `node` override `whose_id_is`; the inherited methods pass it by keyword and raise `TypeError` otherwise.
+- An `edge` override takes the edge key as its fourth parameter; the inherited methods pass all four parts by position.
 - `nodes`, `edges`, `succ` and `prev` skip a `None` returned by `node` or `edge`; an exception raised by them propagates.
 - `get_property(*names)` returns the first value that is not `None`; list schema variants such as `"lineno:int", "lineno"` in priority order.
 - `AbcNodeQuerier` and `AbcEdgeQuerier` declare no abstract methods; subclass them only to add accessors.

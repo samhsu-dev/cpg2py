@@ -1,0 +1,7 @@
+167503724544,TYPE_DECL,,lib.php:<global>,METHOD,class Counter,,lib.php,Counter,<empty>,,false,9,Counter,,,2
+167503724545,TYPE_DECL,,lib.php:<global>,NAMESPACE_BLOCK,class <global>,,lib.php,lib.php:<global>,<empty>,,false,3,<global>,,,1
+167503724546,TYPE_DECL,,Counter,TYPE_DECL,add,,lib.php,Counter.add,<empty>,,false,13,add,,,3
+167503724547,TYPE_DECL,,main.php:<global>,NAMESPACE_BLOCK,class <global>,,main.php,main.php:<global>,<empty>,,false,3,<global>,,,1
+167503724548,TYPE_DECL,,<global>,NAMESPACE_BLOCK,<empty>,,<unknown>,ANY,<empty>,,true,,ANY,,,-1
+167503724549,TYPE_DECL,,<global>,NAMESPACE_BLOCK,<empty>,,<unknown>,int,<empty>,,true,,int,,,-1
+167503724550,TYPE_DECL,,<global>,NAMESPACE_BLOCK,<empty>,,<unknown>,string,<empty>,,true,,string,,,-1

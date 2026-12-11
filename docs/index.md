@@ -3,12 +3,16 @@
 | File | Content |
 |------|---------|
 | concept.md | Problem, scope, core concepts, module contracts and scenarios |
-| model.md | Entities, relations, invariants, CSV and JSON mappings to storage |
-| design-storage.md | `Storage` class, JSON persistence, `storage_from_json` |
+| model.md | Entities, relations, invariants, graph file format and JSON mappings to storage |
+| design-storage.md | `Storage` with base and delta layers, JSON persistence |
+| design-storage-base-layer.md | `GraphBase` and `GraphBuilder` of the base layer |
+| design-formats.md | `GraphFormat`, `detect_format`, the readers, `JoernSchema`, `FlatgraphWriter`, `storage_from_file`, `save_flatgraph` |
 | design-querier.md | Generic graph, node and edge querier base classes and exceptions |
 | design-cpg.md | `CpgGraph`, `CpgNode`, `CpgEdge`, `cpg_graph`, logging |
-| impl.md | Standard library APIs, build tools, developer commands |
+| design-joern.md | `JoernGraph`, `JoernNode`, `JoernEdge`, `joern_graph` |
+| impl.md | Library APIs, file format findings, build tools, developer commands |
 | glossary.md | Glossary routing file |
 | glossary-graph.md | Glossary entries for graph, storage, querier and CPG edge terms |
+| glossary-formats.md | Glossary entries for graph file formats and Joern terms |
 | glossary-retired.md | Retired glossary names |
 | llms.txt | Agent-consumable documentation index |

@@ -1,14 +1,18 @@
 # cpg2py
 
-> Load a Joern code property graph (CPG) from its CSV export into memory and query its nodes, edges and traversals from Python.
+> Load a Joern code property graph (CPG) from any Joern graph file format into memory, query and change its nodes, edges and traversals from Python, and save it back as a Joern 4 flatgraph file.
 
-`cpg_graph` reads the tab-separated node and edge CSV files into a `Storage` and returns a `CpgGraph`. `CpgGraph` returns `CpgNode` and `CpgEdge` objects with typed accessors for Joern properties. `Storage` saves and loads the graph as JSON, and the base classes `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier` build queriers for other graph schemas.
+`storage_from_file` detects and reads a flatgraph or OverflowDB `cpg.bin`, a `joern-export` folder (neo4jcsv, GraphML, GraphSON), a cpg2py JSON file or a phpjoern CSV pair into a `Storage`. `joern_graph` returns a `JoernGraph` that selects nodes by node label, follows and adds `CALL` edges and saves through `save_flatgraph`. `cpg_graph` reads a phpjoern CSV pair into a `CpgGraph`, and `save_tsv` writes a `Storage` back as one. The base classes `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier` build queriers for other graph schemas.
 
 ## Instructions for Agents
 
-- Import every name from the top-level package `cpg2py`; never import from `cpg2py._abc`, `cpg2py._cpg` or `cpg2py._loaders`.
-- Call `cpg_graph(node_csv, edge_csv)` with `pathlib.Path` arguments to load a Joern export.
+- Import every name from the top-level package `cpg2py`; never import from `cpg2py._abc`, `cpg2py._cpg`, `cpg2py._formats`, `cpg2py._joern` or `cpg2py._loaders`.
+- Call `joern_graph(path)` or `storage_from_file(path)` for a Joern `cpg.bin` or export; pass `format=` only when detection fails with `FormatError`.
+- Call `cpg_graph(node_csv, edge_csv)` with `pathlib.Path` arguments to load a phpjoern CSV pair, and `save_tsv(storage, node_csv, edge_csv)` to write one.
 - Pass node identifiers as `str` values, such as `graph.node("2")`.
+- An edge identifier is `(source, target, edge type, edge key)`; a 3-tuple means edge key `0`. Use `Storage.new_edge` to add a parallel edge under a fresh edge key.
+- Catch `SchemaError` around `save_flatgraph` and `JoernGraph.save`; its `problems` list names each node or edge Joern would reject.
+- Use the map `save_flatgraph` returns to translate node identifiers that changed when nodes were added.
 - Catch `NodeNotFoundError` around `CpgGraph.node`, `EdgeNotFoundError` around `CpgGraph.edge` and `TopFileNotFoundError` around `CpgGraph.topfile_node`.
 - Compare `CpgEdge.type` or `CpgEdge.edge_type` with the strings `"PARENT_OF"`, `"FLOWS_TO"`, `"ENTRY"` and `"EXIT"`.
 - Call `CpgGraph.topfile_node.cache_clear()` after changing the storage of a graph whose `topfile_node` was called.
@@ -17,12 +21,13 @@
 
 ## Modules
 
-- [CPG graph](llms/cpg-graph.md): Load Joern CSV files and query `CpgGraph`, `CpgNode` and `CpgEdge`.
+- [Joern graph](llms/joern-graph.md): Read any Joern graph file format, query `JoernGraph` and save a flatgraph file.
+- [CPG graph](llms/cpg-graph.md): Load and write phpjoern CSV files and query `CpgGraph`, `CpgNode` and `CpgEdge`.
 - [Storage](llms/storage.md): Build, change, save and load the in-memory graph `Storage`.
 - [Extending](llms/extending.md): Subclass the querier base classes for another graph schema.
 
 ## Optional
 
 - [Full documentation](llms/full.txt): `llms.txt` and every module page in one file.
-- [Domain model](model.md): Entities, invariants and the CSV and JSON mappings.
-- [Glossary](glossary-graph.md): Definitions of graph, storage and querier terms.
+- [Domain model](model.md): Entities, invariants and the graph file format and JSON mappings.
+- [Glossary](glossary.md): Definitions of graph, storage, querier, graph file format and Joern terms.

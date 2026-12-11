@@ -1,0 +1,243 @@
+"""Tests of the Joern schema and its check (cpg2py._formats.schema).
+
+test_schema_bundled_is_joern_4_0_655:
+    The bundled schema has the labels, edge types and defaults of
+    Joern 4.0.655, and is loaded once.
+test_schema_property_returns_spec_or_none:
+    property gives the type and quantity of a property of a label.
+test_schema_kind_unknown_label_raises_schema_error:
+    kind of a label that the schema lacks raises SchemaError.
+test_schema_from_json_reads_layout:
+    from_json reads a schema file of the dump script layout.
+test_schema_from_json_malformed_raises_schema_error:
+    A missing key or an unknown type or quantity raises SchemaError.
+test_schema_from_json_invalid_json_raises_schema_error:
+    A schema file that is not JSON raises SchemaError.
+test_schema_check_joern_storage_passes:
+    The storage read from the flatgraph sample passes the check.
+test_schema_check_problem_names_element:
+    Each rule of the schema check reports the node or edge breaking it,
+    including an int outside 32 bits and an edge property value that
+    is not a string.
+test_schema_check_reference_naming_no_node_is_problem:
+    A reference property value must name a node of the storage.
+test_schema_check_valid_values_pass:
+    Values of every schema type and quantity pass, ints at both ends of
+    the 32-bit range included.
+test_schema_check_stops_at_limit:
+    At most limit problems are collected.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from cpg2py._abc import Storage
+from cpg2py._exceptions import SchemaError
+from cpg2py._formats import flatgraph
+from cpg2py._formats.schema import JoernSchema, PropertySpec, PropertyType, Quantity
+
+_SMALL: dict[str, Any] = {
+    "version": "test",
+    "nodes": {
+        "CALL": {
+            "NAME": {"type": "string", "quantity": "one"},
+            "LINE_NUMBER": {"type": "int", "quantity": "option"},
+        },
+        "METHOD": {"IS_EXTERNAL": {"type": "bool", "quantity": "one"}},
+    },
+    "edges": {"CALL": {"property": None}, "REACHING_DEF": {"property": "VARIABLE"}},
+    "defaults": {"NAME": "<empty>", "IS_EXTERNAL": False},
+}
+
+
+def _write(path: Path, data: Any) -> Path:
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def test_schema_bundled_is_joern_4_0_655(schema: JoernSchema) -> None:
+    assert JoernSchema.bundled() is schema
+    assert schema.version == "4.0.655"
+    assert len(schema.node_labels) == 43
+    assert len(schema.edge_types) == 34
+    assert schema.kind("ANNOTATION") == 0
+    assert schema.kind("CALL") == 7
+    assert schema.edge_property("REACHING_DEF") == "VARIABLE"
+    assert schema.edge_property("AST") is None
+    assert schema.default("ORDER") == -1
+    assert schema.default("IS_EXTERNAL") is False
+    assert schema.default("LINE_NUMBER") is None
+
+
+@pytest.mark.parametrize(
+    ("label", "name", "expected"),
+    [
+        ("CALL", "NAME", PropertySpec(PropertyType.STRING, Quantity.ONE)),
+        ("CALL", "LINE_NUMBER", PropertySpec(PropertyType.INT, Quantity.OPTION)),
+        ("METHOD", "IS_EXTERNAL", PropertySpec(PropertyType.BOOL, Quantity.ONE)),
+        ("META_DATA", "OVERLAYS", PropertySpec(PropertyType.STRING, Quantity.MULTI)),
+        ("TAG_NODE_PAIR", "node", PropertySpec(PropertyType.REF, Quantity.ONE)),
+        ("FINDING", "evidence", PropertySpec(PropertyType.REF, Quantity.MULTI)),
+        ("CALL", "IS_EXTERNAL", None),  # property of another label
+        ("NO_LABEL", "NAME", None),  # unknown label
+    ],
+)
+def test_schema_property_returns_spec_or_none(
+    schema: JoernSchema, label: str, name: str, expected: PropertySpec | None
+) -> None:
+    assert schema.property(label, name) == expected
+
+
+def test_schema_kind_unknown_label_raises_schema_error(schema: JoernSchema) -> None:
+    with pytest.raises(SchemaError, match="NO_LABEL"):
+        schema.kind("NO_LABEL")
+
+
+def test_schema_from_json_reads_layout(tmp_path: Path) -> None:
+    schema = JoernSchema.from_json(_write(tmp_path / "s.json", _SMALL))
+
+    assert schema.version == "test"
+    assert schema.node_labels == ("CALL", "METHOD")
+    assert schema.edge_types == ("CALL", "REACHING_DEF")
+    assert schema.kind("METHOD") == 1
+    assert schema.property("CALL", "LINE_NUMBER") == PropertySpec(
+        PropertyType.INT, Quantity.OPTION
+    )
+    assert schema.default("NAME") == "<empty>"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda d: d.pop("nodes"),  # missing key
+        lambda d: d.pop("version"),  # missing version
+        lambda d: d["nodes"]["CALL"]["NAME"].update(type="float"),  # type
+        lambda d: d["nodes"]["CALL"]["NAME"].update(quantity="many"),  # qty
+        lambda d: d["edges"]["CALL"].pop("property"),  # edge entry key
+    ],
+)
+def test_schema_from_json_malformed_raises_schema_error(
+    tmp_path: Path, change: Any
+) -> None:
+    data = json.loads(json.dumps(_SMALL))
+    change(data)
+
+    with pytest.raises(SchemaError):
+        JoernSchema.from_json(_write(tmp_path / "s.json", data))
+
+
+def test_schema_from_json_invalid_json_raises_schema_error(tmp_path: Path) -> None:
+    path = tmp_path / "s.json"
+    path.write_text("{", encoding="utf-8")
+
+    with pytest.raises(SchemaError):
+        JoernSchema.from_json(path)
+
+
+def test_schema_check_joern_storage_passes(tiny_fg: Path, schema: JoernSchema) -> None:
+    schema.check(Storage(flatgraph.read(tiny_fg, schema)))
+
+
+def _storage() -> Storage:
+    """Two CALL nodes, a METHOD node and a CALL edge between them."""
+    storage = Storage()
+    for nid, label in (("c1", "CALL"), ("c2", "CALL"), ("m1", "METHOD")):
+        storage.add_node(nid)
+        storage.set_node_prop(nid, "label", label)
+    storage.add_edge(("c1", "m1", "CALL"))
+    return storage
+
+
+@pytest.mark.parametrize(
+    ("change", "words"),
+    [
+        (lambda s: s.set_node_prop("c1", "label", "CALLER"), ["c1", "CALLER"]),
+        (lambda s: s.add_node("bare"), ["bare", "label"]),
+        (lambda s: s.set_node_prop("c1", "CODE", 3), ["c1", "CODE", "string"]),
+        (lambda s: s.set_node_prop("c1", "ORDER", "1"), ["c1", "ORDER", "int"]),
+        (lambda s: s.set_node_prop("c1", "ORDER", True), ["c1", "ORDER", "int"]),
+        (lambda s: s.set_node_prop("m1", "IS_EXTERNAL", 1), ["m1", "IS_EXTERNAL"]),
+        (
+            lambda s: s.set_node_prop("c1", "IS_EXTERNAL", False),
+            ["c1", "IS_EXTERNAL", "CALL"],
+        ),
+        (
+            lambda s: s.set_node_prop("c1", "POSSIBLE_TYPES", "int"),
+            ["c1", "POSSIBLE_TYPES", "list"],
+        ),
+        (
+            lambda s: s.set_node_prop("c1", "POSSIBLE_TYPES", ["int", 2]),
+            ["c1", "POSSIBLE_TYPES", "string"],
+        ),
+        (lambda s: s.set_node_prop("c1", "NAME", ["a"]), ["c1", "NAME", "string"]),
+        (lambda s: s.add_edge(("c1", "c2", "CALLS")), ["c1", "c2", "CALLS"]),
+        (
+            lambda s: s.set_edge_prop(("c1", "m1", "CALL"), "VARIABLE", "x"),
+            ["c1", "m1", "VARIABLE"],
+        ),
+        (lambda s: s.set_node_prop("c1", "ORDER", 2**31), ["c1", "ORDER", "32"]),
+        (lambda s: s.set_node_prop("c1", "ORDER", -(2**31) - 1), ["ORDER", "32"]),
+        (
+            lambda s: (
+                s.add_edge(("c1", "c2", "REACHING_DEF")),
+                s.set_edge_prop(("c1", "c2", "REACHING_DEF"), "VARIABLE", 3),
+            ),
+            ["c1", "c2", "VARIABLE", "string"],
+        ),
+    ],
+)
+def test_schema_check_problem_names_element(
+    schema: JoernSchema, change: Any, words: list[str]
+) -> None:
+    storage = _storage()
+    change(storage)
+
+    with pytest.raises(SchemaError) as excinfo:
+        schema.check(storage)
+
+    assert len(excinfo.value.problems) == 1
+    for word in words:
+        assert word in excinfo.value.problems[0]
+
+
+def test_schema_check_reference_naming_no_node_is_problem(
+    schema: JoernSchema,
+) -> None:
+    storage = _storage()
+    storage.add_node("t")
+    storage.set_node_props("t", {"label": "TAG_NODE_PAIR", "node": "nowhere"})
+
+    with pytest.raises(SchemaError, match="nowhere"):
+        schema.check(storage)
+
+
+def test_schema_check_valid_values_pass(schema: JoernSchema) -> None:
+    storage = _storage()
+    storage.set_node_props(
+        "c1",
+        {"NAME": "f", "ORDER": 2**31 - 1, "POSSIBLE_TYPES": ["int"], "LINE_NUMBER": 3},
+    )
+    storage.set_node_prop("c2", "ORDER", -(2**31))
+    storage.set_node_prop("m1", "IS_EXTERNAL", True)
+    storage.add_node("t")
+    storage.set_node_props("t", {"label": "TAG_NODE_PAIR", "node": "m1", "tag": "c2"})
+    storage.add_edge(("c1", "c2", "REACHING_DEF"))
+    storage.set_edge_prop(("c1", "c2", "REACHING_DEF"), "VARIABLE", "x")
+
+    schema.check(storage)
+
+
+def test_schema_check_stops_at_limit(schema: JoernSchema) -> None:
+    storage = Storage()
+    for i in range(5):
+        storage.add_node(str(i))
+
+    with pytest.raises(SchemaError) as excinfo:
+        schema.check(storage, limit=3)
+
+    assert len(excinfo.value.problems) == 3

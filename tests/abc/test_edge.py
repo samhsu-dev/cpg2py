@@ -1,9 +1,12 @@
 """Tests of the AbcEdgeQuerier edge view (cpg2py._abc.edge).
 
 test_abc_edge_querier_existing_edge_exposes_identifier_parts:
-    edge_id, from_nid, to_nid and edge_type name the edge.
+    edge_id, from_nid, to_nid, edge_type and edge_key name the edge.
 test_abc_edge_querier_non_string_components_are_converted:
-    The constructor converts each component with str().
+    The constructor converts each component with str() and the edge
+    key with int().
+test_abc_edge_querier_parallel_edge_reads_its_own_properties:
+    The edge key selects one of two parallel edges.
 test_abc_edge_querier_missing_edge_raises_edge_not_found:
     A missing edge raises EdgeNotFoundError with its components.
 test_abc_edge_querier_properties_returns_stored_dict:
@@ -43,10 +46,11 @@ def edge(storage_with_single_edge: Storage) -> AbcEdgeQuerier:
 def test_abc_edge_querier_existing_edge_exposes_identifier_parts(
     edge: AbcEdgeQuerier,
 ) -> None:
-    assert edge.edge_id == ("1", "2", "T")
+    assert edge.edge_id == ("1", "2", "T", 0)
     assert edge.from_nid == "1"
     assert edge.to_nid == "2"
     assert edge.edge_type == "T"
+    assert edge.edge_key == 0
 
 
 def test_abc_edge_querier_non_string_components_are_converted(
@@ -54,29 +58,43 @@ def test_abc_edge_querier_non_string_components_are_converted(
 ) -> None:
     storage.add_node("1")
     storage.add_node("2")
-    storage.add_edge(("1", "2", "3"))
+    storage.add_edge(("1", "2", "3", 1))
 
-    querier = AbcEdgeQuerier(storage, 1, 2, 3)
+    querier = AbcEdgeQuerier(storage, 1, 2, 3, "1")
 
-    assert querier.edge_id == ("1", "2", "3")
+    assert querier.edge_id == ("1", "2", "3", 1)
+
+
+def test_abc_edge_querier_parallel_edge_reads_its_own_properties(
+    storage_with_single_edge: Storage,
+) -> None:
+    eid = storage_with_single_edge.new_edge("1", "2", "T")
+    assert eid is not None
+    storage_with_single_edge.set_edge_prop(eid, "w", 2)
+
+    querier = AbcEdgeQuerier(storage_with_single_edge, "1", "2", "T", 1)
+
+    assert querier.edge_key == 1
+    assert querier.get_property("w") == 2
 
 
 @pytest.mark.parametrize(
     "components",
     [
-        ("1", "2", "U"),  # type differs
-        ("2", "1", "T"),  # direction reversed
-        ("1", "9", "T"),  # target missing
+        ("1", "2", "U", 0),  # type differs
+        ("2", "1", "T", 0),  # direction reversed
+        ("1", "9", "T", 0),  # target missing
+        ("1", "2", "T", 1),  # edge key differs
     ],
 )
 def test_abc_edge_querier_missing_edge_raises_edge_not_found(
-    storage_with_single_edge: Storage, components: tuple[str, str, str]
+    storage_with_single_edge: Storage, components: tuple[str, str, str, int]
 ) -> None:
     with pytest.raises(EdgeNotFoundError) as excinfo:
         AbcEdgeQuerier(storage_with_single_edge, *components)
 
     error = excinfo.value
-    assert (error.from_id, error.to_id, error.edge_type) == components
+    assert (error.from_id, error.to_id, error.edge_type, error.key) == components
 
 
 def test_abc_edge_querier_properties_returns_stored_dict(

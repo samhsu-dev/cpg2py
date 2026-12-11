@@ -186,7 +186,7 @@ def test_cpg_graph_edge_existing_id_returns_cpg_edge(
     edge = graph.edge("1", "2", "PARENT_OF")
 
     assert isinstance(edge, CpgEdge)
-    assert edge.id == ("1", "2", "PARENT_OF")
+    assert edge.id == ("1", "2", "PARENT_OF", 0)
 
 
 @pytest.mark.parametrize(
@@ -219,13 +219,18 @@ def test_cpg_graph_edge_storage_failure_raises_edge_not_found_with_cause(
 
     at_error = caplog.at_level(logging.ERROR, logger="cpg2py")
     with at_error, pytest.raises(EdgeNotFoundError) as excinfo:
-        CpgGraph(broken).edge("1", "2", "T")
+        CpgGraph(broken).edge("1", "2", "T", 2)
 
     error = excinfo.value
-    assert (error.from_id, error.to_id, error.edge_type) == ("1", "2", "T")
+    assert (error.from_id, error.to_id, error.edge_type, error.key) == (
+        "1",
+        "2",
+        "T",
+        2,
+    )
     assert isinstance(error.__cause__, RuntimeError)
     assert [r.levelno for r in caplog.records] == [logging.ERROR]
-    broken.contains_edge.assert_called_once_with(("1", "2", "T"))
+    broken.contains_edge.assert_called_once_with(("1", "2", "T", 2))
 
 
 def test_cpg_graph_nodes_empty_storage_returns_nothing(graph: CpgGraph) -> None:

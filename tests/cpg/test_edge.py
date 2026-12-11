@@ -38,7 +38,7 @@ def make_edge(storage_with_single_edge: Storage) -> Any:
 
 
 def test_cpg_edge_id_returns_edge_identifier(make_edge: Any) -> None:
-    assert make_edge({}).id == ("1", "2", "T")
+    assert make_edge({}).id == ("1", "2", "T", 0)
 
 
 @pytest.mark.parametrize(

@@ -1,0 +1,6 @@
+94489280512,LOCAL,,$text,,,<empty>,5,text,,,-1,,ANY
+94489280513,LOCAL,,$message,,,<empty>,7,message,,,-1,,greet.<returnValue>
+94489280514,LOCAL,,$counter,,,<empty>,8,counter,,,-1,,Counter
+94489280515,LOCAL,,$run@tmp-0,,,<empty>,8,run@tmp-0,,,-1,,Counter
+94489280516,LOCAL,,$total,,,<empty>,9,total,,,-1,,int
+94489280517,LOCAL,,$_GET,,,<empty>,15,_GET,,,-1,,ANY
