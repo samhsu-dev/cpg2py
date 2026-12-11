@@ -10,7 +10,7 @@
 - **Exceptions**: `FormatError` extends `CPGError`, raised by `detect_format` and every reader; `SchemaError` extends `CPGError`, raised by `JoernSchema.check` and `save_flatgraph`.
 - **Dependency roles**: Data holders: `PropertySpec`, `GraphFormat`, `PropertyType`, `Quantity`. Schema: `JoernSchema`. Codecs: `cpg2py._formats.zstd`, `_lzf`, `_msgpack`, `_mvstore`. Readers: `flatgraph`, `overflowdb`, `neo4jcsv`, `graphml`, `graphson` modules, and `Storage.load_json`. Writer: `FlatgraphWriter`. Orchestrators: `storage_from_file`, `save_flatgraph`.
 
-Module layout: `src/cpg2py/_formats/` holds `__init__.py` (`GraphFormat`, `detect_format`, `read_graph`), `schema.py` with the bundled `schema-4.0.655.json`, `zstd.py`, `flatgraph.py` (reader and `FlatgraphWriter`), `overflowdb.py` with `_mvstore.py`, `_msgpack.py` and `_lzf.py`, `neo4jcsv.py`, `graphml.py` and `graphson.py`.
+Module layout: `src/cpg2py/_formats/` holds `__init__.py` (`GraphFormat`, `detect_format`, `read_graph`), `schema.py` with the bundled `schema-4.0.655.json`, `zstd.py`, `flatgraph.py` (reader and `FlatgraphWriter`), `overflowdb.py` with `_mvstore.py`, `_msgpack.py` and `_lzf.py`, `neo4jcsv.py`, `graphml.py` and `graphson.py` with `_export.py`, which holds what these three readers share.
 
 ## Class / Type Specifications
 
@@ -119,4 +119,5 @@ except FormatError as error:
 
 - Which source and target node labels does Joern allow for each edge type? The schema dump holds no such list, so `JoernSchema.check` accepts every pair and Joern decides at load time.
 - Does Joern load a file whose deleted positions hold no value for a `Quantity.ONE` property? The writer gives absent positions no count, which the round-trip test with removed nodes checks.
+- The rule for a property the schema does not list (model.md Shared rules) counts the nodes of the whole file; the neo4jcsv, GraphML and GraphSON readers apply it per property name across the file, while the flatgraph reader applies it per manifest entry, that is per node label and property name. Which scope holds? No property outside the schema occurs in the tiny sample, so both give the same storage there.
 - Performance risk: every reader holds the whole file in memory while it decodes; the advocate-management `cpg.bin` (44 432 nodes, 392 981 edges) is the measured case.

@@ -59,4 +59,4 @@ Routing file: [glossary.md](glossary.md).
 - **Is a:** Graph querier
 - **Definition:** A graph querier over a CPG read from a Joern graph file format, which selects nodes by node label, follows and adds `CALL` edges and saves the storage as a flatgraph file.
 - **Example:** `joern_graph("cpg.bin").callees(call)` → the `METHOD` nodes the call site may invoke.
-- **Source:** `src/cpg2py/_joern/graph.py` `JoernGraph`; `src/cpg2py/_loaders.py` `joern_graph`
+- **Source:** `src/cpg2py/_joern/graph.py` `JoernGraph`, `joern_graph`

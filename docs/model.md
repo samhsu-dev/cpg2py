@@ -70,7 +70,7 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 **neo4jcsv folder → storage** (`joern-export --format neo4jcsv`)
 
 - The folder holds one header file and one data file per node label and per edge label. A node header names `:ID`, `:LABEL` and the property columns as `NAME:type`, where `type` is `int`, `boolean`, `string` or a list type `string[]`; an edge header names `:START_ID`, `:END_ID`, `:TYPE` and the edge property column.
-- A list cell separates its values with `;`. An empty cell means the property is absent, except for a property whose schema quantity is single-valued and required, which takes the schema default.
+- A list cell separates its values with `;`. An empty node property cell means the property is absent, except for a property whose schema quantity is single-valued and required, which takes the schema default. An empty edge property cell of a `string` column is the empty string, since Joern writes the edge property of every edge of its edge type.
 - A node identifier is the `:ID` cell; it equals the flatgraph node identifier of the same node.
 
 **GraphML file → storage** (`joern-export --format graphml`)
