@@ -16,6 +16,8 @@ test_abc_graph_querier_first_node_returns_first_accepted_node:
     first_node returns the first accepted node, or None.
 test_abc_graph_querier_edges_default_yields_all_in_insertion_order:
     Without a condition edges yields every edge in order.
+test_abc_graph_querier_parallel_edges_pass_their_edge_keys:
+    edges, succ and prev pass the edge key of each parallel edge.
 test_abc_graph_querier_edges_condition_yields_accepted_edges:
     edges yields only the edges the condition accepts.
 test_abc_graph_querier_edges_hidden_edge_is_skipped:
@@ -72,8 +74,8 @@ class _Graph(AbcGraphQuerier[AbcNodeQuerier, AbcEdgeQuerier]):
     def node(self, whose_id_is: str) -> AbcNodeQuerier | None:
         return AbcNodeQuerier(self.storage, whose_id_is)
 
-    def edge(self, fid: str, tid: str, eid: str) -> AbcEdgeQuerier | None:
-        return AbcEdgeQuerier(self.storage, fid, tid, eid)
+    def edge(self, fid: str, tid: str, eid: str, key: int = 0) -> AbcEdgeQuerier | None:
+        return AbcEdgeQuerier(self.storage, fid, tid, eid, key)
 
 
 class _HidingGraph(_Graph):
@@ -87,10 +89,10 @@ class _HidingGraph(_Graph):
             return None
         return super().node(whose_id_is)
 
-    def edge(self, fid: str, tid: str, eid: str) -> AbcEdgeQuerier | None:
+    def edge(self, fid: str, tid: str, eid: str, key: int = 0) -> AbcEdgeQuerier | None:
         if eid in self.hidden_edge_types:
             return None
-        return super().edge(fid, tid, eid)
+        return super().edge(fid, tid, eid, key)
 
 
 class _RaisingGraph(_Graph):
@@ -198,23 +200,39 @@ def test_abc_graph_querier_edges_default_yields_all_in_insertion_order(
     tree: _Graph,
 ) -> None:
     assert [e.edge_id for e in tree.edges()] == [
-        ("1", "2", "T"),
-        ("1", "3", "T"),
-        ("2", "4", "T"),
-        ("3", "4", "T"),
-        ("2", "5", "U"),
+        ("1", "2", "T", 0),
+        ("1", "3", "T", 0),
+        ("2", "4", "T", 0),
+        ("3", "4", "T", 0),
+        ("2", "5", "U", 0),
     ]
+
+
+def test_abc_graph_querier_parallel_edges_pass_their_edge_keys(
+    tree_storage: Storage, tree: _Graph
+) -> None:
+    eid = tree_storage.new_edge("1", "2", "T")
+    assert eid is not None
+    tree_storage.set_edge_prop(eid, "w", 1)
+
+    assert [e.edge_key for e in tree.edges(lambda e: e.from_nid == "1")] == [
+        0,
+        0,
+        1,
+    ]
+    assert _ids(tree.succ(tree.node("1"), lambda e: e.get_property("w") == 1)) == ["2"]
+    assert _ids(tree.prev(tree.node("2"), lambda e: e.edge_key == 1)) == ["1"]
 
 
 @pytest.mark.parametrize(
     "edge_type,expected",
     [
-        ("U", [("2", "5", "U")]),  # one edge type
+        ("U", [("2", "5", "U", 0)]),  # one edge type
         ("none", []),  # no edge accepted
     ],
 )
 def test_abc_graph_querier_edges_condition_yields_accepted_edges(
-    tree: _Graph, edge_type: str, expected: list[tuple[str, str, str]]
+    tree: _Graph, edge_type: str, expected: list[tuple[str, str, str, int]]
 ) -> None:
     accepted = tree.edges(lambda e: e.edge_type == edge_type)
 
@@ -228,7 +246,7 @@ def test_abc_graph_querier_edges_hidden_edge_is_skipped(
 
     ids = [e.edge_id for e in _HidingGraph(tree_storage).edges()]
 
-    assert ("4", "5", "HIDDEN") not in ids
+    assert ("4", "5", "HIDDEN", 0) not in ids
     assert len(ids) == 5
 
 

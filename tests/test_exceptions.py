@@ -11,7 +11,8 @@ test_exceptions_node_not_found_default_message_names_node:
 test_exceptions_node_not_found_custom_message_replaces_default:
     A given message replaces the default one.
 test_exceptions_edge_not_found_default_message_names_edge:
-    The default message names the edge parts and they are set.
+    The default message names the edge parts, edge key included, and
+    they are set.
 test_exceptions_edge_not_found_custom_message_replaces_default:
     A given message replaces the default one.
 test_exceptions_top_file_not_found_default_message_names_node:
@@ -80,16 +81,25 @@ def test_exceptions_node_not_found_custom_message_replaces_default() -> None:
     assert error.node_id == "node1"
 
 
-def test_exceptions_edge_not_found_default_message_names_edge() -> None:
-    error = EdgeNotFoundError("node1", "node2", "TYPE")
+@pytest.mark.parametrize(
+    "key",
+    [
+        0,  # default edge key
+        2,  # key of a parallel edge
+    ],
+)
+def test_exceptions_edge_not_found_default_message_names_edge(key: int) -> None:
+    error = EdgeNotFoundError("node1", "node2", "TYPE", key=key)
 
     assert str(error) == (
-        "Edge from 'node1' to 'node2' with type 'TYPE' not found in graph"
+        f"Edge from 'node1' to 'node2' with type 'TYPE' and key {key}"
+        " not found in graph"
     )
-    assert (error.from_id, error.to_id, error.edge_type) == (
+    assert (error.from_id, error.to_id, error.edge_type, error.key) == (
         "node1",
         "node2",
         "TYPE",
+        key,
     )
 
 

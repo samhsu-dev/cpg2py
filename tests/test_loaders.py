@@ -48,7 +48,7 @@ def _load(directory: Path, verbose: bool = False) -> CpgGraph:
     return cpg_graph(directory / "nodes.csv", directory / "edges.csv", verbose=verbose)
 
 
-def _edge_ids(target: Storage) -> list[list[str]]:
+def _edge_ids(target: Storage) -> list[list[str | int]]:
     return [list(eid) for eid in sorted(target.get_edges())]
 
 

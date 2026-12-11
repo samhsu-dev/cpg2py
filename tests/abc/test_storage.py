@@ -40,8 +40,8 @@ test_storage_set_node_props_non_string_key_stores_string:
     A property key goes through str().
 test_storage_set_node_props_missing_node_returns_false:
     set_node_props on a missing node returns False.
-test_storage_get_node_props_returns_stored_dict:
-    get_node_props returns the stored dictionary itself.
+test_storage_get_node_props_returns_copy:
+    Changing the dictionary get_node_props returns leaves the node.
 test_storage_get_node_props_missing_node_returns_none:
     get_node_props on a missing node returns None.
 test_storage_set_node_prop_existing_node_sets_value:
@@ -56,8 +56,8 @@ test_storage_set_edge_props_empty_dict_keeps_properties:
     An empty dictionary succeeds and changes nothing.
 test_storage_set_edge_props_missing_edge_returns_false:
     set_edge_props on a missing edge returns False.
-test_storage_get_edge_props_returns_stored_dict:
-    get_edge_props returns the stored dictionary itself.
+test_storage_get_edge_props_returns_copy:
+    Changing the dictionary get_edge_props returns leaves the edge.
 test_storage_get_edge_props_missing_edge_returns_none:
     get_edge_props on a missing edge returns None.
 test_storage_set_edge_prop_existing_edge_sets_value:
@@ -109,7 +109,7 @@ test_storage_load_json_endpoint_without_node_creates_node:
     An edge endpoint with no node entry becomes a node.
 test_storage_load_json_invalid_file_raises:
     Each invalid file raises its documented exception.
-test_storage_load_json_missing_key_keeps_existing_graph:
+test_storage_load_json_rejected_file_keeps_existing_graph:
     A rejected file leaves the storage unchanged.
 test_storage_load_json_missing_file_raises_os_error:
     A path that does not exist raises OSError.
@@ -117,6 +117,34 @@ test_storage_save_json_then_load_json_restores_graph:
     A saved graph loads back equal.
 test_storage_load_json_accepts_str_and_path:
     The path argument may be a str or a Path.
+test_storage_load_json_edge_key_kept:
+    An edge object with "key" keeps that edge key; without it, key 0.
+test_storage_new_edge_uses_smallest_free_key:
+    new_edge takes the smallest edge key no edge of the triple holds.
+test_storage_new_edge_missing_endpoint_returns_none:
+    new_edge with a missing endpoint adds nothing and returns None.
+test_storage_remove_edge_keeps_other_edge_keys:
+    Removing one parallel edge leaves the key of the other.
+test_storage_self_loop_listed_once_each_way:
+    A self-loop appears once in out_edges and once in in_edges.
+test_storage_counts_follow_changes:
+    node_count and edge_count follow additions and removals.
+test_storage_base_layer_reads_nodes_edges_and_props:
+    A storage over a base layer reads its nodes, edges and properties.
+test_storage_base_layer_add_node_existing_returns_false:
+    Base nodes and edges count as present for add and contains.
+test_storage_base_layer_merges_added_elements_after_base:
+    Added nodes and edges follow the base ones in every listing.
+test_storage_base_layer_property_write_copies_on_write:
+    A property write on a base element changes only that element.
+test_storage_base_layer_remove_node_cascades_to_edges:
+    Removing a base node removes its base edges from every listing.
+test_storage_base_layer_remove_edge_keeps_parallel_edge:
+    Removing a base edge keeps the parallel base edge and its key.
+test_storage_base_layer_save_json_writes_merged_state:
+    save_json writes the merged state of both layers with keys.
+test_storage_load_json_replaces_base_and_delta:
+    load_json drops the base layer and the delta layer held before.
 """
 
 from __future__ import annotations
@@ -129,6 +157,8 @@ from typing import Any, Callable
 import pytest
 
 from cpg2py._abc import Storage
+from cpg2py._abc.base import GraphBuilder
+from cpg2py._abc.storage import EdgeId
 
 Snapshot = Callable[[Storage], "dict[str, Any]"]
 
@@ -215,7 +245,8 @@ def test_storage_add_edge_existing_edge_returns_false(
     storage_with_single_edge: Storage,
 ) -> None:
     assert storage_with_single_edge.add_edge(("1", "2", "T")) is False
-    assert list(storage_with_single_edge.get_edges()) == [("1", "2", "T")]
+    assert storage_with_single_edge.add_edge(("1", "2", "T", 0)) is False
+    assert list(storage_with_single_edge.get_edges()) == [("1", "2", "T", 0)]
 
 
 @pytest.mark.parametrize(
@@ -241,8 +272,8 @@ def test_storage_add_edge_different_types_adds_parallel_edges(
 ) -> None:
     assert storage_with_single_edge.add_edge(("1", "2", "U")) is True
     assert list(storage_with_single_edge.get_edges()) == [
-        ("1", "2", "T"),
-        ("1", "2", "U"),
+        ("1", "2", "T", 0),
+        ("1", "2", "U", 0),
     ]
 
 
@@ -252,22 +283,24 @@ def test_storage_add_edge_non_string_components_stores_strings(
     storage.add_node("1")
     storage.add_node("2")
 
-    storage.add_edge((1, 2, 3))
+    storage.add_edge((1, 2, 3, "4"))
 
-    assert list(storage.get_edges()) == [("1", "2", "3")]
+    assert list(storage.get_edges()) == [("1", "2", "3", 4)]
 
 
 @pytest.mark.parametrize(
     "eid,present",
     [
-        (("1", "2", "T"), True),  # present edge
+        (("1", "2", "T"), True),  # present edge, 3-tuple
+        (("1", "2", "T", 0), True),  # present edge, 4-tuple
+        (("1", "2", "T", 1), False),  # same triple, other edge key
         (("1", "2", "U"), False),  # same nodes, other type
         (("2", "1", "T"), False),  # reversed direction
     ],
 )
 def test_storage_contains_edge_returns_membership(
     storage_with_single_edge: Storage,
-    eid: tuple[str, str, str],
+    eid: tuple[Any, ...],
     present: bool,
 ) -> None:
     assert storage_with_single_edge.contains_edge(eid) is present
@@ -279,8 +312,8 @@ def test_storage_contains_edge_returns_membership(
 @pytest.mark.parametrize(
     "nid,expected",
     [
-        ("1", [("1", "2", "A"), ("1", "3", "B")]),  # two outgoing
-        ("3", [("3", "2", "A")]),  # one outgoing, one incoming
+        ("1", [("1", "2", "A", 0), ("1", "3", "B", 0)]),  # two outgoing
+        ("3", [("3", "2", "A", 0)]),  # one outgoing, one incoming
         ("2", []),  # only incoming edges
         ("9", []),  # unknown node
     ],
@@ -288,7 +321,7 @@ def test_storage_contains_edge_returns_membership(
 def test_storage_out_edges_returns_edges_with_that_source(
     three_edge_storage: Storage,
     nid: str,
-    expected: list[tuple[str, str, str]],
+    expected: list[EdgeId],
 ) -> None:
     assert list(three_edge_storage.out_edges(nid)) == expected
 
@@ -296,8 +329,8 @@ def test_storage_out_edges_returns_edges_with_that_source(
 @pytest.mark.parametrize(
     "nid,expected",
     [
-        ("2", [("1", "2", "A"), ("3", "2", "A")]),  # two incoming
-        ("3", [("1", "3", "B")]),  # one incoming, one outgoing
+        ("2", [("1", "2", "A", 0), ("3", "2", "A", 0)]),  # two incoming
+        ("3", [("1", "3", "B", 0)]),  # one incoming, one outgoing
         ("1", []),  # only outgoing edges
         ("9", []),  # unknown node
     ],
@@ -305,7 +338,7 @@ def test_storage_out_edges_returns_edges_with_that_source(
 def test_storage_in_edges_returns_edges_with_that_target(
     three_edge_storage: Storage,
     nid: str,
-    expected: list[tuple[str, str, str]],
+    expected: list[EdgeId],
 ) -> None:
     assert list(three_edge_storage.in_edges(nid)) == expected
 
@@ -385,14 +418,16 @@ def test_storage_set_node_props_missing_node_returns_false(
     assert storage.set_node_props("1", {"a": 1}) is False
 
 
-def test_storage_get_node_props_returns_stored_dict(
+def test_storage_get_node_props_returns_copy(
     storage: Storage,
 ) -> None:
     storage.add_node("1")
 
-    storage.get_node_props("1")["a"] = 1
+    props = storage.get_node_props("1")
+    assert props is not None
+    props["a"] = 1
 
-    assert storage.get_node_prop("1", "a") == 1
+    assert storage.get_node_prop("1", "a") is None
 
 
 def test_storage_get_node_props_missing_node_returns_none(
@@ -461,14 +496,16 @@ def test_storage_set_edge_props_missing_edge_returns_false(
     assert storage.set_edge_props(("1", "2", "T"), {"a": 1}) is False
 
 
-def test_storage_get_edge_props_returns_stored_dict(
+def test_storage_get_edge_props_returns_copy(
     storage_with_single_edge: Storage,
 ) -> None:
     eid = ("1", "2", "T")
 
-    storage_with_single_edge.get_edge_props(eid)["a"] = 1
+    props = storage_with_single_edge.get_edge_props(eid)
+    assert props is not None
+    props["a"] = 1
 
-    assert storage_with_single_edge.get_edge_prop(eid, "a") == 1
+    assert storage_with_single_edge.get_edge_prop(eid, "a") is None
 
 
 def test_storage_get_edge_props_missing_edge_returns_none(
@@ -501,7 +538,7 @@ def test_storage_set_edge_prop_missing_edge_returns_false(
 )
 def test_storage_get_edge_prop_absent_returns_none(
     storage_with_single_edge: Storage,
-    eid: tuple[str, str, str],
+    eid: tuple[Any, ...],
     key: str,
 ) -> None:
     storage_with_single_edge.set_edge_prop(("1", "2", "T"), "w", 1)
@@ -554,7 +591,7 @@ def test_storage_remove_node_removes_incident_edges(
     ],
 )
 def test_storage_remove_node_leaves_no_dead_edge_in_other_endpoint(
-    storage: Storage, edges: list[tuple[str, str, str]], removed: str
+    storage: Storage, edges: list[tuple[Any, ...]], removed: str
 ) -> None:
     for node in ("1", "2"):
         storage.add_node(node)
@@ -580,8 +617,8 @@ def test_storage_remove_node_keeps_unrelated_edge_of_other_endpoint(
 
     storage.remove_node("1")
 
-    assert list(storage.in_edges("2")) == [("3", "2", "U")]
-    assert list(storage.out_edges("3")) == [("3", "2", "U")]
+    assert list(storage.in_edges("2")) == [("3", "2", "U", 0)]
+    assert list(storage.out_edges("3")) == [("3", "2", "U", 0)]
 
 
 def test_storage_remove_edge_existing_edge_updates_incidence(
@@ -607,8 +644,8 @@ def test_storage_remove_edge_keeps_parallel_edge(
 
     storage_with_single_edge.remove_edge(("1", "2", "T"))
 
-    assert list(storage_with_single_edge.get_edges()) == [("1", "2", "U")]
-    assert list(storage_with_single_edge.out_edges("1")) == [("1", "2", "U")]
+    assert list(storage_with_single_edge.get_edges()) == [("1", "2", "U", 0)]
+    assert list(storage_with_single_edge.out_edges("1")) == [("1", "2", "U", 0)]
 
 
 # Contents
@@ -625,9 +662,9 @@ def test_storage_get_edges_returns_insertion_order(
     three_edge_storage: Storage,
 ) -> None:
     assert list(three_edge_storage.get_edges()) == [
-        ("1", "2", "A"),
-        ("1", "3", "B"),
-        ("3", "2", "A"),
+        ("1", "2", "A", 0),
+        ("1", "3", "B", 0),
+        ("3", "2", "A", 0),
     ]
 
 
@@ -677,6 +714,7 @@ def test_storage_save_json_writes_documented_layout(
                 "from": "1",
                 "to": "2",
                 "type": "CONNECTS",
+                "key": 0,
                 "props": {"w": 1},
             }
         ],
@@ -768,8 +806,8 @@ def test_storage_load_json_endpoint_without_node_creates_node(
     assert [[e["from"], e["to"], e["type"]] for e in snapshot["edges"]] == expected[
         "edges"
     ]
-    assert list(storage.out_edges("8")) == [("8", "9", "T")]
-    assert list(storage.in_edges("9")) == [("1", "9", "T"), ("8", "9", "T")]
+    assert list(storage.out_edges("8")) == [("8", "9", "T", 0)]
+    assert list(storage.in_edges("9")) == [("1", "9", "T", 0), ("8", "9", "T", 0)]
 
 
 @pytest.mark.parametrize(
@@ -782,6 +820,7 @@ def test_storage_load_json_endpoint_without_node_creates_node(
         "edge_without_from",  # edge object lacks "from"
         "edge_without_to",  # edge object lacks "to"
         "edge_without_type",  # edge object lacks "type"
+        "duplicate_edge",  # one edge identifier named twice
     ],
 )
 def test_storage_load_json_invalid_file_raises(
@@ -802,18 +841,20 @@ def test_storage_load_json_invalid_file_raises(
         "only_nodes",  # "edges" key missing
         "empty_object",  # both keys missing
         "malformed_json",  # text is not JSON
+        "edge_without_from",  # KeyError from an edge object
+        "duplicate_edge",  # ValueError after one edge was read
     ],
 )
-def test_storage_load_json_missing_key_keeps_existing_graph(
+def test_storage_load_json_rejected_file_keeps_existing_graph(
     storage_with_single_edge: Storage, data_dir: Path, case: str
 ) -> None:
     path = data_dir / "storage_load_json_rejects" / f"{case}.json"
 
-    with pytest.raises(ValueError):
+    with pytest.raises((ValueError, KeyError)):
         storage_with_single_edge.load_json(path)
 
     assert list(storage_with_single_edge.get_nodes()) == ["1", "2"]
-    assert list(storage_with_single_edge.get_edges()) == [("1", "2", "T")]
+    assert list(storage_with_single_edge.get_edges()) == [("1", "2", "T", 0)]
 
 
 def test_storage_load_json_missing_file_raises_os_error(
@@ -854,3 +895,204 @@ def test_storage_load_json_accepts_str_and_path(
     storage.load_json(as_type(path))
 
     assert storage.contains_edge(("1", "2", "T")) is True
+
+
+def test_storage_load_json_edge_key_kept(storage: Storage, tmp_path: Path) -> None:
+    path = tmp_path / "graph.json"
+    path.write_text(
+        json.dumps(
+            {
+                "nodes": {"1": {}, "2": {}},
+                "edges": [
+                    {"from": "1", "to": "2", "type": "T", "key": 3},
+                    {"from": "1", "to": "2", "type": "T"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    storage.load_json(path)
+
+    assert list(storage.get_edges()) == [("1", "2", "T", 3), ("1", "2", "T", 0)]
+
+
+# Edge keys
+
+
+def test_storage_new_edge_uses_smallest_free_key(
+    storage_with_single_edge: Storage,
+) -> None:
+    assert storage_with_single_edge.new_edge("1", "2", "T") == ("1", "2", "T", 1)
+    assert storage_with_single_edge.new_edge("1", "2", "T") == ("1", "2", "T", 2)
+    storage_with_single_edge.remove_edge(("1", "2", "T", 0))
+
+    assert storage_with_single_edge.new_edge("1", "2", "T") == ("1", "2", "T", 0)
+    assert storage_with_single_edge.new_edge(1, 2, "U") == ("1", "2", "U", 0)
+
+
+def test_storage_new_edge_missing_endpoint_returns_none(storage: Storage) -> None:
+    storage.add_node("1")
+
+    assert storage.new_edge("1", "9", "T") is None
+    assert storage.edge_count() == 0
+
+
+def test_storage_remove_edge_keeps_other_edge_keys(
+    storage_with_single_edge: Storage,
+) -> None:
+    storage_with_single_edge.new_edge("1", "2", "T")
+
+    storage_with_single_edge.remove_edge(("1", "2", "T"))
+
+    assert list(storage_with_single_edge.get_edges()) == [("1", "2", "T", 1)]
+
+
+def test_storage_self_loop_listed_once_each_way(storage: Storage) -> None:
+    storage.add_node("1")
+    storage.add_edge(("1", "1", "L"))
+
+    assert list(storage.out_edges("1")) == [("1", "1", "L", 0)]
+    assert list(storage.in_edges("1")) == [("1", "1", "L", 0)]
+
+
+def test_storage_counts_follow_changes(storage_with_single_edge: Storage) -> None:
+    storage_with_single_edge.add_node("3")
+    storage_with_single_edge.add_edge(("2", "3", "T"))
+    storage_with_single_edge.remove_node("1")
+
+    assert storage_with_single_edge.node_count() == 2
+    assert storage_with_single_edge.edge_count() == 1
+
+
+# Base layer
+
+
+@pytest.fixture
+def based_storage() -> Storage:
+    """Base nodes 1, 2, 3; edges (1,2,A,0), (1,2,A,1), (2,3,B,0)."""
+    builder = GraphBuilder()
+    builder.add_node("1", {"name": "a"})
+    builder.add_node("2", {"name": "b"})
+    builder.add_node("3", {})
+    builder.add_edge("1", "2", "A", {"w": 1})
+    builder.add_edge("1", "2", "A", {"w": 2})
+    builder.add_edge("2", "3", "B", {})
+    return Storage(builder.freeze())
+
+
+def test_storage_base_layer_reads_nodes_edges_and_props(
+    based_storage: Storage,
+) -> None:
+    assert list(based_storage.get_nodes()) == ["1", "2", "3"]
+    assert list(based_storage.get_edges()) == [
+        ("1", "2", "A", 0),
+        ("1", "2", "A", 1),
+        ("2", "3", "B", 0),
+    ]
+    assert based_storage.get_node_props("1") == {"name": "a"}
+    assert based_storage.get_node_props("3") == {}
+    assert based_storage.get_edge_prop(("1", "2", "A", 1), "w") == 2
+    assert based_storage.get_edge_props(("1", "2", "A")) == {"w": 1}
+    assert list(based_storage.in_edges("2")) == [
+        ("1", "2", "A", 0),
+        ("1", "2", "A", 1),
+    ]
+    assert list(based_storage.predecessors("3")) == ["2"]
+    assert repr(based_storage) == "MultiDiGraph(nodes=3, edges=3)"
+
+
+def test_storage_base_layer_add_node_existing_returns_false(
+    based_storage: Storage,
+) -> None:
+    assert based_storage.add_node("1") is False
+    assert based_storage.add_edge(("1", "2", "A", 1)) is False
+    assert based_storage.contains_edge(("1", "2", "A", 2)) is False
+    assert based_storage.contains_edge(("9", "2", "A")) is False
+
+
+def test_storage_base_layer_merges_added_elements_after_base(
+    based_storage: Storage,
+) -> None:
+    based_storage.add_node("4")
+    based_storage.add_edge(("1", "4", "C"))
+    based_storage.add_edge(("4", "2", "C"))
+
+    assert list(based_storage.get_nodes()) == ["1", "2", "3", "4"]
+    assert list(based_storage.out_edges("1"))[-1] == ("1", "4", "C", 0)
+    assert list(based_storage.in_edges("2"))[-1] == ("4", "2", "C", 0)
+    assert list(based_storage.get_edges())[-2:] == [
+        ("1", "4", "C", 0),
+        ("4", "2", "C", 0),
+    ]
+    assert based_storage.new_edge("1", "2", "A") == ("1", "2", "A", 2)
+
+
+def test_storage_base_layer_property_write_copies_on_write(
+    based_storage: Storage,
+) -> None:
+    assert based_storage.set_node_prop("1", "line", 7) is True
+    assert based_storage.set_edge_props(("1", "2", "A", 1), {"w": 5}) is True
+
+    assert based_storage.get_node_props("1") == {"name": "a", "line": 7}
+    assert based_storage.get_node_prop("2", "line") is None
+    assert based_storage.get_edge_props(("1", "2", "A", 1)) == {"w": 5}
+    assert based_storage.get_edge_prop(("1", "2", "A", 0), "w") == 1
+
+
+def test_storage_base_layer_remove_node_cascades_to_edges(
+    based_storage: Storage,
+) -> None:
+    assert based_storage.remove_node("2") is True
+
+    assert based_storage.contains_node("2") is False
+    assert based_storage.get_node_props("2") is None
+    assert list(based_storage.get_edges()) == []
+    assert list(based_storage.out_edges("1")) == []
+    assert based_storage.node_count() == 2
+    assert based_storage.edge_count() == 0
+    assert based_storage.remove_node("2") is False
+    assert based_storage.add_node("2") is True
+    assert list(based_storage.in_edges("2")) == []
+
+
+def test_storage_base_layer_remove_edge_keeps_parallel_edge(
+    based_storage: Storage,
+) -> None:
+    assert based_storage.remove_edge(("1", "2", "A", 0)) is True
+
+    assert based_storage.remove_edge(("1", "2", "A", 0)) is False
+    assert list(based_storage.out_edges("1")) == [("1", "2", "A", 1)]
+    assert based_storage.edge_count() == 2
+    assert based_storage.set_edge_prop(("1", "2", "A", 0), "w", 9) is False
+
+
+def test_storage_base_layer_save_json_writes_merged_state(
+    based_storage: Storage, tmp_path: Path
+) -> None:
+    based_storage.remove_node("3")
+    based_storage.set_node_prop("2", "name", "c")
+    path = tmp_path / "graph.json"
+
+    based_storage.save_json(path)
+
+    assert json.loads(path.read_text(encoding="utf-8")) == {
+        "nodes": {"1": {"name": "a"}, "2": {"name": "c"}},
+        "edges": [
+            {"from": "1", "to": "2", "type": "A", "key": 0, "props": {"w": 1}},
+            {"from": "1", "to": "2", "type": "A", "key": 1, "props": {"w": 2}},
+        ],
+    }
+
+
+def test_storage_load_json_replaces_base_and_delta(
+    based_storage: Storage, data_dir: Path
+) -> None:
+    based_storage.add_node("9")
+
+    based_storage.load_json(
+        data_dir / "storage_load_json_accepts" / "edge_without_props.json"
+    )
+
+    assert based_storage.contains_node("9") is False
+    assert list(based_storage.get_edges()) == [("1", "2", "T", 0)]

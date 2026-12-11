@@ -25,7 +25,7 @@ Constructors:
 `CpgGraph` lookup:
 
 - **`node(whose_id_is: str) -> CpgNode`** — Returns the node. Raises `NodeNotFoundError` when it is absent.
-- **`edge(fid: str, tid: str, eid: str) -> CpgEdge`** — Returns the edge from `fid` to `tid` of edge type `eid`. Raises `EdgeNotFoundError` when it is absent.
+- **`edge(fid: str, tid: str, eid: str, key: int = 0) -> CpgEdge`** — Returns the edge from `fid` to `tid` of edge type `eid` with edge key `key`, which tells parallel edges apart. Raises `EdgeNotFoundError` when it is absent.
 - **`nodes(who_satisifies: Callable[[CpgNode], bool] = ...) -> Iterable[CpgNode]`** — Yields every node the condition accepts.
 - **`first_node(who_satisifies: Callable[[CpgNode], bool] = ...) -> CpgNode | None`** — Returns the first node the condition accepts, or `None`.
 - **`edges(who_satisifies: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgEdge]`** — Yields every edge the condition accepts.
@@ -40,7 +40,7 @@ Constructors:
 
 `CpgNode` accessors: `id`, `code`, `label`, `flags` (`list[str]`), `line_num`, `children_num`, `func_id`, `end_num` (`int | None`), `class_name`, `namespace`, `name`, `comment`, `type`; plus `node_id`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
 
-`CpgEdge` accessors: `id`, `start`, `end` (`int | None`), `type`, `var`; plus `edge_id`, `from_nid`, `to_nid`, `edge_type`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
+`CpgEdge` accessors: `id` (the 4-tuple `(from, to, type, key)`), `start`, `end` (`int | None`), `type`, `var`; plus `edge_id`, `from_nid`, `to_nid`, `edge_type`, `edge_key`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
 
 ```python
 var = graph.node("3")

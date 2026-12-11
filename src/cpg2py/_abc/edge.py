@@ -4,7 +4,7 @@ import abc
 from typing import Any
 
 from .._exceptions import EdgeNotFoundError
-from .storage import Storage
+from .storage import EdgeId, Storage
 
 
 # B024: subclasses need not override any method, so none is abstract.
@@ -12,15 +12,19 @@ class AbcEdgeQuerier(abc.ABC):  # noqa: B024
     """Base class for edge property access, queries, and updates.
 
     Attributes:
-        edge_id: Identifier (from_nid, to_nid, edge_type) of the edge;
-            the constructor checks that the storage contains it.
+        edge_id: Identifier (from_nid, to_nid, edge_type, edge_key) of
+            the edge; the constructor checks that the storage holds it.
         from_nid: Source node identifier.
         to_nid: Target node identifier.
         edge_type: Edge type string.
+        edge_key: Edge key that tells parallel edges of one source,
+            target and edge type apart.
         properties: Property dictionary of the edge, or None if absent.
     """
 
-    def __init__(self, graph: Storage, f_nid: str, t_nid: str, e_type: str) -> None:
+    def __init__(
+        self, graph: Storage, f_nid: str, t_nid: str, e_type: str, key: int = 0
+    ) -> None:
         """Initialize edge querier and validates edge existence.
 
         Args:
@@ -28,19 +32,28 @@ class AbcEdgeQuerier(abc.ABC):  # noqa: B024
             f_nid: Source node ID.
             t_nid: Target node ID.
             e_type: Edge type string.
+            key: Edge key.
 
         Raises:
             EdgeNotFoundError: If edge does not exist in the graph.
         """
         self.__graph: Storage = graph
-        self.__edge_id: tuple[str, str, str] = (str(f_nid), str(t_nid), str(e_type))
+        self.__edge_id: EdgeId = (str(f_nid), str(t_nid), str(e_type), int(key))
         if not graph.contains_edge(self.__edge_id):
-            raise EdgeNotFoundError(f_nid, t_nid, e_type)
+            raise EdgeNotFoundError(*self.__edge_id[:3], key=self.__edge_id[3])
 
     @property
-    def edge_id(self) -> tuple[str, str, str]:
-        """Return the edge identifier (from_nid, to_nid, edge_type)."""
+    def edge_id(self) -> EdgeId:
+        """Return the edge identifier.
+
+        The identifier is (from_nid, to_nid, edge_type, edge_key).
+        """
         return self.__edge_id
+
+    @property
+    def edge_key(self) -> int:
+        """Return the edge key."""
+        return self.__edge_id[3]
 
     @property
     def from_nid(self) -> str:

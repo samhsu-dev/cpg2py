@@ -80,13 +80,14 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def edge(self, fid: str, tid: str, eid: str) -> _GenericEdge | None:
-        """Return an edge by its source, target, and edge type.
+    def edge(self, fid: str, tid: str, eid: str, key: int = 0) -> _GenericEdge | None:
+        """Return an edge by its source, target, edge type and edge key.
 
         Args:
             fid: Source node ID
             tid: Target node ID
             eid: Edge type/ID
+            key: Edge key
 
         Returns:
             Edge instance if found, None otherwise
@@ -136,8 +137,8 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             Edges matching the condition
         """
-        for from_id, to_id, edge_id in self.__graph.get_edges():
-            cur_edge = self.edge(from_id, to_id, edge_id)
+        for from_id, to_id, edge_type, key in self.__graph.get_edges():
+            cur_edge = self.edge(from_id, to_id, edge_type, key)
             if cur_edge and who_satisifies(cur_edge):
                 yield cur_edge
 
@@ -155,8 +156,8 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             Successor nodes matching the condition
         """
-        for src, dst, edge_type in self.__graph.out_edges(of.node_id):
-            edge = self.edge(src, dst, edge_type)
+        for src, dst, edge_type, key in self.__graph.out_edges(of.node_id):
+            edge = self.edge(src, dst, edge_type, key)
             if edge and who_satisifies(edge):
                 node = self.node(whose_id_is=dst)
                 if node:
@@ -176,8 +177,8 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             Predecessor nodes matching the condition
         """
-        for src, dst, edge_type in self.__graph.in_edges(of.node_id):
-            edge = self.edge(src, dst, edge_type)
+        for src, dst, edge_type, key in self.__graph.in_edges(of.node_id):
+            edge = self.edge(src, dst, edge_type, key)
             if edge and who_satisifies(edge):
                 node = self.node(whose_id_is=src)
                 if node:

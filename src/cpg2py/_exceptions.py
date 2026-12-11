@@ -28,18 +28,25 @@ class EdgeNotFoundError(CPGError):
         from_id: Source node identifier of the missing edge.
         to_id: Target node identifier of the missing edge.
         edge_type: Type of the missing edge.
+        key: Edge key of the missing edge.
     """
 
     def __init__(
-        self, from_id: str, to_id: str, edge_type: str, message: str | None = None
+        self,
+        from_id: str,
+        to_id: str,
+        edge_type: str,
+        message: str | None = None,
+        key: int = 0,
     ) -> None:
         self.from_id = from_id
         self.to_id = to_id
         self.edge_type = edge_type
+        self.key = key
         if message is None:
             message = (
                 f"Edge from '{from_id}' to '{to_id}' with type '{edge_type}' "
-                "not found in graph"
+                f"and key {key} not found in graph"
             )
         super().__init__(message)
 

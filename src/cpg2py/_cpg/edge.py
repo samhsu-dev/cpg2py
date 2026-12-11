@@ -22,7 +22,7 @@ class CpgEdge(AbcEdgeQuerier):
     """
 
     @property
-    def id(self) -> tuple[str, str, str]:
+    def id(self) -> tuple[str, str, str, int]:
         return self.edge_id
 
     @property

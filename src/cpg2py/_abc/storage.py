@@ -1,260 +1,500 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from bisect import bisect_right
+from collections.abc import Iterable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, Union
 
 from .._logger import get_logger
+from .base import GraphBase, GraphBuilder
 
 logger = get_logger(__name__)
 
+EdgeId = tuple[str, str, str, int]
+"""Edge identifier: (source, target, edge type, edge key)."""
+
+_EdgeArg = Union[EdgeId, tuple[str, str, str]]
+
+
+def _edge_id(eid: _EdgeArg | tuple[Any, ...]) -> EdgeId:
+    """Convert an edge identifier; a 3-tuple names edge key 0."""
+    key = int(eid[3]) if len(eid) > 3 else 0
+    return (str(eid[0]), str(eid[1]), str(eid[2]), key)
+
 
 class Storage:
-    """Directed multigraph with several typed edges per node pair."""
+    """Directed multigraph of a base layer and a delta layer.
 
-    def __init__(self) -> None:
-        """Initialize an empty directed graph."""
-        self.__nodes: dict[str, dict[str, Any]] = {}
-        self.__edges: dict[tuple[str, str, str], dict[str, Any]] = {}
-        self.__struct: dict[str, list[tuple[str, str, str]]] = {}
+    The base layer is an immutable GraphBase; every change goes to the
+    delta layer, and every read merges both.
+    """
+
+    def __init__(self, base: GraphBase | None = None) -> None:
+        """Initialize a storage over base, or over an empty base."""
+        self.__reset(base if base is not None else GraphBuilder().freeze())
+
+    def __reset(self, base: GraphBase) -> None:
+        self.__base = base
+        self.__type_index = {t: i for i, t in enumerate(base.types)}
+        self.__removed_nodes: set[int] = set()
+        self.__node_props: dict[int, dict[str, Any]] = {}
+        self.__added_nodes: dict[str, dict[str, Any]] = {}
+        self.__removed_edges: set[int] = set()
+        self.__edge_props: dict[int, dict[str, Any]] = {}
+        self.__added_edges: dict[EdgeId, dict[str, Any]] = {}
+        self.__added_out: dict[str, list[EdgeId]] = {}
+        self.__added_in: dict[str, list[EdgeId]] = {}
+        self.__changes = 0
+
+    # Lookup
+
+    def __base_node(self, nid: str) -> int | None:
+        """Return the node index of a base node that is not removed."""
+        idx = self.__base.index.get(nid)
+        if idx is None or idx in self.__removed_nodes:
+            return None
+        return idx
+
+    def __base_edge(self, eid: EdgeId) -> int | None:
+        """Return the edge index of a base edge that is not removed."""
+        src = self.__base_node(eid[0])
+        dst = self.__base.index.get(eid[1])
+        typ = self.__type_index.get(eid[2])
+        if src is None or dst is None or typ is None:
+            return None
+        base = self.__base
+        # Linear in the out-degree of the source
+        # (design-storage.md Open Gaps).
+        for e in range(base.out_off[src], base.out_off[src + 1]):
+            if (
+                base.out_dst[e] == dst
+                and base.out_typ[e] == typ
+                and base.out_key[e] == eid[3]
+                and e not in self.__removed_edges
+            ):
+                return e
+        return None
+
+    def __base_edge_id(self, src: str, e: int) -> EdgeId:
+        base = self.__base
+        return (
+            src,
+            base.ids[base.out_dst[e]],
+            base.types[base.out_typ[e]],
+            base.out_key[e],
+        )
+
+    def __base_source(self, e: int) -> str:
+        """Return the source node of an edge index."""
+        return self.__base.ids[bisect_right(self.__base.out_off, e) - 1]
 
     # Graph structure
 
     def add_node(self, nid: str) -> bool:
-        """Add a node to the graph.
-
-        Args:
-            nid: Node ID to add
+        """Add a node with no properties.
 
         Returns:
-            True if node was added, False if it already exists
+            True if the node was added, False if it exists.
         """
         nid = str(nid)
-        if nid in self.__nodes:
+        if self.contains_node(nid):
             return False
-        self.__nodes[nid] = {}
-        self.__struct[nid] = []
+        self.__added_nodes[nid] = {}
+        self.__changes += 1
         return True
 
     def contains_node(self, nid: str) -> bool:
-        """Check if a node exists in the graph.
-
-        Args:
-            nid: Node ID to check
-
-        Returns:
-            True if node exists, False otherwise
-        """
+        """Return whether the node exists."""
         nid = str(nid)
-        return nid in self.__nodes
+        return nid in self.__added_nodes or self.__base_node(nid) is not None
 
-    def add_edge(self, eid: tuple[str, str, str]) -> bool:
-        """Add a directed edge to the graph.
+    def add_edge(self, eid: _EdgeArg) -> bool:
+        """Add an edge with no properties.
 
         Args:
-            eid: Edge ID tuple (from_node, to_node, edge_type)
+            eid: Edge identifier; a 3-tuple names edge key 0.
 
         Returns:
-            True if the edge was added, False if it already exists or an
-            end node is missing
+            True if the edge was added, False if it exists or its source
+            or target is not a node.
         """
-        eid = (str(eid[0]), str(eid[1]), str(eid[2]))
-        if eid in self.__edges:
+        edge = _edge_id(eid)
+        if self.contains_edge(edge):
             return False
-        if eid[0] not in self.__nodes:
+        if not self.contains_node(edge[0]) or not self.contains_node(edge[1]):
             return False
-        if eid[1] not in self.__nodes:
-            return False
-        self.__edges[eid] = {}
-        self.__struct[eid[0]].append(eid)
-        self.__struct[eid[1]].append(eid)
+        self.__added_edges[edge] = {}
+        self.__added_out.setdefault(edge[0], []).append(edge)
+        self.__added_in.setdefault(edge[1], []).append(edge)
+        self.__changes += 1
         return True
 
-    def contains_edge(self, eid: tuple[str, str, str]) -> bool:
-        """Check if an edge exists in the graph."""
-        eid = (str(eid[0]), str(eid[1]), str(eid[2]))
-        return eid in self.__edges
+    def new_edge(self, src: str, dst: str, etype: str) -> EdgeId | None:
+        """Add an edge under the smallest free edge key of its triple.
 
-    def out_edges(self, nid: str) -> Iterable[tuple[str, str, str]]:
-        """Return a list of outgoing edges from a given node."""
-        nid = str(nid)
-        return (eid for eid in self.__struct.get(nid, []) if eid[0] == nid)
+        Returns:
+            The new edge identifier, or None if the source or target is
+            not a node.
+        """
+        src, dst, etype = str(src), str(dst), str(etype)
+        if not self.contains_node(src) or not self.contains_node(dst):
+            return None
+        held = {e[3] for e in self.out_edges(src) if e[1] == dst and e[2] == etype}
+        key = 0
+        while key in held:
+            key += 1
+        edge = (src, dst, etype, key)
+        self.add_edge(edge)
+        return edge
 
-    def in_edges(self, nid: str) -> Iterable[tuple[str, str, str]]:
-        """Return a list of incoming edges to a given node."""
+    def contains_edge(self, eid: _EdgeArg) -> bool:
+        """Return whether the edge exists."""
+        edge = _edge_id(eid)
+        return edge in self.__added_edges or self.__base_edge(edge) is not None
+
+    def out_edges(self, nid: str) -> Iterable[EdgeId]:
+        """Yield the edges whose source is nid, base edges first."""
         nid = str(nid)
-        return (eid for eid in self.__struct.get(nid, []) if eid[1] == nid)
+        return self.__out_edges(nid)
+
+    def __out_edges(self, nid: str) -> Iterator[EdgeId]:
+        idx = self.__base_node(nid)
+        if idx is not None:
+            base = self.__base
+            for e in range(base.out_off[idx], base.out_off[idx + 1]):
+                if e not in self.__removed_edges:
+                    yield self.__base_edge_id(nid, e)
+        yield from self.__added_out.get(nid, ())
+
+    def in_edges(self, nid: str) -> Iterable[EdgeId]:
+        """Yield the edges whose target is nid, base edges first."""
+        nid = str(nid)
+        return self.__in_edges(nid)
+
+    def __in_edges(self, nid: str) -> Iterator[EdgeId]:
+        idx = self.__base_node(nid)
+        if idx is not None:
+            base = self.__base
+            for e in base.in_edge[base.in_off[idx] : base.in_off[idx + 1]]:
+                if e not in self.__removed_edges:
+                    yield self.__base_edge_id(self.__base_source(e), e)
+        yield from self.__added_in.get(nid, ())
 
     def successors(self, nid: str) -> Iterable[str]:
-        """Return all successor nodes of a given node."""
-        nid = str(nid)
-        return (eid[1] for eid in self.__struct.get(nid, []) if eid[0] == nid)
+        """Yield the target of each outgoing edge of nid."""
+        return (eid[1] for eid in self.out_edges(nid))
 
     def predecessors(self, nid: str) -> Iterable[str]:
-        """Return all predecessor nodes of a given node."""
-        nid = str(nid)
-        return (eid[0] for eid in self.__struct.get(nid, []) if eid[1] == nid)
+        """Yield the source of each incoming edge of nid."""
+        return (eid[0] for eid in self.in_edges(nid))
+
+    def node_count(self) -> int:
+        """Return the number of nodes."""
+        base_nodes = len(self.__base.ids) - len(self.__removed_nodes)
+        return base_nodes + len(self.__added_nodes)
+
+    def edge_count(self) -> int:
+        """Return the number of edges."""
+        base_edges = len(self.__base.out_dst) - len(self.__removed_edges)
+        return base_edges + len(self.__added_edges)
 
     # Graph properties
 
+    def __props(
+        self,
+        idx: int,
+        changed: dict[int, dict[str, Any]],
+        keys: list[tuple[str, ...]],
+        cols: dict[str, dict[int, Any]],
+    ) -> dict[str, Any]:
+        """Return the current property dictionary of a base element."""
+        props = changed.get(idx)
+        if props is not None:
+            return props
+        return {key: cols[key][idx] for key in keys[idx]}
+
+    def __writable_node(self, node: str) -> dict[str, Any] | None:
+        """Return the delta dict of a node, copying base props."""
+        props = self.__added_nodes.get(node)
+        if props is not None:
+            return props
+        idx = self.__base_node(node)
+        if idx is None:
+            return None
+        base = self.__base
+        props = self.__props(idx, self.__node_props, base.node_keys, base.node_cols)
+        self.__node_props[idx] = props
+        return props
+
+    def __writable_edge(self, edge: EdgeId) -> dict[str, Any] | None:
+        """Return the delta dict of an edge, copying base props."""
+        props = self.__added_edges.get(edge)
+        if props is not None:
+            return props
+        idx = self.__base_edge(edge)
+        if idx is None:
+            return None
+        base = self.__base
+        props = self.__props(idx, self.__edge_props, base.edge_keys, base.edge_cols)
+        self.__edge_props[idx] = props
+        return props
+
     def set_node_props(self, node: str, props: dict[str, Any]) -> bool:
-        """Set the properties of a node."""
-        node = str(node)
-        if node not in self.__nodes:
+        """Merge props into the node's dictionary.
+
+        Returns:
+            True if merged, False if the node is absent.
+        """
+        target = self.__writable_node(str(node))
+        if target is None:
             return False
-        prev_data: dict[str, Any] = self.__nodes[node]
-        prev_data.update({str(k): v for k, v in props.items()})
+        target.update({str(k): v for k, v in props.items()})
         return True
 
     def get_node_props(self, node: str) -> dict[str, Any] | None:
-        """Return the properties of a node."""
+        """Return a new dictionary of the node's properties, or None."""
         node = str(node)
-        return self.__nodes.get(node, None)
+        props = self.__added_nodes.get(node)
+        if props is not None:
+            return dict(props)
+        idx = self.__base_node(node)
+        if idx is None:
+            return None
+        base = self.__base
+        return dict(
+            self.__props(idx, self.__node_props, base.node_keys, base.node_cols)
+        )
 
     def set_node_prop(self, node: str, key: str, value: Any) -> bool:
-        """Set the properties of a node."""
-        node, key = str(node), str(key)
-        if node not in self.__nodes:
+        """Set one node property.
+
+        Returns:
+            True if set, False if the node is absent.
+        """
+        target = self.__writable_node(str(node))
+        if target is None:
             return False
-        self.__nodes[node][key] = value
+        target[str(key)] = value
         return True
 
     def get_node_prop(self, node: str, key: str) -> Any | None:
-        """Return the properties of a node."""
+        """Return one node property; None if node or key is absent."""
         node, key = str(node), str(key)
-        return self.__nodes.get(node, {}).get(key, None)
+        props = self.__added_nodes.get(node)
+        if props is not None:
+            return props.get(key)
+        idx = self.__base_node(node)
+        if idx is None:
+            return None
+        changed = self.__node_props.get(idx)
+        if changed is not None:
+            return changed.get(key)
+        return self.__base.node_cols.get(key, {}).get(idx)
 
-    def set_edge_props(self, eid: tuple[str, str, str], props: dict[str, Any]) -> bool:
-        """Set the properties of an edge."""
-        eid = (str(eid[0]), str(eid[1]), str(eid[2]))
-        if eid not in self.__edges:
+    def set_edge_props(self, eid: _EdgeArg, props: dict[str, Any]) -> bool:
+        """Merge props into the edge's dictionary.
+
+        Returns:
+            True if merged, False if the edge is absent.
+        """
+        target = self.__writable_edge(_edge_id(eid))
+        if target is None:
             return False
-        prev_data: dict[str, Any] = self.__edges[eid]
-        prev_data.update({str(k): v for k, v in props.items()})
+        target.update({str(k): v for k, v in props.items()})
         return True
 
-    def get_edge_props(self, eid: tuple[str, str, str]) -> dict[str, Any] | None:
-        """Return the properties of an edge."""
-        eid = (str(eid[0]), str(eid[1]), str(eid[2]))
-        return self.__edges.get(eid)
+    def get_edge_props(self, eid: _EdgeArg) -> dict[str, Any] | None:
+        """Return a new dictionary of the edge's properties, or None."""
+        edge = _edge_id(eid)
+        props = self.__added_edges.get(edge)
+        if props is not None:
+            return dict(props)
+        idx = self.__base_edge(edge)
+        if idx is None:
+            return None
+        base = self.__base
+        return dict(
+            self.__props(idx, self.__edge_props, base.edge_keys, base.edge_cols)
+        )
 
-    def set_edge_prop(self, eid: tuple[str, str, str], key: str, value: Any) -> bool:
-        """Set the properties of an edge."""
-        eid = (str(eid[0]), str(eid[1]), str(eid[2]))
-        key = str(key)
-        if eid not in self.__edges:
+    def set_edge_prop(self, eid: _EdgeArg, key: str, value: Any) -> bool:
+        """Set one edge property.
+
+        Returns:
+            True if set, False if the edge is absent.
+        """
+        target = self.__writable_edge(_edge_id(eid))
+        if target is None:
             return False
-        self.__edges[eid][key] = value
+        target[str(key)] = value
         return True
 
-    def get_edge_prop(self, eid: tuple[str, str, str], key: str) -> Any | None:
-        """Return the properties of an edge."""
-        eid = (str(eid[0]), str(eid[1]), str(eid[2]))
-        key = str(key)
-        return self.__edges.get(eid, {}).get(key, None)
+    def get_edge_prop(self, eid: _EdgeArg, key: str) -> Any | None:
+        """Return one edge property; None if edge or key is absent."""
+        edge, key = _edge_id(eid), str(key)
+        props = self.__added_edges.get(edge)
+        if props is not None:
+            return props.get(key)
+        idx = self.__base_edge(edge)
+        if idx is None:
+            return None
+        changed = self.__edge_props.get(idx)
+        if changed is not None:
+            return changed.get(key)
+        return self.__base.edge_cols.get(key, {}).get(idx)
 
     def __repr__(self) -> str:
         """Return a string representation of the graph."""
-        nodes, edges = len(list(self.__nodes)), len(list(self.__edges))
-        return f"MultiDiGraph(nodes={nodes}, edges={edges})"
+        return f"MultiDiGraph(nodes={self.node_count()}, edges={self.edge_count()})"
 
     # Graph contents
 
-    def get_nodes(self) -> Iterable[str]:
-        """Return a list of all nodes in the graph."""
-        return self.__nodes.keys()
+    def __check(self, started: int) -> None:
+        if self.__changes != started:
+            raise RuntimeError("storage changed during iteration")
 
-    def get_edges(self) -> Iterable[tuple[str, str, str]]:
-        """Return a list of all edges in the graph."""
-        return self.__edges.keys()
+    def get_nodes(self) -> Iterable[str]:
+        """Yield the base nodes, then the added nodes.
+
+        Raises:
+            RuntimeError: On the next item after a node or edge was
+                added or removed.
+        """
+        return self.__nodes(self.__changes)
+
+    def __nodes(self, started: int) -> Iterator[str]:
+        removed = self.__removed_nodes
+        for idx, nid in enumerate(self.__base.ids):
+            self.__check(started)
+            if idx not in removed:
+                yield nid
+        for nid in self.__added_nodes:
+            self.__check(started)
+            yield nid
+
+    def get_edges(self) -> Iterable[EdgeId]:
+        """Yield the base edges, then the added edges.
+
+        Raises:
+            RuntimeError: On the next item after a node or edge was
+                added or removed.
+        """
+        return self.__edges(self.__changes)
+
+    def __edges(self, started: int) -> Iterator[EdgeId]:
+        base = self.__base
+        removed = self.__removed_edges
+        for idx, nid in enumerate(base.ids):
+            for e in range(base.out_off[idx], base.out_off[idx + 1]):
+                self.__check(started)
+                if e not in removed:
+                    yield self.__base_edge_id(nid, e)
+        for edge in self.__added_edges:
+            self.__check(started)
+            yield edge
 
     def remove_node(self, nid: str) -> bool:
-        """Remove a node and every edge whose source or target it is.
+        """Remove a node, its properties and every edge incident to it.
 
-        Each removed edge also leaves the incidence list of its other
-        endpoint.
+        Returns:
+            True if the node was removed, False if it is absent.
         """
         nid = str(nid)
-        if nid not in self.__nodes:
-            return False
-        self.__nodes.pop(nid)
-        for eid in self.__struct.pop(nid, []):
-            self.__edges.pop(eid, None)
-            for end in {eid[0], eid[1]} - {nid}:
-                self.__struct[end].remove(eid)
+        if self.__added_nodes.pop(nid, None) is None:
+            idx = self.__base_node(nid)
+            if idx is None:
+                return False
+            self.__remove_base_node(idx)
+        for edge in list(self.__added_out.get(nid, ())):
+            self.__remove_added_edge(edge)
+        for edge in list(self.__added_in.get(nid, ())):
+            self.__remove_added_edge(edge)
+        self.__changes += 1
         return True
 
-    def remove_edge(self, eid: tuple[str, str, str]) -> bool:
-        """Remove an edge from the graph."""
-        eid = (str(eid[0]), str(eid[1]), str(eid[2]))
-        if eid not in self.__edges:
-            return False
-        self.__struct[eid[0]].remove(eid)
-        self.__struct[eid[1]].remove(eid)
-        self.__edges.pop(eid)
+    def __remove_base_node(self, idx: int) -> None:
+        base = self.__base
+        self.__removed_nodes.add(idx)
+        self.__node_props.pop(idx, None)
+        incident = [*range(base.out_off[idx], base.out_off[idx + 1])]
+        incident += base.in_edge[base.in_off[idx] : base.in_off[idx + 1]]
+        for e in incident:
+            self.__removed_edges.add(e)
+            self.__edge_props.pop(e, None)
+
+    def __remove_added_edge(self, edge: EdgeId) -> None:
+        del self.__added_edges[edge]
+        self.__added_out[edge[0]].remove(edge)
+        self.__added_in[edge[1]].remove(edge)
+
+    def remove_edge(self, eid: _EdgeArg) -> bool:
+        """Remove an edge; the edge keys of the other edges stay.
+
+        Returns:
+            True if the edge was removed, False if it is absent.
+        """
+        edge = _edge_id(eid)
+        if edge in self.__added_edges:
+            self.__remove_added_edge(edge)
+        else:
+            idx = self.__base_edge(edge)
+            if idx is None:
+                return False
+            self.__removed_edges.add(idx)
+            self.__edge_props.pop(idx, None)
+        self.__changes += 1
         return True
+
+    # Persistence
 
     def save_json(self, path: Path | str) -> None:
         """Write the nodes, edges and properties to a UTF-8 JSON file.
-
-        Args:
-            path: File path (Path or str).
 
         Raises:
             OSError: If the file cannot be written.
             TypeError: If a property value is not JSON-serializable.
         """
         payload: dict[str, Any] = {
-            "nodes": dict(self.__nodes),
+            "nodes": {nid: self.get_node_props(nid) for nid in self.get_nodes()},
             "edges": [
-                {"from": eid[0], "to": eid[1], "type": eid[2], "props": props}
-                for eid, props in self.__edges.items()
+                {
+                    "from": edge[0],
+                    "to": edge[1],
+                    "type": edge[2],
+                    "key": edge[3],
+                    "props": self.get_edge_props(edge),
+                }
+                for edge in self.get_edges()
             ],
         }
         with open(path, "w", encoding="utf-8") as f:
             json.dump(payload, f, ensure_ascii=False, indent=2)
 
     def load_json(self, path: Path | str) -> None:
-        """Replace the current graph with the contents of the JSON file.
+        """Replace the graph with the contents of a JSON file.
 
-        Clears existing nodes and edges, then loads nodes, edges, and
-        their properties. Expects top-level keys "nodes" and "edges".
-
-        Args:
-            path: File path (Path or str).
+        On an error the storage stays unchanged.
 
         Raises:
             OSError: If the file cannot be read.
-            ValueError: If the JSON lacks the "nodes" or "edges" key.
-            KeyError: If an edge object lacks "from", "to", or "type".
+            ValueError: If the text is not JSON, lacks "nodes" or
+                "edges", or names one edge identifier twice.
+            KeyError: If an edge object lacks "from", "to" or "type".
         """
         with open(path, encoding="utf-8") as f:
             data: dict[str, Any] = json.load(f)
         if "nodes" not in data or "edges" not in data:
             raise ValueError("JSON must contain top-level 'nodes' and 'edges'")
-        self.__nodes = {}
-        self.__edges = {}
-        self.__struct = {}
-        nodes_data: dict[str, dict[str, Any]] = data["nodes"]
-        for nid, props in nodes_data.items():
-            nid_str = str(nid)
-            self.__nodes[nid_str] = dict(props) if props else {}
-            self.__struct[nid_str] = []
-        for edge_obj in data["edges"]:
-            from_nid = str(edge_obj["from"])
-            to_nid = str(edge_obj["to"])
-            etype = str(edge_obj["type"])
-            props = edge_obj.get("props")
-            if props is None:
-                props = {}
-            eid = (from_nid, to_nid, etype)
-            if from_nid not in self.__nodes:
-                self.__nodes[from_nid] = {}
-                self.__struct[from_nid] = []
-            if to_nid not in self.__nodes:
-                self.__nodes[to_nid] = {}
-                self.__struct[to_nid] = []
-            self.__edges[eid] = dict(props)
-            self.__struct[from_nid].append(eid)
-            self.__struct[to_nid].append(eid)
+        builder = GraphBuilder()
+        nodes: dict[str, dict[str, Any] | None] = data["nodes"]
+        for nid, props in nodes.items():
+            builder.add_node(str(nid), {str(k): v for k, v in (props or {}).items()})
+        for obj in data["edges"]:
+            src, dst, etype = str(obj["from"]), str(obj["to"]), str(obj["type"])
+            builder.add_node(src, {})
+            builder.add_node(dst, {})
+            key = obj.get("key")
+            props = {str(k): v for k, v in (obj.get("props") or {}).items()}
+            builder.add_edge(src, dst, etype, props, None if key is None else int(key))
+        self.__reset(builder.freeze())

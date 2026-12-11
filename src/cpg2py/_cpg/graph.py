@@ -50,13 +50,14 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
             )
             raise NodeNotFoundError(whose_id_is) from e
 
-    def edge(self, fid: str, tid: str, eid: str) -> CpgEdge:
-        """Return an edge by its source, target, and edge type.
+    def edge(self, fid: str, tid: str, eid: str, key: int = 0) -> CpgEdge:
+        """Return an edge by its source, target, edge type and edge key.
 
         Args:
             fid: Source node ID
             tid: Target node ID
             eid: Edge type/ID
+            key: Edge key
 
         Returns:
             Edge instance if found
@@ -65,17 +66,19 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
             EdgeNotFoundError: If edge is not found in the graph
         """
         try:
-            return CpgEdge(self.storage, fid, tid, eid)
+            return CpgEdge(self.storage, fid, tid, eid, key)
         except EdgeNotFoundError:
             raise
         except Exception as e:
             logger.exception(
-                "Unexpected error while finding edge from %s to %s, eid is %s",
+                "Unexpected error while finding edge from %s to %s, eid is %s,"
+                " key is %s",
                 fid,
                 tid,
                 eid,
+                key,
             )
-            raise EdgeNotFoundError(fid, tid, str(eid)) from e
+            raise EdgeNotFoundError(fid, tid, str(eid), key=key) from e
 
     # B019: the cache keeps each graph alive in exchange for speed.
     @functools.lru_cache  # noqa: B019
