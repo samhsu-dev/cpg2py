@@ -40,8 +40,8 @@ Routing file: [glossary.md](glossary.md).
 ### phpjoern CSV pair
 - **Is a:** Graph file format
 - **Definition:** The tab-separated node file `nodes.csv` and edge file `rels.csv` that phpjoern writes for a PHP program.
-- **Example:** folder with `nodes.csv` and `rels.csv` → `cpg_graph(Path("nodes.csv"), Path("rels.csv"))`.
-- **Source:** `src/cpg2py/_loaders.py` `cpg_graph`
+- **Example:** folder with `nodes.csv` and `rels.csv` → `cpg_graph(Path("nodes.csv"), Path("rels.csv"))`; `save_tsv(storage, "nodes.csv", "rels.csv")` writes one.
+- **Source:** `src/cpg2py/_loaders.py` `cpg_graph`, `save_tsv`
 
 ### Format detection
 - **Definition:** Naming the graph file format of a path from its folder contents or the first bytes of its file.

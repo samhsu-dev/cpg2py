@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__ = [
     "cpg_graph",
+    "save_tsv",
     "storage_from_json",
     "CpgGraph",
     "CpgNode",
@@ -26,4 +27,4 @@ from ._exceptions import (
     NodeNotFoundError,
     TopFileNotFoundError,
 )
-from ._loaders import cpg_graph, storage_from_json
+from ._loaders import cpg_graph, save_tsv, storage_from_json

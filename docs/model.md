@@ -94,7 +94,17 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 - The file is UTF-8, tab-separated, with a header row.
 - Each row names the source, target and edge type from the columns `start`, `end` and `type`. A row with no cell under one of these headers takes that part from `start:str`, `end:str` or `type:str` instead.
 - A source or target that no node row created becomes a node with no properties.
-- Every column of the row becomes a property of the edge with edge key `0`; a second row with the same source, target and edge type adds no edge and overwrites the properties of the same keys.
+- A row with a non-empty cell under `key:int` takes that integer as its edge key; every other row takes edge key `0`. A `key:int` cell that is not an integer raises `ValueError`.
+- Every column of the row except `key:int` becomes a property of the edge; a second row with the same source, target, edge type and edge key adds no edge and overwrites the properties of the same keys.
+
+**Storage → phpjoern CSV pair**
+
+- Both files are UTF-8 and tab-separated, with a header row; a cell that holds a tab, a newline or a double quote is enclosed in double quotes, with each double quote doubled, so that the reader above reads the original text back.
+- The node file has one row per node, in `get_nodes` order. Its first column is `id:int` and holds the node identifier; the other columns are the remaining node property keys, in the order the nodes first hold them.
+- The edge file has one row per edge, in `get_edges` order. Its first columns are `start`, `end` and `type` and hold the source, target and edge type; the column `key:int` follows and holds the edge key only when some edge has an edge key other than `0` or a property `key:int`; the other columns are the remaining edge property keys, in the order the edges first hold them.
+- A `str` value is written as is; an `int`, `float` or `bool` value as its `str()` text; any other value as its JSON text; an absent property or a `None` value as an empty cell.
+- A node property `id:int`, or an edge property `start`, `end`, `type` or `key:int`, whose value is not `None` and whose text differs from the identifier part its column holds raises `ValueError`, and a value that is not JSON-serializable raises `TypeError`; both are raised before either file is opened.
+- Reading the pair back gives the same nodes, edges and edge keys. Every property value comes back as text, an absent property of a node or edge comes back as an empty string when another node or edge of its file holds that key, and each node gains the property `id:int` and each edge the properties `start`, `end` and `type`.
 
 **Storage ↔ JSON file**
 

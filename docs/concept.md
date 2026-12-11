@@ -8,17 +8,17 @@ A [code property graph (CPG)](glossary-graph.md#code-property-graph-cpg) that [J
 
 **System Role**
 
-cpg2py is the layer between a CPG on disk and the application code that queries and changes it. It reads every graph file format below and writes the [flatgraph file](glossary-formats.md#flatgraph-file) format that Joern 4 loads.
+cpg2py is the layer between a CPG on disk and the application code that queries and changes it. It reads every graph file format below and writes the [flatgraph file](glossary-formats.md#flatgraph-file) format that Joern 4 loads, the [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) and JSON.
 
 **Data Flow**
 
 - **Inputs:** a graph file in one of the graph file formats ([flatgraph file](glossary-formats.md#flatgraph-file), [OverflowDB file](glossary-formats.md#overflowdb-file), [neo4jcsv folder](glossary-formats.md#neo4jcsv-folder), [GraphML file](glossary-formats.md#graphml-file), [GraphSON file](glossary-formats.md#graphson-file), [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) or JSON file); [node identifiers](glossary-graph.md#node-identifier), [edge identifiers](glossary-graph.md#edge-identifier), [node conditions](glossary-graph.md#node-condition), [edge conditions](glossary-graph.md#edge-condition) and graph changes from application code.
-- **Outputs:** [node queriers](glossary-graph.md#node-querier), [edge queriers](glossary-graph.md#edge-querier) and iterables of them; a flatgraph file or a JSON file of a [storage](glossary-graph.md#storage).
+- **Outputs:** [node queriers](glossary-graph.md#node-querier), [edge queriers](glossary-graph.md#edge-querier) and iterables of them; a flatgraph file, a phpjoern CSV pair or a JSON file of a [storage](glossary-graph.md#storage).
 - **Connections:** graph file → [format detection](glossary-formats.md#format-detection) → reader → storage → [graph querier](glossary-graph.md#graph-querier) → node queriers and edge queriers → application code; storage → [Joern schema](glossary-formats.md#joern-schema) check → flatgraph writer → flatgraph file → Joern.
 
 **Scope Boundaries**
 
-- **Owned:** detecting the graph file format of a path; reading every graph file format above into a storage; changing a storage; checking a storage against a Joern schema and writing it to a flatgraph file that Joern 4 loads; writing a storage to JSON; query interface definitions; traversal; filtering by node conditions and edge conditions; generic typing of graph queriers; the [CPG graph querier](glossary-graph.md#cpg-graph-querier) over a phpjoern CSV pair and the [Joern graph querier](glossary-formats.md#joern-graph-querier) over a Joern CPG.
+- **Owned:** detecting the graph file format of a path; reading every graph file format above into a storage; changing a storage; checking a storage against a Joern schema and writing it to a flatgraph file that Joern 4 loads; writing a storage to a phpjoern CSV pair and to JSON; query interface definitions; traversal; filtering by node conditions and edge conditions; generic typing of graph queriers; the [CPG graph querier](glossary-graph.md#cpg-graph-querier) over a phpjoern CSV pair and the [Joern graph querier](glossary-formats.md#joern-graph-querier) over a Joern CPG.
 - **Not Owned:** producing the CPG from source code and running Joern's own analyses (Joern does this); writing OverflowDB files, neo4jcsv folders, GraphML files and GraphSON files, which Joern does not load back; analyses built on the queries, such as data flow analysis in application code.
 
 ## 2. Concepts
@@ -31,7 +31,8 @@ OverflowDB file ───┤
 neo4jcsv folder ───┤ format      ┌──────────────────────────┐ Joern schema check
 GraphML file ──────┼─detection──►│ Storage                  ├──────────────────► flatgraph file ──► Joern
 GraphSON file ─────┤ + reader    │ base layer + delta layer ├──────────────────► JSON file
-phpjoern CSV pair ─┤             └────────────┬─────────────┘
+phpjoern CSV pair ─┤             │                          ├──────────────────► phpjoern CSV pair
+                   │             └────────────┬─────────────┘
 JSON file ─────────┘                          │ provides data
                                     ┌─────────▼─────────┐
                                     │ Graph querier     │
@@ -53,7 +54,7 @@ JSON file ─────────┘                          │ provides d
 - **Name:** [Graph file format](glossary-formats.md#graph-file-format)
   - **Role:** names one layout of a CPG on disk and the reader for it.
   - **Scope:** the formats listed under Data Flow; format detection selects one from the path.
-  - **Relationships:** each reader maps its format to a storage under [model.md](model.md) Cross-Structure Contracts; besides JSON, only the flatgraph file has a writer.
+  - **Relationships:** each reader maps its format to a storage under [model.md](model.md) Cross-Structure Contracts; the flatgraph file, the phpjoern CSV pair and JSON also have a writer.
 - **Name:** [Joern schema](glossary-formats.md#joern-schema)
   - **Role:** states which [node labels](glossary-graph.md#node-label), node properties, property types, property quantities, property defaults, edge types and edge properties a Joern version accepts.
   - **Scope:** one schema per Joern version; cpg2py ships the schema of the Joern version its write-back tests run against.

@@ -2,12 +2,12 @@
 
 > Load a Joern code property graph (CPG) from its CSV export into memory and query its nodes, edges and traversals from Python.
 
-`cpg_graph` reads the tab-separated node and edge CSV files into a `Storage` and returns a `CpgGraph`. `CpgGraph` returns `CpgNode` and `CpgEdge` objects with typed accessors for Joern properties. `Storage` saves and loads the graph as JSON, and the base classes `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier` build queriers for other graph schemas.
+`cpg_graph` reads the tab-separated node and edge CSV files into a `Storage` and returns a `CpgGraph`; `save_tsv` writes a `Storage` back as such a pair. `CpgGraph` returns `CpgNode` and `CpgEdge` objects with typed accessors for Joern properties. `Storage` saves and loads the graph as JSON, and the base classes `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier` build queriers for other graph schemas.
 
 ## Instructions for Agents
 
 - Import every name from the top-level package `cpg2py`; never import from `cpg2py._abc`, `cpg2py._cpg` or `cpg2py._loaders`.
-- Call `cpg_graph(node_csv, edge_csv)` with `pathlib.Path` arguments to load a Joern export.
+- Call `cpg_graph(node_csv, edge_csv)` with `pathlib.Path` arguments to load a Joern export, and `save_tsv(storage, node_csv, edge_csv)` to write one.
 - Pass node identifiers as `str` values, such as `graph.node("2")`.
 - Catch `NodeNotFoundError` around `CpgGraph.node`, `EdgeNotFoundError` around `CpgGraph.edge` and `TopFileNotFoundError` around `CpgGraph.topfile_node`.
 - Compare `CpgEdge.type` or `CpgEdge.edge_type` with the strings `"PARENT_OF"`, `"FLOWS_TO"`, `"ENTRY"` and `"EXIT"`.
@@ -17,7 +17,7 @@
 
 ## Modules
 
-- [CPG graph](llms/cpg-graph.md): Load Joern CSV files and query `CpgGraph`, `CpgNode` and `CpgEdge`.
+- [CPG graph](llms/cpg-graph.md): Load and write Joern CSV files and query `CpgGraph`, `CpgNode` and `CpgEdge`.
 - [Storage](llms/storage.md): Build, change, save and load the in-memory graph `Storage`.
 - [Extending](llms/extending.md): Subclass the querier base classes for another graph schema.
 
@@ -28,27 +28,29 @@
 - [Glossary](glossary-graph.md): Definitions of graph, storage and querier terms.
 # CPG graph
 
-> Loads a Joern CSV export and queries its nodes, edges and traversals through `CpgGraph`, `CpgNode` and `CpgEdge`.
+> Loads a Joern CSV export, queries its nodes, edges and traversals through `CpgGraph`, `CpgNode` and `CpgEdge`, and writes a storage back as such a CSV pair.
 
 ## Quick Start
 
 ```python
 from pathlib import Path
 
-from cpg2py import cpg_graph
+from cpg2py import cpg_graph, save_tsv
 
 graph = cpg_graph(Path("nodes.csv"), Path("rels.csv"))
 func = graph.first_node(lambda n: n.type == "AST_FUNC_DECL")
 print(func.id, func.name, func.line_num)  # 2 main 3
 print([c.name for c in graph.children(func)])  # ['x']
+save_tsv(graph.storage, "out/nodes.csv", "out/rels.csv")
 ```
 
 ## API
 
-Constructors:
+Constructors and writer:
 
-- **`cpg_graph(node_csv: Path, edge_csv: Path, verbose: bool = False) -> CpgGraph`** — Loads the node and edge CSV files into a new graph. Raises `OSError` when a file cannot be read.
+- **`cpg_graph(node_csv: Path, edge_csv: Path, verbose: bool = False) -> CpgGraph`** — Loads the node and edge CSV files into a new graph. Raises `OSError` when a file cannot be read and `ValueError` when a `key:int` cell is not an integer.
 - **`CpgGraph(target: Storage)`** — Wraps an existing `Storage`.
+- **`save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> None`** — Writes the storage as a node file and an edge file that `cpg_graph` reads back with the same nodes, edges and edge keys. Raises `ValueError` when a node property `id:int` or an edge property `start`, `end`, `type` or `key:int` differs from the identifier part its column holds, `TypeError` when a property value is not JSON-serializable, both before either file is opened, and `OSError` when a file cannot be written.
 
 `CpgGraph` lookup:
 
@@ -81,8 +83,10 @@ print([e.var for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 | Input | Format |
 |-------|--------|
 | `node_csv` | UTF-8, tab-separated, header row; node identifier column `id:int` or `id`; every column becomes a node property |
-| `edge_csv` | UTF-8, tab-separated, header row; columns `start`, `end`, `type`, or `start:str`, `end:str`, `type:str`; every column becomes an edge property |
+| `edge_csv` | UTF-8, tab-separated, header row; columns `start`, `end`, `type`, or `start:str`, `end:str`, `type:str`; optional `key:int`, the edge key (empty or absent: `0`); every other column becomes an edge property |
 | `verbose=True` | logs duplicate nodes, duplicate edges and created edge endpoints as warnings to the `cpg2py` logger |
+
+`save_tsv` writes `id:int` first in the node file and `start`, `end`, `type` first in the edge file, followed by `key:int` when an edge has an edge key other than `0` or a property `key:int`. The other property keys follow in the order the nodes or edges first hold them. A `str` value is written as is, an `int`, `float` or `bool` value as its `str()` text, any other value as JSON text, and `None` or an absent property as an empty cell.
 
 ## Gotchas
 
@@ -93,6 +97,7 @@ print([e.var for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 - A second CSV row with an existing node identifier or edge overwrites the properties of the same keys.
 - `topfile_node` caches its results per graph and node identifier; call `CpgGraph.topfile_node.cache_clear()` after changing the storage.
 - The traversal methods return generators; wrap them in `list()` to iterate twice.
+- After `save_tsv` and `cpg_graph`, every property value is a `str`; a property that a node or edge lacked becomes `""` when another node or edge of its file holds it; each node gains `id:int` and each edge `start`, `end` and `type`.
 # Extending
 
 > Builds a graph querier for another graph schema by subclassing `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier`.
