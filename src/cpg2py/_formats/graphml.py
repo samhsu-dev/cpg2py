@@ -1,0 +1,116 @@
+"""Reader of a GraphML file (joern-export --format graphml)."""
+
+from __future__ import annotations
+
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from typing import Any, Callable
+
+from .._abc.base import GraphBase
+from .._exceptions import FormatError
+from .neo4jcsv import DECODERS, NodeTable, add_edge, edge_property_name
+from .schema import JoernSchema
+
+_NODE_LABEL = "labelV"
+_EDGE_LABEL = "labelE"
+
+
+def _local(tag: str) -> str:
+    """The tag without its namespace."""
+    return tag.rpartition("}")[2]
+
+
+class _Reader:
+    """Turns the elements of one GraphML file into a base layer."""
+
+    def __init__(self, path: Path, schema: JoernSchema) -> None:
+        self.path = str(path)
+        self.schema = schema
+        # Key id -> (attr.name, decoder).
+        self.keys: dict[str, tuple[str, Callable[[str], Any]]] = {}
+        self.table = NodeTable(self.path, schema)
+        self.edges: list[tuple[str, str, str, dict[str, Any]]] = []
+
+    def fail(self, message: str) -> FormatError:
+        return FormatError(self.path, message)
+
+    def key(self, elem: ET.Element) -> None:
+        kid, name = elem.get("id"), elem.get("attr.name")
+        ktype = elem.get("attr.type", "string")
+        decode = DECODERS.get(ktype)
+        if kid is None or name is None or decode is None:
+            raise self.fail(f"key {kid!r}: attr.name {name!r}, attr.type {ktype!r}")
+        self.keys[kid] = (name, decode)
+
+    def data(self, owner: ET.Element) -> list[tuple[str, Any]]:
+        """The (key id, value) pairs of the data children of owner."""
+        pairs = []
+        for child in owner:
+            if _local(child.tag) != "data":
+                continue
+            kid = child.get("key", "")
+            if kid not in self.keys:
+                raise self.fail(f"data element with undeclared key {kid!r}")
+            _, decode = self.keys[kid]
+            try:
+                pairs.append((kid, decode(child.text or "")))
+            except ValueError as error:
+                raise self.fail(f"key {kid}: {error}") from None
+        return pairs
+
+    def node(self, elem: ET.Element) -> None:
+        nid = elem.get("id")
+        label = None
+        values: dict[str, list[Any]] = {}
+        for kid, value in self.data(elem):
+            if kid == _NODE_LABEL:
+                label = value
+            else:
+                values.setdefault(self.keys[kid][0], []).append(value)
+        if nid is None or label is None:
+            raise self.fail(f"node {nid!r} without id or {_NODE_LABEL}")
+        self.table.add(nid, label, values)
+
+    def edge(self, elem: ET.Element) -> None:
+        src, dst = elem.get("source"), elem.get("target")
+        etype = None
+        values = []
+        for kid, value in self.data(elem):
+            if kid == _EDGE_LABEL:
+                etype = value
+            else:
+                values.append(value)
+        if src is None or dst is None or etype is None:
+            raise self.fail(f"edge {src!r} -> {dst!r} without ends or {_EDGE_LABEL}")
+        props = {edge_property_name(self.schema, etype): v for v in values}
+        self.edges.append((src, dst, etype, props))
+
+    def read(self) -> GraphBase:
+        handlers = {"key": self.key, "node": self.node, "edge": self.edge}
+        try:
+            for _, elem in ET.iterparse(self.path, events=("end",)):
+                handler = handlers.get(_local(elem.tag))
+                if handler is not None:
+                    handler(elem)
+                    if handler != self.key:
+                        elem.clear()
+        except ET.ParseError as error:
+            raise self.fail(f"malformed XML: {error}") from None
+        builder = self.table.builder()
+        for src, dst, etype, props in self.edges:
+            add_edge(builder, self.path, src, dst, etype, props)
+        return builder.freeze()
+
+
+def read(path: Path, schema: JoernSchema) -> GraphBase:
+    """Read a GraphML file into a base layer.
+
+    Nodes and edges are read in file order; an edge may precede its
+    nodes. Joern leaves multi-valued properties out of this format.
+
+    Raises:
+        FormatError: If the file breaks the GraphML layout; names the
+            file and the broken element.
+        OSError: If the file cannot be read.
+    """
+    return _Reader(Path(path), schema).read()
