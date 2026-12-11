@@ -320,6 +320,8 @@ JSON file layout read and written by `save_json` and `load_json`:
 
 `load_json` keeps an edge's `"key"`; an edge without one gets the smallest edge key that no earlier edge with the same source, target and type holds.
 
+`save_json` adds the top-level key `"incoming"` only when the incoming edges of some node are in an order that `"nodes"` and `"edges"` alone do not give back, such as after reading a flatgraph file. It maps each such node to `[edge type, source]` pairs in incoming order, for example `"incoming": {"2": [["CFG", "3"], ["AST", "1"]]}`; `load_json` lists those edges first, then the other incoming edges of the node. A pair naming an unknown node raises `KeyError`, and a pair naming more edges than the file holds raises `ValueError`.
+
 ## Gotchas
 
 - Every node identifier, edge identifier component and property key is converted to `str`, and the edge key to `int`.

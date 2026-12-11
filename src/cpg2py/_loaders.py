@@ -56,8 +56,7 @@ def storage_from_json(path: Path | str) -> Storage:
 
     Raises:
         OSError: If the file cannot be read.
-        ValueError: If the JSON lacks the "nodes" or "edges" key.
-        KeyError: If an edge object is missing "from", "to", or "type".
+        ValueError, KeyError: As Storage.load_json raises them.
     """
     storage = Storage()
     storage.load_json(path)

@@ -67,6 +67,15 @@ test_flatgraph_write_incoming_parallel_edges_in_edge_key_order:
 test_flatgraph_write_keeps_incoming_entries_of_read_file:
     read -> write gives the qty and neighbor arrays of every incoming
     entry of the sample unchanged.
+test_flatgraph_read_save_json_load_write_keeps_incoming_entries:
+    read -> save_json -> load_json -> write also gives every incoming
+    entry of the sample unchanged.
+test_flatgraph_sample_incoming_values_repeat_outgoing_values:
+    In the sample, the edge property values of the incoming entries
+    equal those of the outgoing entries edge for edge.
+test_flatgraph_read_takes_edge_property_from_outgoing_entry:
+    An incoming entry holding other edge property values than the
+    outgoing entry leaves the read values those of the outgoing one.
 test_flatgraph_write_non_ascii_string_round_trips:
     The string pool stores UTF-8 bytes.
 test_flatgraph_write_multi_valued_count_zero_reads_as_list:
@@ -611,18 +620,105 @@ def test_flatgraph_write_keeps_incoming_entries_of_read_file(
 ) -> None:
     _write(tiny, tmp_path / "cpg.bin", schema)
 
-    def incoming(path: Path) -> dict[tuple[str, str], tuple[list[int], list[int]]]:
-        file = flatgraph._File(path)
-        return {
-            (e["nodeLabel"], e["edgeLabel"]): (
-                list(file.array(e["qty"])),
-                list(file.array(e["neighbors"])),
-            )
-            for e in file.manifest["edges"]
-            if e["inout"] == flatgraph.INCOMING
-        }
+    assert _incoming_entries(tmp_path / "cpg.bin") == _incoming_entries(tiny_fg)
 
-    assert incoming(tmp_path / "cpg.bin") == incoming(tiny_fg)
+
+def _incoming_entries(
+    path: Path,
+) -> dict[tuple[str, str], tuple[list[int], list[int]]]:
+    """The qty and neighbor arrays of each incoming entry."""
+    file = flatgraph._File(path)
+    return {
+        (e["nodeLabel"], e["edgeLabel"]): (
+            list(file.array(e["qty"])),
+            list(file.array(e["neighbors"])),
+        )
+        for e in file.manifest["edges"]
+        if e["inout"] == flatgraph.INCOMING
+    }
+
+
+def test_flatgraph_read_save_json_load_write_keeps_incoming_entries(
+    tiny: Storage, tiny_fg: Path, tmp_path: Path, schema: JoernSchema
+) -> None:
+    tiny.save_json(tmp_path / "tiny.json")
+    loaded = Storage()
+    loaded.load_json(tmp_path / "tiny.json")
+
+    _write(loaded, tmp_path / "cpg.bin", schema)
+
+    assert _incoming_entries(tmp_path / "cpg.bin") == _incoming_entries(tiny_fg)
+
+
+def _edge_values(path: Path, inout: int) -> dict[tuple[int, int, str], list[Any]]:
+    """Edge property values per (source, target, edge type), in
+    neighbor array order, from the entries of one direction."""
+    file = flatgraph._File(path)
+    pool = file.strings()
+    kinds = {n["nodeLabel"]: k for k, n in enumerate(file.manifest["nodes"])}
+    values: dict[tuple[int, int, str], list[Any]] = {}
+    for entry in file.manifest["edges"]:
+        if entry["inout"] != inout or not entry["property"]:
+            continue
+        neighbors = file.array(entry["neighbors"])
+        held = file.array(entry["property"])
+        at = 0
+        for seq, count in enumerate(file.array(entry["qty"])[:-1]):
+            own = kinds[entry["nodeLabel"]] << 32 | seq
+            for i in range(at, at + count):
+                ends = (own, neighbors[i])
+                if inout == flatgraph.INCOMING:
+                    ends = ends[::-1]
+                key = (*ends, entry["edgeLabel"])
+                values.setdefault(key, []).append(pool[held[i]])
+            at += count
+    return values
+
+
+def test_flatgraph_sample_incoming_values_repeat_outgoing_values(
+    tiny_fg: Path,
+) -> None:
+    outgoing = _edge_values(tiny_fg, flatgraph.OUTGOING)
+
+    assert outgoing
+    assert _edge_values(tiny_fg, flatgraph.INCOMING) == outgoing
+
+
+def test_flatgraph_read_takes_edge_property_from_outgoing_entry(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    storage = Storage()
+    x, a, b = _identifiers(storage, schema, 3)
+    for src, value in ((b, "q"), (a, "p")):
+        eid = storage.new_edge(src, x, "REACHING_DEF")
+        assert eid is not None
+        storage.set_edge_prop(eid, "VARIABLE", value)
+    path = tmp_path / "cpg.bin"
+    _write(storage, path, schema)
+
+    def swap(m: dict[str, Any]) -> None:
+        # The outgoing array holds p, q (by source position) and the
+        # incoming one q, p (in storage order); give the incoming entry
+        # the outgoing array, so that each side holds another value.
+        out, inc = (
+            next(
+                e
+                for e in m["edges"]
+                if (e["edgeLabel"], e["inout"]) == ("REACHING_DEF", side)
+            )
+            for side in (flatgraph.OUTGOING, flatgraph.INCOMING)
+        )
+        inc["property"] = out["property"]
+
+    path.write_bytes(_break_manifest(path.read_bytes(), swap))
+    assert _edge_values(path, flatgraph.INCOMING) != _edge_values(
+        path, flatgraph.OUTGOING
+    )
+
+    back = _read(path, schema)
+
+    assert back.get_edge_prop((a, x, "REACHING_DEF"), "VARIABLE") == "p"
+    assert back.get_edge_prop((b, x, "REACHING_DEF"), "VARIABLE") == "q"
 
 
 def test_flatgraph_write_non_ascii_string_round_trips(
