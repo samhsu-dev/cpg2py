@@ -15,7 +15,10 @@ test_detect_format_unmatched_folder_raises_format_error:
 test_detect_format_missing_path_raises_os_error:
     A path that does not exist raises OSError.
 test_read_graph_flatgraph_returns_base_layer:
-    read_graph runs the flatgraph reader.
+    read_graph runs the flatgraph reader, named by GraphFormat or by
+    its value.
+test_read_graph_unknown_format_name_raises_value_error:
+    A format name no GraphFormat has raises ValueError.
 test_read_graph_json_and_phpjoern_raise_format_error:
     JSON and phpjoern CSV have no reader under read_graph.
 """
@@ -130,12 +133,20 @@ def test_detect_format_missing_path_raises_os_error(tmp_path: Path) -> None:
         detect_format(tmp_path / "missing.bin")
 
 
+@pytest.mark.parametrize("fmt", [GraphFormat.FLATGRAPH, "flatgraph"])
 def test_read_graph_flatgraph_returns_base_layer(
-    tiny_fg: Path, schema: JoernSchema
+    tiny_fg: Path, schema: JoernSchema, fmt: GraphFormat | str
 ) -> None:
-    base = read_graph(tiny_fg, GraphFormat.FLATGRAPH, schema)
+    base = read_graph(tiny_fg, fmt, schema)
 
     assert len(base.ids) == 193
+
+
+def test_read_graph_unknown_format_name_raises_value_error(
+    tiny_fg: Path, schema: JoernSchema
+) -> None:
+    with pytest.raises(ValueError, match="cpgbin"):
+        read_graph(tiny_fg, "cpgbin", schema)
 
 
 @pytest.mark.parametrize("fmt", [GraphFormat.JSON, GraphFormat.PHPJOERN_CSV])

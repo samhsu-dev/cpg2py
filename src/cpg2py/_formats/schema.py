@@ -181,17 +181,30 @@ class JoernSchema:
             return [f"edge {eid}: unknown edge type '{etype}'"]
         expected = self.__edges[etype]
         allowed = f"'{expected}'" if expected is not None else "none"
-        return [
-            f"edge {eid}: edge property '{name}' is not the edge property"
-            f" of {etype}, which is {allowed}"
-            for name in storage.get_edge_props(eid) or {}
-            if name != expected
-        ]
+        problems = []
+        for name, value in (storage.get_edge_props(eid) or {}).items():
+            if name != expected:
+                problems.append(
+                    f"edge {eid}: edge property '{name}' is not the edge"
+                    f" property of {etype}, which is {allowed}"
+                )
+            elif not isinstance(value, str):
+                problems.append(
+                    f"edge {eid}: edge property '{name}' must be string, got {value!r}"
+                )
+        return problems
+
+
+_INT_MIN, _INT_MAX = -(2**31), 2**31 - 1
 
 
 def _type_ok(storage: Storage, ptype: PropertyType, value: Any) -> bool:
     if ptype is PropertyType.INT:
-        return isinstance(value, int) and not isinstance(value, bool)
+        return (
+            isinstance(value, int)
+            and not isinstance(value, bool)
+            and _INT_MIN <= value <= _INT_MAX
+        )
     if ptype is PropertyType.BOOL:
         return isinstance(value, bool)
     if ptype is PropertyType.STRING:
@@ -204,6 +217,8 @@ def _value_problem(storage: Storage, spec: PropertySpec, value: Any) -> str | No
     expected = spec.type.value
     if spec.type is PropertyType.REF:
         expected = "node identifier of the storage"
+    elif spec.type is PropertyType.INT:
+        expected = "int of 32 bits"
     if spec.quantity is Quantity.MULTI:
         if not isinstance(value, list):
             return f"must be a list of {expected}, got {value!r}"

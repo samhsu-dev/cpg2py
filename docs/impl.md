@@ -43,8 +43,7 @@ Paired designs: [design-storage.md](design-storage.md), [design-formats.md](desi
 
 - Flatgraph manifest node entries list every node kind of the schema, also with node count `0`; property and edge entries exist only for pairs that some node holds.
 - Flatgraph count arrays have node count + 1 entries with a trailing `0`; the values of position `seq` start at the sum of the counts before it.
-- Joern 4.0.655 writes most value arrays with exactly the counted values; some string arrays of `CALL` carry trailing `-1` entries past the counted values, which readers ignore.
-- An edge property value array of a flatgraph edge entry has one value per counted neighbor, in both directions.
+- Joern 4.0.655 writes most value arrays with exactly the counted values; in `tests/data/tiny-fg.bin` the string arrays of `TYPE_FULL_NAME`, `DYNAMIC_TYPE_HINT_FULL_NAME`, `METHOD_FULL_NAME` and `OVERLAYS` of the node labels `CALL`, `IDENTIFIER`, `LOCAL`, `MEMBER`, `META_DATA`, `METHOD_PARAMETER_IN` and `METHOD_RETURN` carry trailing `-1` entries past the counted values, which readers ignore. The writer writes exactly the counted values.- An edge property value array of a flatgraph edge entry has one value per counted neighbor, in both directions.
 - A flatgraph edge entry has `inout` `0` for incoming and `1` for outgoing. Array type names in Joern 4.0.655 files are `int` (int32; counts, integer values and string pool lengths), `string` (int32 index into the string pool, `-1` for no value), `bool` (1 byte), `ref` (int64 `kind << 32 | seq`; neighbors and reference values) and `byte` (the string pool bytes). The reader also accepts `long`, `short`, `float` and `double`.
 - The string pool lengths are UTF-8 byte lengths: Joern 4.0.655 loads a written file whose method name holds non-ASCII characters with the name intact.
 - Joern 4.0.655 lists `deletions` as `null` when a node kind has no deleted position, and accepts a list of positions from the writer.

@@ -14,11 +14,11 @@ import sys
 import tempfile
 from array import array
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 
 from .._abc.base import GraphBase, GraphBuilder
 from .._abc.storage import Storage
-from .._exceptions import FormatError, SchemaError
+from .._exceptions import FormatError
 from . import zstd
 from .schema import JoernSchema, PropertySpec, PropertyType, Quantity
 
@@ -30,7 +30,6 @@ OUTGOING = 1
 
 _HEADER = len(MAGIC) + 8
 _NO_STRING = -1
-_EMPTY = "<empty>"
 _UNKNOWN_EDGE_PROPERTY = "PROPERTY"
 
 # Array type name of the manifest -> array module type code.
@@ -280,9 +279,10 @@ class FlatgraphWriter:
             The map from each node identifier that changed to its new
             identifier.
 
+        The storage must pass JoernSchema.check of the writer's schema;
+        the writer does not check it again.
+
         Raises:
-            SchemaError: If a node label, property or edge type is not
-                in the schema, or a reference names no node.
             OSError: If the file cannot be written; path stays
                 unchanged.
         """
@@ -338,10 +338,7 @@ class FlatgraphWriter:
         kept: list[dict[int, str]] = [{} for _ in schema.node_labels]
         moved: list[list[str]] = [[] for _ in schema.node_labels]
         for nid in storage.get_nodes():
-            label = storage.get_node_prop(nid, "label")
-            if not isinstance(label, str):
-                raise SchemaError([f"node '{nid}': no label property"])
-            kind = schema.kind(label)
+            kind = schema.kind(str(storage.get_node_prop(nid, "label")))
             seq = _seq_of(nid, kind)
             if seq is None:
                 moved[kind].append(nid)
@@ -400,12 +397,7 @@ class FlatgraphWriter:
                 storage.get_node_props(n) or {} if n is not None else None
                 for n in slots
             ]
-            held = {k for p in props if p is not None for k in p} - {"label"}
-            for name in held - set(schema.properties(label)):
-                nid = next(n for n, p in zip(slots, props) if p and name in p)
-                raise SchemaError(
-                    [f"node '{nid}': property '{name}' is not a property of {label}"]
-                )
+            held = {k for p in props if p is not None for k in p}
             for name, spec in schema.properties(label).items():
                 default = schema.default(name)
                 if spec.quantity is not Quantity.ONE:
@@ -438,7 +430,7 @@ class FlatgraphWriter:
             held = value if isinstance(value, list) else [value]
             qty[seq] = len(held)
             for v in held:
-                values.append(self.__encode(spec.type, v, new_ids, label, name))
+                values.append(self.__encode(spec.type, v, new_ids))
         if not any(qty):
             return None
         return {
@@ -448,23 +440,11 @@ class FlatgraphWriter:
             "property": self.__array(ftype, values),
         }
 
-    def __encode(
-        self,
-        ptype: PropertyType,
-        value: Any,
-        new_ids: dict[str, int],
-        label: str,
-        name: str,
-    ) -> int:
+    def __encode(self, ptype: PropertyType, value: Any, new_ids: dict[str, int]) -> int:
         if ptype is PropertyType.STRING:
-            return self.__string(str(value))
+            return self.__string(value)
         if ptype is PropertyType.REF:
-            target = new_ids.get(value)
-            if target is None:
-                raise SchemaError(
-                    [f"property {label}.{name}: reference '{value}' names no node"]
-                )
-            return target
+            return new_ids[value]
         return int(value)
 
     # Edges
@@ -482,16 +462,14 @@ class FlatgraphWriter:
                 if nid is None:
                     continue
                 src = new_ids[nid]
-                for eid in storage.out_edges(nid):
+                for eid in _parallel_edges_by_key(storage.out_edges(nid)):
                     etype = eid[2]
-                    if etype not in schema.edge_types:
-                        raise SchemaError([f"edge {eid}: unknown edge type '{etype}'"])
                     pname = schema.edge_property(etype)
                     value = None
                     if pname is not None:
                         value = storage.get_edge_prop(eid, pname)
                         if value is None:
-                            value = _EMPTY
+                            value = schema.default(pname)
                     dst = new_ids[eid[1]]
                     out = lists.setdefault((kind, etype, OUTGOING), {})
                     out.setdefault(src & 0xFFFFFFFF, []).append((order, dst, value))
@@ -514,8 +492,7 @@ class FlatgraphWriter:
                 qty[seq] = len(held)
                 for _, other, value in held:
                     neighbors.append(other)
-                    if value is not None:
-                        values.append(self.__string(str(value)))
+                    values.append(_NO_STRING if value is None else self.__string(value))
             pname = schema.edge_property(etype)
             entries.append(
                 {
@@ -530,6 +507,25 @@ class FlatgraphWriter:
                 }
             )
         return entries
+
+
+def _parallel_edges_by_key(
+    out_edges: Iterable[tuple[str, str, str, int]],
+) -> list[tuple[str, str, str, int]]:
+    """Return edges in their order, except that the parallel edges of
+    each (source, target, edge type) take their places in edge key
+    order, since the reader numbers them in neighbor order."""
+    edges = list(out_edges)
+    places: dict[tuple[str, str, str], list[int]] = {}
+    for i, eid in enumerate(edges):
+        places.setdefault(eid[:3], []).append(i)
+    ordered = list(edges)
+    for group in places.values():
+        if len(group) > 1:
+            by_key = sorted((edges[i] for i in group), key=lambda e: e[3])
+            for i, eid in zip(group, by_key):
+                ordered[i] = eid
+    return ordered
 
 
 def _seq_of(nid: str, kind: int) -> int | None:

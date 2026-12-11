@@ -38,22 +38,35 @@ test_flatgraph_write_kept_identifier_beyond_count_leaves_gap:
 test_flatgraph_write_reference_values_follow_renamed_nodes:
     A reference property value is written as the new identifier of
     its target.
-test_flatgraph_write_edge_without_property_gets_empty_marker:
+test_flatgraph_write_edge_without_property_gets_schema_default:
     An edge of a type with an edge property but without the property
-    reads back with "<empty>".
+    reads back with the schema default "<empty>".
+test_flatgraph_write_parallel_edges_keep_edge_keys:
+    After removing the parallel edge with key 0 and adding a new one,
+    which takes key 0, each edge key names the same edge after
+    write -> read.
+test_flatgraph_write_edge_keys_with_gap_renumbered_in_key_order:
+    Parallel edges whose keys are not 0..n-1 read back numbered 0..n-1
+    in edge key order.
+test_flatgraph_write_identifier_of_other_kind_moves_node:
+    A node whose identifier holds another kind's kind << 32 | seq gets
+    a position of its own kind, and its old position is deleted.
+test_flatgraph_write_incoming_entry_orders_sources_by_identifier:
+    An incoming entry lists its sources by source identifier, not by
+    storage order.
 test_flatgraph_write_non_ascii_string_round_trips:
     The string pool stores UTF-8 bytes.
 test_flatgraph_write_multi_valued_count_zero_reads_as_list:
     A node lacking a multi-valued property another node of its label
-    holds reads back with an empty list (design-formats Open Gaps).
-test_flatgraph_write_schema_violation_raises_schema_error:
-    The writer rejects a missing or unknown node label, an unknown
-    property, a reference naming no node and an unknown edge type, and
-    writes no file.
+    holds reads back with an empty list, and an empty list no node of
+    its label extends reads back as absent (model.md Flatgraph file).
 test_flatgraph_read_several_values_of_single_property_raises:
     A single-valued property with a count above 1 raises FormatError.
 test_flatgraph_write_unwritable_target_raises_os_error:
     A missing target folder raises OSError and leaves no file.
+test_flatgraph_write_directory_target_raises_and_leaves_no_temp:
+    A target that is a directory raises OSError after the temporary
+    file exists; the target is unchanged and no temporary file stays.
 """
 
 from __future__ import annotations
@@ -67,7 +80,7 @@ from typing import Any
 import pytest
 
 from cpg2py._abc import Storage
-from cpg2py._exceptions import FormatError, SchemaError
+from cpg2py._exceptions import FormatError
 from cpg2py._formats import flatgraph
 from cpg2py._formats.schema import JoernSchema
 
@@ -374,7 +387,7 @@ def test_flatgraph_write_reference_values_follow_renamed_nodes(
     ]
 
 
-def test_flatgraph_write_edge_without_property_gets_empty_marker(
+def test_flatgraph_write_edge_without_property_gets_schema_default(
     tiny: Storage, tmp_path: Path, schema: JoernSchema
 ) -> None:
     src, dst = _nid(schema, "CALL", 0), _nid(schema, "CALL", 1)
@@ -384,8 +397,93 @@ def test_flatgraph_write_edge_without_property_gets_empty_marker(
     _write(tiny, tmp_path / "cpg.bin", schema)
 
     assert _read(tmp_path / "cpg.bin", schema).get_edge_props(eid) == {
-        "VARIABLE": "<empty>"
+        "VARIABLE": schema.default("VARIABLE")
     }
+    assert schema.default("VARIABLE") == "<empty>"
+
+
+def test_flatgraph_write_parallel_edges_keep_edge_keys(
+    tiny: Storage, tmp_path: Path, schema: JoernSchema
+) -> None:
+    group = (_nid(schema, "BLOCK", 5), _nid(schema, "CALL", 12), "REACHING_DEF")
+    assert [tiny.get_edge_props(group + (k,)) for k in (0, 1)] == [
+        {"VARIABLE": "<empty>"},
+        {"VARIABLE": ""},
+    ]
+    tiny.remove_edge(group + (0,))
+    added = tiny.new_edge(*group)
+    assert added == group + (0,)
+    tiny.set_edge_prop(added, "VARIABLE", "NEWVAR")
+    schema.check(tiny)
+
+    _write(tiny, tmp_path / "cpg.bin", schema)
+
+    back = _read(tmp_path / "cpg.bin", schema)
+    assert back.get_edge_props(group + (0,)) == {"VARIABLE": "NEWVAR"}
+    assert back.get_edge_props(group + (1,)) == {"VARIABLE": ""}
+    assert _snapshot(back) == _snapshot(tiny)
+
+
+def test_flatgraph_write_edge_keys_with_gap_renumbered_in_key_order(
+    tiny: Storage, tmp_path: Path, schema: JoernSchema
+) -> None:
+    group = (_nid(schema, "BLOCK", 5), _nid(schema, "CALL", 12), "REACHING_DEF")
+    tiny.remove_edge(group + (0,))
+
+    _write(tiny, tmp_path / "cpg.bin", schema)
+
+    back = _read(tmp_path / "cpg.bin", schema)
+    assert back.get_edge_props(group + (0,)) == {"VARIABLE": ""}
+    assert not back.contains_edge(group + (1,))
+
+
+def test_flatgraph_write_identifier_of_other_kind_moves_node(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    call0, call1 = _nid(schema, "CALL", 0), _nid(schema, "CALL", 1)
+    storage = Storage()
+    for nid, props in (
+        (call0, {"label": "LOCAL", "NAME": "moved"}),  # relabeled CALL 0
+        (call1, {"label": "CALL", "NAME": "f"}),
+    ):
+        storage.add_node(nid)
+        storage.set_node_props(nid, props)
+    schema.check(storage)
+
+    renamed = _write(storage, tmp_path / "cpg.bin", schema)
+
+    assert renamed == {call0: _nid(schema, "LOCAL", 0)}
+    manifest = flatgraph._File(tmp_path / "cpg.bin").manifest
+    call = manifest["nodes"][schema.kind("CALL")]
+    assert (call["nnodes"], call["deletions"]) == (2, [0])
+    back = _read(tmp_path / "cpg.bin", schema)
+    assert not back.contains_node(call0)
+    assert back.get_node_prop(renamed[call0], "NAME") == "moved"
+    assert back.get_node_prop(call1, "NAME") == "f"
+
+
+def test_flatgraph_write_incoming_entry_orders_sources_by_identifier(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    storage = Storage()
+    method = _nid(schema, "METHOD", 0)
+    calls = [_nid(schema, "CALL", 0), _nid(schema, "CALL", 1)]
+    for nid, label in ((method, "METHOD"), (calls[0], "CALL"), (calls[1], "CALL")):
+        storage.add_node(nid)
+        storage.set_node_prop(nid, "label", label)
+    storage.new_edge(calls[1], method, "CALL")
+    storage.new_edge(calls[0], method, "CALL")
+
+    _write(storage, tmp_path / "cpg.bin", schema)
+
+    file = flatgraph._File(tmp_path / "cpg.bin")
+    (entry,) = [
+        e
+        for e in file.manifest["edges"]
+        if (e["nodeLabel"], e["edgeLabel"], e["inout"])
+        == ("METHOD", "CALL", flatgraph.INCOMING)
+    ]
+    assert [str(n) for n in file.array(entry["neighbors"])] == calls
 
 
 def test_flatgraph_write_non_ascii_string_round_trips(
@@ -421,35 +519,6 @@ def test_flatgraph_write_multi_valued_count_zero_reads_as_list(
     assert "POSSIBLE_TYPES" not in (back.get_node_props(renamed["c"]) or {})
 
 
-@pytest.mark.parametrize(
-    ("props", "edge", "word"),
-    [
-        ({"label": "NO_SUCH"}, None, "NO_SUCH"),  # unknown node label
-        ({}, None, "label"),  # no node label
-        ({"label": "LOCAL", "NOPE": 1}, None, "NOPE"),  # unknown property
-        ({"label": "TAG_NODE_PAIR", "node": "x"}, None, "'x'"),  # dangling
-        ({"label": "LOCAL"}, "NO_EDGE", "NO_EDGE"),  # unknown edge type
-    ],
-)
-def test_flatgraph_write_schema_violation_raises_schema_error(
-    tmp_path: Path,
-    schema: JoernSchema,
-    props: dict[str, Any],
-    edge: str | None,
-    word: str,
-) -> None:
-    storage = Storage()
-    storage.add_node("a")
-    storage.set_node_props("a", props)
-    if edge is not None:
-        storage.new_edge("a", "a", edge)
-
-    with pytest.raises(SchemaError, match=word):
-        _write(storage, tmp_path / "cpg.bin", schema)
-
-    assert not (tmp_path / "cpg.bin").exists()
-
-
 def test_flatgraph_read_several_values_of_single_property_raises(
     tmp_path: Path, schema: JoernSchema
 ) -> None:
@@ -471,3 +540,17 @@ def test_flatgraph_write_unwritable_target_raises_os_error(
         _write(tiny, target, schema)
 
     assert not target.parent.exists()
+
+
+def test_flatgraph_write_directory_target_raises_and_leaves_no_temp(
+    tiny: Storage, tmp_path: Path, schema: JoernSchema
+) -> None:
+    target = tmp_path / "cpg.bin"
+    target.mkdir()
+    (target / "kept").write_text("x")
+
+    with pytest.raises(OSError):
+        _write(tiny, target, schema)
+
+    assert [p.name for p in target.iterdir()] == ["kept"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["cpg.bin"]

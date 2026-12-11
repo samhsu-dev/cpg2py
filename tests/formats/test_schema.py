@@ -16,11 +16,14 @@ test_schema_from_json_invalid_json_raises_schema_error:
 test_schema_check_joern_storage_passes:
     The storage read from the flatgraph sample passes the check.
 test_schema_check_problem_names_element:
-    Each rule of the schema check reports the node or edge breaking it.
+    Each rule of the schema check reports the node or edge breaking it,
+    including an int outside 32 bits and an edge property value that
+    is not a string.
 test_schema_check_reference_naming_no_node_is_problem:
     A reference property value must name a node of the storage.
 test_schema_check_valid_values_pass:
-    Values of every schema type and quantity pass.
+    Values of every schema type and quantity pass, ints at both ends of
+    the 32-bit range included.
 test_schema_check_stops_at_limit:
     At most limit problems are collected.
 """
@@ -177,6 +180,15 @@ def _storage() -> Storage:
             lambda s: s.set_edge_prop(("c1", "m1", "CALL"), "VARIABLE", "x"),
             ["c1", "m1", "VARIABLE"],
         ),
+        (lambda s: s.set_node_prop("c1", "ORDER", 2**31), ["c1", "ORDER", "32"]),
+        (lambda s: s.set_node_prop("c1", "ORDER", -(2**31) - 1), ["ORDER", "32"]),
+        (
+            lambda s: (
+                s.add_edge(("c1", "c2", "REACHING_DEF")),
+                s.set_edge_prop(("c1", "c2", "REACHING_DEF"), "VARIABLE", 3),
+            ),
+            ["c1", "c2", "VARIABLE", "string"],
+        ),
     ],
 )
 def test_schema_check_problem_names_element(
@@ -208,8 +220,9 @@ def test_schema_check_valid_values_pass(schema: JoernSchema) -> None:
     storage = _storage()
     storage.set_node_props(
         "c1",
-        {"NAME": "f", "ORDER": 1, "POSSIBLE_TYPES": ["int"], "LINE_NUMBER": 3},
+        {"NAME": "f", "ORDER": 2**31 - 1, "POSSIBLE_TYPES": ["int"], "LINE_NUMBER": 3},
     )
+    storage.set_node_prop("c2", "ORDER", -(2**31))
     storage.set_node_prop("m1", "IS_EXTERNAL", True)
     storage.add_node("t")
     storage.set_node_props("t", {"label": "TAG_NODE_PAIR", "node": "m1", "tag": "c2"})

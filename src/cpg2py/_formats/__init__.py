@@ -76,16 +76,18 @@ def _detect_folder(path: Path) -> GraphFormat:
     raise FormatError(str(path), "folder matches no graph file format")
 
 
-def read_graph(path: Path, fmt: GraphFormat, schema: JoernSchema) -> GraphBase:
-    """Run the reader of fmt on path.
+def read_graph(path: Path, fmt: GraphFormat | str, schema: JoernSchema) -> GraphBase:
+    """Run the reader of fmt, a GraphFormat or its value, on path.
 
     Raises:
         FormatError: If fmt has no reader here (JSON and phpjoern CSV go
             through Storage.load_json and cpg_graph), or the file breaks
             the layout of its format.
+        ValueError: If fmt is a str that names no GraphFormat.
         OSError: If the file cannot be read.
     """
-    reader = _READERS.get(GraphFormat(fmt))
+    fmt = GraphFormat(fmt)
+    reader = _READERS.get(fmt)
     if reader is None:
         raise FormatError(str(path), f"no reader for format '{fmt.value}'")
     return reader(Path(path), schema)

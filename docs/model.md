@@ -45,7 +45,7 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 
 **Shared rules for Joern graph file formats → storage**
 
-- A Joern node becomes one node; its Joern label becomes the property `label`; each Joern node property becomes a property under the same uppercase key.
+- A Joern node becomes one node; its Joern label becomes the property `label`; each Joern node property becomes a property under the key the Joern schema gives it: an uppercase key for a value property, and the lowercase keys `evidence`, `keyValuePairs`, `node` and `tag` for the reference properties.
 - A Joern edge becomes one edge whose edge type is the Joern edge label. The single Joern edge property becomes the edge property named as the Joern schema names it (`VARIABLE` for `REACHING_DEF`), whatever name the file uses for it.
 - A property whose schema quantity is multi-valued becomes a list in file order, also when it holds one value or none; every other property becomes a single value, and a property the node lacks is absent from its property dictionary. A property the schema does not list becomes a list when a node of the file holds more than one value for it, and a single value otherwise.
 - Integer properties become `int`, boolean properties become `bool`, string properties become `str`; a reference property becomes the node identifier of the node it refers to.
@@ -57,7 +57,9 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 - A string value is an index into the string pool of the file; `-1` and the entries past the counted values carry no value.
 - Every edge is read from its outgoing entry; the incoming entry repeats it and is not read. The edge key of each edge follows the order of the neighbor array.
 - Writing produces a file of the same layout that Joern 4 loads with `importCpg`. A node whose identifier parses as `kind << 32 | seq` with `kind` equal to the schema index of its node label keeps its identifier; every other node gets the next free position of its node kind, and the writer returns the map from each old node identifier to its new one. Positions without a node are listed as deleted. Each edge is written to the outgoing entry of its source and the incoming entry of its target. A single-valued property that the schema marks as required and the node lacks is written as the schema default.
-- Reading a written file yields the storage that was written, under the returned node identifier map, with the schema defaults added.
+- Reading a written file yields the storage that was written, under the returned node identifier map, with the schema defaults added, and with two differences the file layout forces, since it holds no edge keys and a count of `0` cannot tell an empty list from a missing property:
+  - The edges with the same source, target and edge type keep their edge keys when those keys are `0` to `n - 1`; otherwise they are renumbered `0` to `n - 1` in edge key order.
+  - A multi-valued property that a node lacks reads back as `[]` when another node of its node label holds a value for it, and an empty list reads back as absent when no node of its node label holds a value for it.
 
 **OverflowDB file → storage** (Joern 2 and earlier, `cpg.bin`)
 
