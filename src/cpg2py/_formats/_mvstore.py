@@ -190,13 +190,15 @@ class MVStore:
         """Yield every (key, value) below the page at position pos."""
         stack = [pos]
         while stack:
-            page = self._page(stack.pop(), keys, values)
-            if isinstance(page, list):
-                stack.extend(reversed(page))
-            else:
-                yield from page
+            children, page = self._page(stack.pop(), keys, values)
+            stack.extend(reversed(children))
+            yield from page
 
-    def _page(self, pos: int, keys: Decoder, values: Decoder) -> list[int] | list[tuple[Any, Any]] | Any:
+    def _page(
+        self, pos: int, keys: Decoder, values: Decoder
+    ) -> tuple[list[int], list[tuple[Any, Any]]]:
+        """Return the child positions of an inner page, or the entries
+        of a leaf page."""
         chunk_id = pos >> _CHUNK_SHIFT
         offset = (pos >> _OFFSET_SHIFT) & _OFFSET_MASK
         start = self.chunk_start(chunk_id) + offset
@@ -227,6 +229,6 @@ class MVStore:
                 body = _lzf.expand(packed, size)
             buf = Buffer(body)
         if inner:
-            return children
+            return children, []
         page_keys = [keys(buf) for _ in range(count)]
-        return [(key, values(buf)) for key in page_keys]
+        return [], [(key, values(buf)) for key in page_keys]
