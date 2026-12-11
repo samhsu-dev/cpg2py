@@ -45,6 +45,16 @@ class NodeTable:
                 )
         self.__nodes.append((nid, label, values))
 
+    def default(self, label: str, name: str) -> Any:
+        """The value a node of label lacking property name takes: the
+        schema default when the schema quantity of the property is
+        single-valued and required, else None (model.md, neo4jcsv and
+        OverflowDB rules)."""
+        spec = self.schema.property(label, name)
+        if spec is None or spec.quantity is not Quantity.ONE:
+            return None
+        return self.schema.default(name)
+
     def builder(self) -> GraphBuilder:
         """Return a GraphBuilder holding every recorded node."""
         builder = GraphBuilder()

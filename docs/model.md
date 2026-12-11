@@ -66,7 +66,9 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 
 - The file is an H2 MVStore file whose map `nodes` holds one MessagePack record per node: node identifier, label, properties, then the outgoing and incoming edges grouped by edge label, each edge with its adjacent node identifier and edge properties. String labels and property keys are indices into the map `stringToIntMappings`.
 - A node has the node identifier `str(id)` of its OverflowDB identifier.
+- A property whose schema quantity is single-valued and required and that the record lacks takes the schema default, since OverflowDB stores no value equal to the default.
 - Every edge is read from the outgoing edges of its source; the edge key follows their order.
+- The incoming edges of a node follow the incoming edges of its record, edge label after edge label in record order, and the edges with the same source, target and edge type take their places in edge key order.
 
 **neo4jcsv folder → storage** (`joern-export --format neo4jcsv`)
 
