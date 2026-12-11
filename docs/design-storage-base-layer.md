@@ -28,7 +28,7 @@ Module layout: `src/cpg2py/_abc/base.py` holds `GraphBase` and `GraphBuilder`.
 ### GraphBuilder
 
 - **Responsibility**: collects nodes and edges in file order and creates a `GraphBase`.
-- **State** (private): the node identifiers and index map; the property values per key; the source, target, edge type and properties of each edge in addition order; the supplied incoming orders: one source node index per source that `add_in_edges` names, and the target, edge type and end of each `add_in_edges` call.
+- **State** (private): the node identifiers and index map; the property values per key; the source, target, edge type and properties of each edge in addition order, and the edge key of each edge `add_edge` was given one; the supplied incoming orders, per edge type: the source node index, target node index and position of each edge `add_in_edges` names, where the position counts named edges in call and source order.
 - **`add_node(nid: str, props: Mapping[str, Any]) -> int`**
   - **Behavior:** adds the node with node identifier `nid` and properties `props`, or merges `props` into the properties of the node with that identifier, overwriting equal keys.
   - **Input:** `nid`, the node identifier; `props`, the node properties.
