@@ -273,10 +273,10 @@ class GraphBuilder:
                     queue = queues.get(in_src[i] * ntypes + typ) if typ >= 0 else None
                     if not queue:
                         raise ValueError(
-                            f"add_in_edges names an edge from"
+                            f"add_in_edges names more edges from"
                             f" '{self.__ids[in_src[i]]}' to"
-                            f" '{self.__ids[node]}' that the base layer"
-                            " lacks"
+                            f" '{self.__ids[node]}' of the named edge type"
+                            " than the base layer holds"
                         )
                     e = queue.popleft()
                     named.add(e)

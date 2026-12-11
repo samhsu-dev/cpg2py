@@ -58,6 +58,12 @@ test_flatgraph_write_identifier_of_other_kind_moves_node:
 test_flatgraph_write_incoming_entry_follows_storage_order:
     An incoming entry lists its sources in the order of
     Storage.in_edges, not by source identifier.
+test_flatgraph_write_then_read_groups_incoming_edges_by_type:
+    Incoming edges of two edge types interleaved in storage read back
+    grouped by edge type in schema order, each in storage order.
+test_flatgraph_write_incoming_parallel_edges_in_edge_key_order:
+    Incoming parallel edges whose storage order is not edge key order
+    are written and read back in edge key order.
 test_flatgraph_write_keeps_incoming_entries_of_read_file:
     read -> write gives the qty and neighbor arrays of every incoming
     entry of the sample unchanged.
@@ -528,6 +534,76 @@ def test_flatgraph_write_incoming_entry_follows_storage_order(
         == ("METHOD", "CALL", flatgraph.INCOMING)
     ]
     assert [str(n) for n in file.array(entry["neighbors"])] == calls[::-1]
+
+
+def _identifiers(storage: Storage, schema: JoernSchema, n: int) -> list[str]:
+    nids = [_nid(schema, "IDENTIFIER", seq) for seq in range(n)]
+    for nid in nids:
+        storage.add_node(nid)
+        storage.set_node_prop(nid, "label", "IDENTIFIER")
+    return nids
+
+
+def test_flatgraph_write_then_read_groups_incoming_edges_by_type(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    storage = Storage()
+    x, a, b, c = _identifiers(storage, schema, 4)
+    storage.new_edge(a, x, "REACHING_DEF")
+    storage.new_edge(b, x, "CFG")
+    storage.new_edge(c, x, "REACHING_DEF")
+    storage.new_edge(a, x, "CFG")
+    stored = list(storage.in_edges(x))
+
+    _write(storage, tmp_path / "cpg.bin", schema)
+    back = list(_read(tmp_path / "cpg.bin", schema).in_edges(x))
+
+    rank = schema.edge_types.index
+    grouped = sorted(stored, key=lambda e: rank(e[2]))
+    assert grouped != stored
+    assert back == grouped
+
+
+def test_flatgraph_write_incoming_parallel_edges_in_edge_key_order(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    storage = Storage()
+    x, a, b = _identifiers(storage, schema, 3)
+    storage.new_edge(a, x, "REACHING_DEF")
+    storage.new_edge(a, x, "REACHING_DEF")
+    storage.new_edge(b, x, "REACHING_DEF")
+    storage.remove_edge((a, x, "REACHING_DEF", 0))
+    storage.new_edge(a, x, "REACHING_DEF")
+    for eid in storage.in_edges(x):
+        storage.set_edge_prop(eid, "VARIABLE", f"{eid[0]}:{eid[3]}")
+    assert list(storage.in_edges(x)) == [
+        (a, x, "REACHING_DEF", 1),
+        (b, x, "REACHING_DEF", 0),
+        (a, x, "REACHING_DEF", 0),
+    ]
+
+    _write(storage, tmp_path / "cpg.bin", schema)
+
+    file = flatgraph._File(tmp_path / "cpg.bin")
+    pool = file.strings()
+    (entry,) = [
+        e
+        for e in file.manifest["edges"]
+        if (e["nodeLabel"], e["edgeLabel"], e["inout"])
+        == ("IDENTIFIER", "REACHING_DEF", flatgraph.INCOMING)
+    ]
+    # x is position 0, so its incoming edges come first.
+    assert [str(n) for n in file.array(entry["neighbors"])][:3] == [a, b, a]
+    assert [pool[i] for i in file.array(entry["property"])][:3] == [
+        f"{a}:0",
+        f"{b}:0",
+        f"{a}:1",
+    ]
+    assert list(_read(tmp_path / "cpg.bin", schema).in_edges(x)) == [
+        (a, x, "REACHING_DEF", 0),
+        (b, x, "REACHING_DEF", 0),
+        (a, x, "REACHING_DEF", 1),
+    ]
 
 
 def test_flatgraph_write_keeps_incoming_entries_of_read_file(
