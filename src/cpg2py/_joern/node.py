@@ -1,0 +1,52 @@
+from __future__ import annotations
+
+from .._abc import AbcNodeQuerier
+
+
+class JoernNode(AbcNodeQuerier):
+    """Node of a Joern CPG with accessors for its Joern properties.
+
+    Each accessor returns None when the node lacks its property key.
+
+    Attributes:
+        label: Property "label", the node label.
+        name: Property "NAME".
+        full_name: Property "FULL_NAME".
+        method_full_name: Property "METHOD_FULL_NAME".
+        signature: Property "SIGNATURE".
+        code: Property "CODE".
+        filename: Property "FILENAME".
+        line_number: Property "LINE_NUMBER".
+    """
+
+    @property
+    def label(self) -> str | None:
+        return self.get_property("label")
+
+    @property
+    def name(self) -> str | None:
+        return self.get_property("NAME")
+
+    @property
+    def full_name(self) -> str | None:
+        return self.get_property("FULL_NAME")
+
+    @property
+    def method_full_name(self) -> str | None:
+        return self.get_property("METHOD_FULL_NAME")
+
+    @property
+    def signature(self) -> str | None:
+        return self.get_property("SIGNATURE")
+
+    @property
+    def code(self) -> str | None:
+        return self.get_property("CODE")
+
+    @property
+    def filename(self) -> str | None:
+        return self.get_property("FILENAME")
+
+    @property
+    def line_number(self) -> int | None:
+        return self.get_property("LINE_NUMBER")

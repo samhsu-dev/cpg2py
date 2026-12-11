@@ -1,6 +1,8 @@
-"""Load a Storage from JSON or a CpgGraph from tab-separated CSV.
+"""Load a Storage from any graph file format, from JSON or a CpgGraph
+from tab-separated CSV.
 
-Also writes a Storage back as the tab-separated CSV pair.
+Also writes a Storage back as the tab-separated CSV pair or as a
+flatgraph file.
 """
 
 from __future__ import annotations
@@ -14,6 +16,8 @@ from typing import Any
 from ._abc import Storage
 from ._abc.storage import EdgeId
 from ._cpg import CpgGraph
+from ._formats import GraphFormat, JoernSchema, detect_format, read_graph
+from ._formats.flatgraph import FlatgraphWriter
 from ._logger import get_logger
 
 # The package name gives this module the logger "cpg2py.cpg2py".
@@ -210,3 +214,63 @@ def save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> No
             for props in (storage.get_edge_props(eid) or {},)
         ),
     )
+
+
+def storage_from_file(
+    path: Path | str,
+    format: GraphFormat | str | None = None,
+    schema: JoernSchema | None = None,
+) -> Storage:
+    """Read any graph file format into a new storage.
+
+    Args:
+        path: The graph file or folder.
+        format: Its graph file format, a GraphFormat or its value, or
+            None to detect it.
+        schema: The Joern schema of the reader; None takes the bundled
+            schema. JSON and the phpjoern CSV pair do not use it.
+
+    Returns:
+        The storage.
+
+    Raises:
+        FormatError: If the format is not detected or the file breaks
+            its layout.
+        ValueError: If format names no GraphFormat, or as
+            storage_from_json raises it.
+        KeyError: As storage_from_json raises it.
+        OSError: If the path cannot be read.
+    """
+    path = Path(path)
+    fmt = detect_format(path) if format is None else GraphFormat(format)
+    if fmt is GraphFormat.JSON:
+        return storage_from_json(path)
+    if fmt is GraphFormat.PHPJOERN_CSV:
+        return cpg_graph(path / "nodes.csv", path / "rels.csv").storage
+    base = read_graph(path, fmt, schema or JoernSchema.bundled())
+    return Storage(base)
+
+
+def save_flatgraph(
+    storage: Storage, path: Path | str, schema: JoernSchema | None = None
+) -> dict[str, str]:
+    """Write a storage to a flatgraph file that Joern 4 loads.
+
+    Args:
+        storage: Graph to write; left unchanged.
+        path: Flatgraph file, replaced if present.
+        schema: The Joern schema to check and write against; None takes
+            the bundled schema.
+
+    Returns:
+        The map from each node identifier that changed to its new
+        identifier.
+
+    Raises:
+        SchemaError: If the storage fails the schema check; nothing is
+            written.
+        OSError: If the file cannot be written.
+    """
+    schema = schema or JoernSchema.bundled()
+    schema.check(storage)
+    return FlatgraphWriter(storage, schema).write(Path(path))
