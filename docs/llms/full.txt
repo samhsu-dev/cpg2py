@@ -21,16 +21,16 @@
 
 ## Modules
 
-- [Joern graph](llms/joern-graph.md): Read any Joern graph file format, query `JoernGraph` and save a flatgraph file.
-- [CPG graph](llms/cpg-graph.md): Load and write phpjoern CSV files and query `CpgGraph`, `CpgNode` and `CpgEdge`.
-- [Storage](llms/storage.md): Build, change, save and load the in-memory graph `Storage`.
-- [Extending](llms/extending.md): Subclass the querier base classes for another graph schema.
+- [Joern graph](joern-graph.md): Read any Joern graph file format, query `JoernGraph` and save a flatgraph file.
+- [CPG graph](cpg-graph.md): Load and write phpjoern CSV files and query `CpgGraph`, `CpgNode` and `CpgEdge`.
+- [Storage](storage.md): Build, change, save and load the in-memory graph `Storage`.
+- [Extending](extending.md): Subclass the querier base classes for another graph schema.
 
 ## Optional
 
-- [Full documentation](llms/full.txt): `llms.txt` and every module page in one file.
-- [Domain model](model.md): Entities, invariants and the graph file format and JSON mappings.
-- [Glossary](glossary.md): Definitions of graph, storage, querier, graph file format and Joern terms.
+- [Full documentation](full.txt): `llms.txt` and every module page in one file.
+- [Domain model](../model.md): Entities, invariants and the graph file format and JSON mappings.
+- [Glossary](../glossary.md): Definitions of graph, storage, querier, graph file format and Joern terms.
 # CPG graph
 
 > Loads a phpjoern CSV pair, queries its nodes, edges and traversals through `CpgGraph`, `CpgNode` and `CpgEdge`, and writes a storage back as such a CSV pair.
@@ -319,6 +319,8 @@ JSON file layout read and written by `save_json` and `load_json`:
 ```
 
 `load_json` keeps an edge's `"key"`; an edge without one gets the smallest edge key that no earlier edge with the same source, target and type holds.
+
+`save_json` adds the top-level key `"incoming"` only when the incoming edges of some node are in an order that `"nodes"` and `"edges"` alone do not give back, such as after reading a flatgraph file. It maps each such node to `[edge type, source]` pairs in incoming order, for example `"incoming": {"2": [["CFG", "3"], ["AST", "1"]]}`; `load_json` lists those edges first, then the other incoming edges of the node. A pair naming an unknown node raises `KeyError`, and a pair naming more edges than the file holds raises `ValueError`.
 
 ## Gotchas
 

@@ -14,12 +14,13 @@ import sys
 import tempfile
 from array import array
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Iterator, Mapping
 
 from .._abc.base import GraphBase, GraphBuilder
 from .._abc.storage import Storage
 from .._exceptions import FormatError
 from . import zstd
+from ._export import UNKNOWN_EDGE_PROPERTY
 from .schema import JoernSchema, PropertySpec, PropertyType, Quantity
 
 MAGIC = b"FLT GRPH"
@@ -30,7 +31,6 @@ OUTGOING = 1
 
 _HEADER = len(MAGIC) + 8
 _NO_STRING = -1
-_UNKNOWN_EDGE_PROPERTY = "PROPERTY"
 
 # Array type name of the manifest -> array module type code.
 _CODES = {
@@ -134,6 +134,12 @@ class _Reader:
         # Property dictionary of each position of each kind; None when
         # the position is deleted.
         self.props: list[list[dict[str, Any] | None]] = []
+        # Properties the schema lacks, as (what, name, kind, values of
+        # each position), assigned once every entry is read.
+        self.unknown: list[tuple[str, str, int, list[list[Any]]]] = []
+        # Node identifier string of each node ref; the edge entries
+        # reuse these strings, whose hashes are then computed once.
+        self.ids: dict[int, str] = {}
 
     def fail(self, message: str) -> FormatError:
         return FormatError(self.file.path, message)
@@ -150,14 +156,21 @@ class _Reader:
             )
         for entry in manifest["properties"]:
             self.read_property(entry)
+        self.assign_unknown()
         builder = GraphBuilder()
+        ids = self.ids
         for kind, positions in enumerate(self.props):
             for seq, props in enumerate(positions):
                 if props is not None:
-                    builder.add_node(str(kind << 32 | seq), props)
+                    ref = kind << 32 | seq
+                    nid = ids[ref] = str(ref)
+                    builder.add_node(nid, props)
         for entry in manifest["edges"]:
             if entry["inout"] == OUTGOING:
                 self.read_edges(entry, builder)
+        for entry in manifest["edges"]:
+            if entry["inout"] == INCOMING:
+                self.read_in_order(entry, builder)
         return builder.freeze()
 
     def counts_of(self, entry: Mapping[str, Any], what: str) -> tuple[int, array[Any]]:
@@ -194,17 +207,47 @@ class _Reader:
         if sum(qty) > len(values):
             raise self.fail(f"{what}: {sum(qty)} counted values, {len(values)} held")
         spec = self.schema.property(entry["nodeLabel"], name)
-        as_list = (
-            spec.quantity is Quantity.MULTI
-            if spec is not None
-            else max(qty, default=0) > 1
-        )
+        by_seq = self.values_by_seq(ftype, qty, values)
+        if spec is None:
+            self.unknown.append((what, name, kind, list(by_seq)))
+            return
+        self.assign(what, name, kind, by_seq, spec.quantity is Quantity.MULTI)
+
+    def values_by_seq(
+        self, ftype: str, qty: array[Any], values: array[Any]
+    ) -> Iterator[list[Any]]:
+        """Yield the decoded values of each position."""
         at = 0
-        for seq, props in enumerate(self.props[kind]):
-            count = qty[seq]
+        for count in qty[:-1]:
             held = [self.decode(ftype, v) for v in values[at : at + count]]
-            held = [v for v in held if v is not None]
+            yield [v for v in held if v is not None]
             at += count
+
+    def assign_unknown(self) -> None:
+        """Assign the properties the schema lacks; a name becomes a
+        list when a node of the file holds more than one value for
+        it."""
+        several = {
+            name
+            for _, name, kind, by_seq in self.unknown
+            if any(
+                len(held) > 1 and props is not None
+                for held, props in zip(by_seq, self.props[kind])
+            )
+        }
+        for what, name, kind, by_seq in self.unknown:
+            self.assign(what, name, kind, by_seq, name in several)
+
+    def assign(
+        self,
+        what: str,
+        name: str,
+        kind: int,
+        by_seq: Iterable[list[Any]],
+        as_list: bool,
+    ) -> None:
+        """Put the values of each position into its properties."""
+        for seq, (held, props) in enumerate(zip(by_seq, self.props[kind])):
             if props is None:
                 continue
             if as_list:
@@ -217,10 +260,7 @@ class _Reader:
     def read_edges(self, entry: Mapping[str, Any], builder: GraphBuilder) -> None:
         etype = str(entry["edgeLabel"])
         what = f"edges {entry['nodeLabel']}.{etype}"
-        kind, qty = self.counts_of(entry, what)
-        neighbors = self.file.array(entry["neighbors"], f"{what} neighbors")
-        if sum(qty) != len(neighbors):
-            raise self.fail(f"{what}: {sum(qty)} counted, {len(neighbors)} neighbors")
+        kind, qty, neighbors = self.neighbors_of(entry, what)
         prop = entry.get("property")
         values = None
         ptype = ""
@@ -229,21 +269,67 @@ class _Reader:
             values = self.file.array(prop, f"{what} property")
             if len(values) < len(neighbors):
                 raise self.fail(f"{what}: fewer property values than neighbors")
-        pname = self.schema.edge_property(etype) or _UNKNOWN_EDGE_PROPERTY
+        pname = self.schema.edge_property(etype) or UNKNOWN_EDGE_PROPERTY
+        targets = self.names_of(neighbors)
+        ids = self.ids
+        add_edge = builder.add_edge
+        # add_edge copies the props it is given, so edges without a
+        # property value share one empty mapping.
+        empty: dict[str, Any] = {}
         at = 0
         for seq, count in enumerate(qty[:-1]):
-            src = str(kind << 32 | seq)
+            if not count:
+                continue
+            ref = kind << 32 | seq
+            src = ids.get(ref) or str(ref)
             for i in range(at, at + count):
-                props = {}
+                props = empty
                 if values is not None:
                     value = self.decode(ptype, values[i])
                     if value is not None:
-                        props[pname] = value
+                        props = {pname: value}
                 try:
-                    builder.add_edge(src, str(neighbors[i]), etype, props)
+                    add_edge(src, targets[i], etype, props)
                 except KeyError as error:
                     raise self.fail(f"{what}: edge to no node {error}") from error
             at += count
+
+    def neighbors_of(
+        self, entry: Mapping[str, Any], what: str
+    ) -> tuple[int, array[Any], array[Any]]:
+        """Return the kind, counts and neighbors of an edge entry."""
+        kind, qty = self.counts_of(entry, what)
+        neighbors = self.file.array(entry["neighbors"], f"{what} neighbors")
+        if sum(qty) != len(neighbors):
+            raise self.fail(f"{what}: {sum(qty)} counted, {len(neighbors)} neighbors")
+        return kind, qty, neighbors
+
+    def read_in_order(self, entry: Mapping[str, Any], builder: GraphBuilder) -> None:
+        """Record the order of the edges of an incoming entry at their
+        targets."""
+        etype = str(entry["edgeLabel"])
+        what = f"incoming edges {entry['nodeLabel']}.{etype}"
+        kind, qty, neighbors = self.neighbors_of(entry, what)
+        sources = self.names_of(neighbors)
+        ids = self.ids
+        at = 0
+        for seq, count in enumerate(qty[:-1]):
+            if not count:
+                continue
+            ref = kind << 32 | seq
+            srcs = sources[at : at + count]
+            try:
+                builder.add_in_edges(ids.get(ref) or str(ref), etype, srcs)
+            except KeyError as error:
+                raise self.fail(f"{what}: edge of no node {error}") from error
+            at += count
+
+    def names_of(self, refs: array[Any]) -> list[str]:
+        """Return the node identifier string of each node ref."""
+        names = list(map(self.ids.get, refs))
+        if None in names:
+            return [name or str(ref) for name, ref in zip(names, refs)]
+        return names  # type: ignore[return-value]
 
 
 def read(path: Path, schema: JoernSchema) -> GraphBase:
@@ -453,31 +539,27 @@ class FlatgraphWriter:
         self, positions: list[list[str | None]], new_ids: dict[str, int]
     ) -> list[dict[str, Any]]:
         schema, storage = self.__schema, self.__storage
-        # (kind, edge type, direction) -> own seq -> [(sort key,
-        # neighbor, edge property value)]
-        lists: dict[tuple[int, str, int], dict[int, list[tuple[Any, int, Any]]]] = {}
-        order = 0
+        # (kind, edge type, direction) -> own seq -> [(neighbor, edge
+        # property value)] in storage order.
+        lists: dict[tuple[int, str, int], dict[int, list[tuple[int, Any]]]] = {}
+
+        def value_of(eid: tuple[str, str, str, int]) -> Any:
+            pname = schema.edge_property(eid[2])
+            if pname is None:
+                return None
+            value = storage.get_edge_prop(eid, pname)
+            return schema.default(pname) if value is None else value
+
         for kind, slots in enumerate(positions):
-            for nid in slots:
+            for seq, nid in enumerate(slots):
                 if nid is None:
                     continue
-                src = new_ids[nid]
                 for eid in _parallel_edges_by_key(storage.out_edges(nid)):
-                    etype = eid[2]
-                    pname = schema.edge_property(etype)
-                    value = None
-                    if pname is not None:
-                        value = storage.get_edge_prop(eid, pname)
-                        if value is None:
-                            value = schema.default(pname)
-                    dst = new_ids[eid[1]]
-                    out = lists.setdefault((kind, etype, OUTGOING), {})
-                    out.setdefault(src & 0xFFFFFFFF, []).append((order, dst, value))
-                    into = lists.setdefault((dst >> 32, etype, INCOMING), {})
-                    into.setdefault(dst & 0xFFFFFFFF, []).append(
-                        ((src, order), src, value)
-                    )
-                    order += 1
+                    out = lists.setdefault((kind, eid[2], OUTGOING), {})
+                    out.setdefault(seq, []).append((new_ids[eid[1]], value_of(eid)))
+                for eid in _parallel_edges_by_key(storage.in_edges(nid)):
+                    into = lists.setdefault((kind, eid[2], INCOMING), {})
+                    into.setdefault(seq, []).append((new_ids[eid[0]], value_of(eid)))
         edge_index = {t: i for i, t in enumerate(schema.edge_types)}
         entries = []
         for kind, etype, inout in sorted(
@@ -488,9 +570,9 @@ class FlatgraphWriter:
             neighbors = array("q")
             values = array("i")
             for seq in range(len(positions[kind])):
-                held = sorted(by_seq.get(seq, ()), key=lambda t: t[0])
+                held = by_seq.get(seq, ())
                 qty[seq] = len(held)
-                for _, other, value in held:
+                for other, value in held:
                     neighbors.append(other)
                     values.append(_NO_STRING if value is None else self.__string(value))
             pname = schema.edge_property(etype)

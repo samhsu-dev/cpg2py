@@ -1,50 +1,20 @@
 # Storage Design
 
-Rules the [storage](glossary-graph.md#storage) obeys and the JSON file layout: [model.md](model.md). Readers and the flatgraph writer that fill and read a storage: [design-formats.md](design-formats.md). Queriers over a storage: [design-querier.md](design-querier.md).
+Rules the [storage](glossary-graph.md#storage) obeys and the JSON file layout: [model.md](model.md). `GraphBase` and `GraphBuilder`: [design-storage-base-layer.md](design-storage-base-layer.md). Readers and the flatgraph writer that fill and read a storage: [design-formats.md](design-formats.md). Queriers over a storage: [design-querier.md](design-querier.md).
 
 ## Design Overview
 
-- **Classes**: `Storage`, `GraphBase`, `GraphBuilder`
-- **Relationships**: `Storage` contains one `GraphBase` (its [base layer](glossary-graph.md#base-layer)) and its own [delta layer](glossary-graph.md#delta-layer); `GraphBuilder` creates a `GraphBase`; every reader of [design-formats.md](design-formats.md) fills a `GraphBuilder`; `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier` each hold one `Storage`; `storage_from_json` creates a `Storage`.
+- **Classes**: `Storage`
+- **Relationships**: `Storage` contains one `GraphBase` (its [base layer](glossary-graph.md#base-layer)) and its own [delta layer](glossary-graph.md#delta-layer); `Storage.load_json` fills a `GraphBuilder`; `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier` each hold one `Storage`; `storage_from_json` creates a `Storage`.
 - **Abstract**: none
-- **Exceptions**: `Storage.load_json` and `storage_from_json` raise `OSError`, `ValueError` and `KeyError`; `Storage.save_json` raises `OSError` and `TypeError`; `GraphBuilder.add_edge` raises `KeyError`; `GraphBuilder.freeze` raises `ValueError`.
-- **Dependency roles**: Data holders: `GraphBase`. Builder: `GraphBuilder`. Facade over both layers: `Storage`. Helper: `storage_from_json`.
+- **Exceptions**: `Storage.load_json` and `storage_from_json` raise `OSError`, `ValueError` and `KeyError`; `Storage.save_json` raises `OSError` and `TypeError`.
+- **Dependency roles**: Facade over both layers: `Storage`. Helper: `storage_from_json`.
 
-Module layout: `src/cpg2py/_abc/base.py` holds `GraphBase` and `GraphBuilder`; `src/cpg2py/_abc/storage.py` holds `Storage` and `EdgeId`; `src/cpg2py/_loaders.py` holds `storage_from_json`.
+Module layout: `src/cpg2py/_abc/storage.py` holds `Storage` and `EdgeId`; `src/cpg2py/_loaders.py` holds `storage_from_json`.
 
 The type alias `EdgeId = tuple[str, str, str, int]` names an [edge identifier](glossary-graph.md#edge-identifier) (source, target, [edge type](glossary-graph.md#edge-type), [edge key](glossary-graph.md#edge-key)). Every `Storage` method that takes an edge identifier also accepts the 3-tuple `(source, target, edge type)`, which names edge key `0`; every method that returns edge identifiers returns 4-tuples.
 
 ## Class Specifications
-
-### GraphBase
-
-- **Responsibility**: holds one immutable graph in compressed sparse row form, so that a reader of a large graph file keeps one array entry per node and per edge instead of one dictionary per element.
-- **State** (read-only after creation):
-  - `ids: list[str]`, the node identifiers in node index order; `index: dict[str, int]`, the inverse map.
-  - `node_keys: list[tuple[str, ...]]`, for each node index the property keys it holds, one shared tuple per distinct key set; `node_cols: dict[str, dict[int, Any]]`, for each property key the values by node index.
-  - outgoing edges by source: `out_off: array('q')` of length node count + 1, and per edge index `out_dst: array('q')` (target node index), `out_typ: array('H')` (index into `types: list[str]`) and `out_key: array('I')` (edge key). The outgoing edges of node `i` are the edge indices `out_off[i]` to `out_off[i+1] - 1`; the source of an edge index is the node whose slice holds it.
-  - incoming edges by target: `in_off: array('q')` and `in_edge: array('q')`, the edge indices whose target is each node, in edge index order.
-  - `edge_keys: list[tuple[str, ...]]` and `edge_cols: dict[str, dict[int, Any]]`, the edge properties by edge index in the layout of the node properties.
-- **Methods**: none beyond field access; `Storage` reads the fields. Field access is the interface because the base layer is a data holder that only `Storage` and `GraphBuilder` use.
-
-### GraphBuilder
-
-- **Responsibility**: collects nodes and edges in file order and creates a `GraphBase`.
-- **State** (private): the node identifiers and index map; the property values per key; the source, target, edge type and properties of each edge in addition order.
-- **`add_node(nid: str, props: Mapping[str, Any]) -> int`**
-  - **Behavior:** adds a node, or merges `props` into the properties of the node with that identifier, overwriting equal keys.
-  - **Input:** `nid`, the node identifier; `props`, its properties.
-  - **Output:** the node index.
-- **`add_edge(src: str, dst: str, etype: str, props: Mapping[str, Any], key: int | None = None) -> None`**
-  - **Behavior:** records an edge; `freeze` assigns its edge key when `key` is `None`.
-  - **Input:** the source and target node identifiers, the edge type, the edge properties and an optional edge key.
-  - **Output:** none.
-  - **Errors:** `KeyError` when `src` or `dst` names no added node.
-- **`freeze() -> GraphBase`**
-  - **Behavior:** orders the edges by source node index with a stable counting sort, so that edges of one source keep their addition order; visits the edges of each source in addition order and gives an edge without a recorded key the smallest edge key that no earlier edge with the same source, target and edge type holds, so that without recorded keys each edge key is the count of those earlier edges; builds the incoming arrays with a second stable counting sort by target; shares one key tuple among nodes, and among edges, with the same property key set.
-  - **Input:** none.
-  - **Output:** the `GraphBase`. The builder is not used afterwards.
-  - **Errors:** `ValueError` when a recorded key is held by an earlier edge with the same source, target and edge type.
 
 ### Storage
 
@@ -87,7 +57,7 @@ Structure methods:
   - **Input:** `nid`, the node identifier.
   - **Output:** the edge identifiers, a self-loop once; nothing for an unknown node.
 - **`in_edges(nid: str) -> Iterable[EdgeId]`**
-  - **Behavior:** lazily yields the edges whose target is `nid`: for a base node, the edges of its incoming slice that are not removed, then its added incoming edges.
+  - **Behavior:** lazily yields the edges whose target is `nid`: for a base node, the edges of its incoming slice that are not removed, in slice order, then its added incoming edges in addition order.
   - **Input:** `nid`, the node identifier.
   - **Output:** the edge identifiers, a self-loop once; nothing for an unknown node.
 - **`successors(nid: str) -> Iterable[str]`**
@@ -147,15 +117,15 @@ Property methods:
 Persistence methods:
 
 - **`save_json(path: Path | str) -> None`**
-  - **Behavior:** writes the merged state as UTF-8 JSON with two-space indentation and non-ASCII characters unescaped, in the layout of [model.md](model.md) Cross-Structure Contracts; every edge object carries `"key"` and `"props"`.
+  - **Behavior:** writes the merged state as UTF-8 JSON with two-space indentation and non-ASCII characters unescaped, in the layout of [model.md](model.md) Cross-Structure Contracts; every edge object carries `"key"` and `"props"`. The top-level `"incoming"` key lists the `[edge type, source]` pairs of each node whose incoming order differs from the order `load_json` gives from `"nodes"` and `"edges"` alone; the key is left out when no node differs.
   - **Input:** `path`, the file to write.
   - **Output:** none.
   - **Errors:** `OSError` when the file cannot be written; `TypeError` when a property value is not JSON-serializable.
 - **`load_json(path: Path | str) -> None`**
-  - **Behavior:** reads the file into a new `GraphBuilder`; an edge whose endpoint has no node entry creates that node with no properties; an edge object with `"key"` keeps that edge key. On success the new base layer replaces the base layer and the delta layer is cleared; on an error the storage stays unchanged.
+  - **Behavior:** reads the file into a new `GraphBuilder`; an edge whose endpoint has no node entry creates that node with no properties; an edge object with `"key"` keeps that edge key; the pairs of each `"incoming"` entry go to `GraphBuilder.add_in_edges`, one call per run of pairs of one edge type, so that the named edges come first in pair order. On success the new base layer replaces the base layer and the delta layer is cleared; on an error the storage stays unchanged.
   - **Input:** `path`, the file to read.
   - **Output:** none.
-  - **Errors:** `OSError` when the file cannot be read; `json.JSONDecodeError` (a `ValueError`) on invalid JSON; `ValueError` when `"nodes"` or `"edges"` is missing or two edge objects name the same edge identifier; `KeyError` when an edge object lacks `"from"`, `"to"` or `"type"`.
+  - **Errors:** `OSError` when the file cannot be read; `json.JSONDecodeError` (a `ValueError`) on invalid JSON; `ValueError` when `"nodes"` or `"edges"` is missing, two edge objects name the same edge identifier, or an `"incoming"` pair has no edge left to name; `KeyError` when an edge object lacks `"from"`, `"to"` or `"type"`, or an `"incoming"` pair names a node that no entry of `"nodes"` or `"edges"` names.
 - **`repr(storage)`**
   - **Behavior:** formats the node count and the edge count.
   - **Input:** none.
@@ -172,8 +142,8 @@ Persistence methods:
 ## Exception / Error Types
 
 - `OSError` — a JSON file cannot be read or written.
-- `ValueError` — the JSON text is invalid, lacks the top-level `"nodes"` or `"edges"` key, or names one edge identifier twice; `GraphBuilder.freeze` meets a recorded edge key held by an earlier edge of the same source, target and edge type.
-- `KeyError` — an edge object lacks `"from"`, `"to"` or `"type"`; `GraphBuilder.add_edge` names a node it does not hold.
+- `ValueError` — the JSON text is invalid, lacks the top-level `"nodes"` or `"edges"` key, names one edge identifier twice, or has an `"incoming"` pair with no edge left to name.
+- `KeyError` — an edge object lacks `"from"`, `"to"` or `"type"`, or an `"incoming"` pair names an unknown node.
 - `TypeError` — `save_json` meets a property value that is not JSON-serializable.
 - `RuntimeError` — the storage changed while `get_nodes` or `get_edges` was iterated.
 

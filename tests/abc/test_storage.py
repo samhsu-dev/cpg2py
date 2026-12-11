@@ -119,6 +119,18 @@ test_storage_load_json_accepts_str_and_path:
     The path argument may be a str or a Path.
 test_storage_load_json_edge_key_kept:
     An edge object with "key" keeps that edge key; without it, key 0.
+test_storage_save_json_writes_incoming_only_where_order_differs:
+    "incoming" lists the nodes whose incoming order the file would
+    not give back without it, and is absent when no node needs it.
+test_storage_load_json_incoming_orders_named_edges_first:
+    The edges "incoming" names come first in pair order; the k-th
+    pair of a source and type names the k-th such edge.
+test_storage_load_json_incoming_bad_pair_raises:
+    A pair naming an unknown node raises KeyError, and one naming more
+    edges than the file holds raises ValueError; the storage stays.
+test_storage_save_json_then_load_json_keeps_incoming_order:
+    After changes in both layers, every node gets its incoming order
+    and every edge its key and properties back.
 test_storage_new_edge_uses_smallest_free_key:
     new_edge takes the smallest edge key no edge of the triple holds.
 test_storage_new_edge_missing_endpoint_returns_none:
@@ -915,6 +927,127 @@ def test_storage_load_json_edge_key_kept(storage: Storage, tmp_path: Path) -> No
     storage.load_json(path)
 
     assert list(storage.get_edges()) == [("1", "2", "T", 3), ("1", "2", "T", 0)]
+
+
+def _reordered() -> Storage:
+    """Base nodes 1, 2, 3 with edges into 3 from 1 (A), 1 (A), 2 (B),
+    whose incoming order at 3 is 2, 1, 1."""
+    builder = GraphBuilder()
+    for nid in ("1", "2", "3"):
+        builder.add_node(nid, {})
+    builder.add_edge("1", "3", "A", {"w": 1})
+    builder.add_edge("1", "3", "A", {"w": 2})
+    builder.add_edge("2", "3", "B", {})
+    builder.add_edge("1", "2", "A", {})
+    builder.add_in_edges("3", "B", ["2"])
+    builder.add_in_edges("3", "A", ["1", "1"])
+    return Storage(builder.freeze())
+
+
+def _in_order(storage: Storage) -> dict[str, list[Any]]:
+    return {n: list(storage.in_edges(n)) for n in storage.get_nodes()}
+
+
+def test_storage_save_json_writes_incoming_only_where_order_differs(
+    based_storage: Storage, tmp_path: Path
+) -> None:
+    plain, reordered = tmp_path / "plain.json", tmp_path / "reordered.json"
+    based_storage.save_json(plain)
+    _reordered().save_json(reordered)
+
+    assert "incoming" not in json.loads(plain.read_text(encoding="utf-8"))
+    assert json.loads(reordered.read_text(encoding="utf-8"))["incoming"] == {
+        "3": [["B", "2"], ["A", "1"], ["A", "1"]]
+    }
+
+
+def test_storage_load_json_incoming_orders_named_edges_first(
+    storage: Storage, tmp_path: Path
+) -> None:
+    path = tmp_path / "graph.json"
+    edges = [
+        {"from": "1", "to": "4", "type": "T", "key": 0},
+        {"from": "1", "to": "4", "type": "T", "key": 1},
+        {"from": "2", "to": "4", "type": "T"},
+        {"from": "3", "to": "4", "type": "U"},
+    ]
+    path.write_text(
+        json.dumps(
+            {
+                "nodes": {"1": {}, "2": {}, "3": {}, "4": {}},
+                "edges": edges,
+                "incoming": {"4": [["U", "3"], ["T", "1"], ["T", "2"]]},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    storage.load_json(path)
+
+    assert list(storage.in_edges("4")) == [
+        ("3", "4", "U", 0),
+        ("1", "4", "T", 0),
+        ("2", "4", "T", 0),
+        ("1", "4", "T", 1),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("pairs", "error"),
+    [
+        ({"9": [["T", "1"]]}, KeyError),  # unknown target
+        ({"2": [["T", "9"]]}, KeyError),  # unknown source
+        ({"2": [["T", "1"], ["T", "1"]]}, ValueError),  # one edge, named twice
+        ({"2": [["U", "1"]]}, ValueError),  # no edge of that type
+    ],
+)
+def test_storage_load_json_incoming_bad_pair_raises(
+    storage_with_single_edge: Storage,
+    tmp_path: Path,
+    pairs: dict[str, Any],
+    error: type[Exception],
+) -> None:
+    path = tmp_path / "graph.json"
+    path.write_text(
+        json.dumps(
+            {
+                "nodes": {"1": {}, "2": {}},
+                "edges": [{"from": "1", "to": "2", "type": "T"}],
+                "incoming": pairs,
+            }
+        ),
+        encoding="utf-8",
+    )
+    before = _in_order(storage_with_single_edge)
+
+    with pytest.raises(error):
+        storage_with_single_edge.load_json(path)
+
+    assert _in_order(storage_with_single_edge) == before
+
+
+def test_storage_save_json_then_load_json_keeps_incoming_order(
+    tmp_path: Path,
+) -> None:
+    storage = _reordered()
+    storage.add_node("0")
+    storage.new_edge("0", "3", "A")
+    storage.remove_edge(("1", "3", "A", 0))
+    storage.new_edge("1", "3", "A")
+    storage.new_edge("3", "1", "A")
+    path = tmp_path / "graph.json"
+
+    storage.save_json(path)
+    restored = Storage()
+    restored.load_json(path)
+
+    def sources(s: Storage) -> dict[str, list[tuple[str, str]]]:
+        return {n: [(e[2], e[0]) for e in s.in_edges(n)] for n in s.get_nodes()}
+
+    assert sources(restored) == sources(storage)
+    assert {e: restored.get_edge_props(e) for e in restored.get_edges()} == {
+        e: storage.get_edge_props(e) for e in storage.get_edges()
+    }
 
 
 # Edge keys

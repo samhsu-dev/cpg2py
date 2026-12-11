@@ -15,10 +15,15 @@ test_added_call_edge_appears_as_callee:
 test_removed_nodes_keep_other_node_identifiers:
     After nodes are removed, save changes no node identifier and
     cpg.all.id in Joern equals the node identifiers of the storage.
+test_unchanged_save_keeps_edge_entries:
+    A save of the unchanged graph writes every edge entry, incoming
+    ones included, with the counts, neighbors and edge property values
+    of the original file.
 test_reachable_by_flows_same_after_save:
-    reachableByFlows from method parameters to echo arguments gives as
-    many flows, between the same source and sink nodes, on the saved
-    file as on the original.
+    reachableByFlows from method parameters to echo arguments gives
+    flows between the same source and sink nodes on the saved file as
+    on the original, and on tiny-fg.bin, where a second import of the
+    original reproduces them, the same flows node for node.
 """
 
 from __future__ import annotations
@@ -30,10 +35,12 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from cpg2py import JoernGraph, JoernNode, joern_graph
+from cpg2py._formats import flatgraph
 
 _JOERN = os.environ.get("CPG2PY_JOERN", "")
 _DATA = Path(__file__).parent / "data"
@@ -41,7 +48,7 @@ _SCRIPT = Path(__file__).parent / "joern_roundtrip" / "roundtrip.sc"
 _INPUTS = [_DATA / "tiny-fg.bin"] + [
     Path(p) for p in os.environ.get("CPG2PY_JOERN_CPGS", "").split(os.pathsep) if p
 ]
-# One Joern run imports four files per input.
+# One Joern run imports five files per input.
 _TIMEOUT = 1800
 _REMOVED_LABELS = ("LITERAL", "IDENTIFIER")
 
@@ -91,6 +98,7 @@ def _write_variants(src: Path, out: Path, tag: str) -> _Variants:
     """Save the unchanged, call-edge and removed variants of src."""
     variants = _Variants()
     shutil.copyfile(src, out / f"{tag}-original.bin")
+    shutil.copyfile(src, out / f"{tag}-again.bin")
 
     assert joern_graph(src).save(out / f"{tag}-same.bin") == {}
 
@@ -131,6 +139,7 @@ class _Run:
     """The variants of each input and the Joern query results."""
 
     out: Path
+    files: Path
     variants: dict[str, _Variants]
 
     def query(self, tag: str, variant: str, name: str) -> list[str]:
@@ -150,7 +159,7 @@ def joern_run(tmp_path_factory: pytest.TempPathFactory) -> _Run:
     for i, src in enumerate(_INPUTS):
         tag = f"in{i}"
         v = variants[tag] = _write_variants(src, files, tag)
-        for variant in ("original", "same", "call", "removed"):
+        for variant in ("original", "again", "same", "call", "removed"):
             call_name = v.call_name if variant in ("original", "call") else ""
             path = files / f"{tag}-{variant}.bin"
             jobs.append(f"{tag}-{variant}\t{path}\t{call_name}")
@@ -175,7 +184,7 @@ def joern_run(tmp_path_factory: pytest.TempPathFactory) -> _Run:
     )
     (scratch / "joern.log").write_text(result.stdout + result.stderr, "utf-8")
     assert result.returncode == 0, result.stdout[-4000:] + result.stderr[-4000:]
-    return _Run(out, variants)
+    return _Run(out, files, variants)
 
 
 _TAGS = [pytest.param(f"in{i}", id=p.name) for i, p in enumerate(_INPUTS)]
@@ -208,16 +217,43 @@ def test_removed_nodes_keep_other_node_identifiers(joern_run: _Run, tag: str) ->
     assert set(joern_ids) == original_ids - set(v.removed_ids)
 
 
+def _edge_entries(path: Path) -> dict[tuple[str, str, int], tuple[Any, ...]]:
+    """Counts, neighbors and edge property values of each edge entry."""
+    file = flatgraph._File(path)
+    pool = file.strings()
+    entries = {}
+    for e in file.manifest["edges"]:
+        values = None
+        if e["property"]:
+            values = [pool[i] if i >= 0 else None for i in file.array(e["property"])]
+        entries[(e["nodeLabel"], e["edgeLabel"], e["inout"])] = (
+            list(file.array(e["qty"])),
+            list(file.array(e["neighbors"])),
+            values,
+        )
+    return entries
+
+
+@pytest.mark.parametrize("tag", _TAGS)
+def test_unchanged_save_keeps_edge_entries(joern_run: _Run, tag: str) -> None:
+    files = joern_run.files
+    assert _edge_entries(files / f"{tag}-same.bin") == _edge_entries(
+        files / f"{tag}-original.bin"
+    )
+
+
 def _flow_ends(flows: list[str]) -> list[tuple[str, str]]:
-    ends = [(path.split(",")[0], path.split(",")[-1]) for path in flows]
-    return sorted(ends)
+    return sorted((path.split(",")[0], path.split(",")[-1]) for path in flows)
 
 
 @pytest.mark.parametrize("tag", _TAGS)
 def test_reachable_by_flows_same_after_save(joern_run: _Run, tag: str) -> None:
-    # The writer orders each incoming neighbor array by source node, and
-    # Joern picks among equal paths by that order, so the intermediate
-    # nodes of a flow may differ; the flows and their endpoints do not.
     original = joern_run.query(tag, "original", "flows")
+    same = joern_run.query(tag, "same", "flows")
     assert original
-    assert _flow_ends(joern_run.query(tag, "same", "flows")) == _flow_ends(original)
+    assert _flow_ends(same) == _flow_ends(original)
+    if tag == "in0":
+        # Joern picks among equal paths the same way on every import of
+        # tiny-fg.bin, so the flows match node for node.
+        assert joern_run.query(tag, "again", "flows") == original
+        assert same == original
