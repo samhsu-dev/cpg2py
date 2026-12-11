@@ -21,16 +21,16 @@
 
 ## Modules
 
-- [Joern graph](llms/joern-graph.md): Read any Joern graph file format, query `JoernGraph` and save a flatgraph file.
-- [CPG graph](llms/cpg-graph.md): Load and write phpjoern CSV files and query `CpgGraph`, `CpgNode` and `CpgEdge`.
-- [Storage](llms/storage.md): Build, change, save and load the in-memory graph `Storage`.
-- [Extending](llms/extending.md): Subclass the querier base classes for another graph schema.
+- [Joern graph](joern-graph.md): Read any Joern graph file format, query `JoernGraph` and save a flatgraph file.
+- [CPG graph](cpg-graph.md): Load and write phpjoern CSV files and query `CpgGraph`, `CpgNode` and `CpgEdge`.
+- [Storage](storage.md): Build, change, save and load the in-memory graph `Storage`.
+- [Extending](extending.md): Subclass the querier base classes for another graph schema.
 
 ## Optional
 
-- [Full documentation](llms/full.txt): `llms.txt` and every module page in one file.
-- [Domain model](model.md): Entities, invariants and the graph file format and JSON mappings.
-- [Glossary](glossary.md): Definitions of graph, storage, querier, graph file format and Joern terms.
+- [Full documentation](full.txt): `llms.txt` and every module page in one file.
+- [Domain model](../model.md): Entities, invariants and the graph file format and JSON mappings.
+- [Glossary](../glossary.md): Definitions of graph, storage, querier, graph file format and Joern terms.
 # CPG graph
 
 > Loads a phpjoern CSV pair, queries its nodes, edges and traversals through `CpgGraph`, `CpgNode` and `CpgEdge`, and writes a storage back as such a CSV pair.
