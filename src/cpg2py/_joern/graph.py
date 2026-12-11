@@ -5,8 +5,8 @@ from pathlib import Path
 from typing import Callable
 
 from .._abc import AbcGraphQuerier, Storage
-from .._formats import GraphFormat
-from .._loaders import save_flatgraph, storage_from_file
+from .._formats import GraphFormat, JoernSchema
+from .._loaders import load_storage, save_flatgraph
 from .edge import JoernEdge
 from .node import JoernNode
 
@@ -31,8 +31,16 @@ class JoernGraph(AbcGraphQuerier[JoernNode, JoernEdge]):
 
     EdgeCondition = Callable[[JoernEdge], bool]
 
-    def __init__(self, target: Storage) -> None:
+    def __init__(self, target: Storage, schema: JoernSchema | None = None) -> None:
+        """Initialize over target with the Joern schema that save
+        checks and writes with; None takes the bundled schema."""
         super().__init__(target)
+        self.__schema = schema or JoernSchema.bundled()
+
+    @property
+    def schema(self) -> JoernSchema:
+        """The Joern schema this graph querier was created with."""
+        return self.__schema
 
     def node(self, whose_id_is: str) -> JoernNode:
         """Return a node by its identifier.
@@ -99,7 +107,8 @@ class JoernGraph(AbcGraphQuerier[JoernNode, JoernEdge]):
         return self.edge(call.node_id, method.node_id, _CALL, 0)
 
     def save(self, path: Path | str) -> dict[str, str]:
-        """Write the storage as a flatgraph file that Joern 4 loads.
+        """Write the storage as a flatgraph file that Joern 4 loads,
+        checked and written with the schema of this graph querier.
 
         Returns:
             The map from each node identifier that changed to its new
@@ -110,17 +119,22 @@ class JoernGraph(AbcGraphQuerier[JoernNode, JoernEdge]):
                 nothing is written.
             OSError: If the file cannot be written.
         """
-        return save_flatgraph(self.storage, path)
+        return save_flatgraph(self.storage, path, self.schema)
 
 
-def joern_graph(
-    path: Path | str, format: GraphFormat | str | None = None
+def load_joern_graph(
+    path: Path | str,
+    format: GraphFormat | str | None = None,
+    *,
+    schema: JoernSchema | None = None,
 ) -> JoernGraph:
     """Load a Joern graph file into a JoernGraph.
 
     Args:
         path: The graph file or folder.
         format: Its graph file format, or None to detect it.
+        schema: The Joern schema the file is read with and the
+            JoernGraph keeps; None takes the bundled schema.
 
     Raises:
         FormatError: If the format is not detected or the file breaks
@@ -128,4 +142,5 @@ def joern_graph(
         ValueError: If format names no GraphFormat.
         OSError: If the path cannot be read.
     """
-    return JoernGraph(storage_from_file(path, format))
+    schema = schema or JoernSchema.bundled()
+    return JoernGraph(load_storage(path, format, schema=schema), schema)

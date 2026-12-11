@@ -5,7 +5,7 @@
 ## Quick Start
 
 ```python
-from cpg2py import Storage, storage_from_json
+from cpg2py import Storage, load_storage, save_json
 
 storage = Storage()
 storage.add_node("1")
@@ -13,8 +13,8 @@ storage.add_node("2")
 storage.add_edge(("1", "2", "PARENT_OF"))
 storage.set_edge_prop(("1", "2", "PARENT_OF"), "type", "PARENT_OF")
 print(storage.new_edge("1", "2", "PARENT_OF"))  # ('1', '2', 'PARENT_OF', 1)
-storage.save_json("graph.json")
-print(storage_from_json("graph.json"))  # MultiDiGraph(nodes=2, edges=2)
+save_json(storage, "graph.json")
+print(load_storage("graph.json"))  # MultiDiGraph(nodes=2, edges=2)
 ```
 
 ## API
@@ -24,7 +24,7 @@ An edge identifier `EdgeId` is the tuple `(from, to, type, key)`. The edge key t
 Constructors:
 
 - **`Storage()`** — Creates an empty graph.
-- **`storage_from_json(path: Path | str) -> Storage`** — Loads a graph from a JSON file. Raises `OSError`, `ValueError` or `KeyError` as `load_json` does.
+- **`load_storage(path: Path | str, format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> Storage`** — Reads a graph file into a new storage; the other graph file formats are on [Joern graph](joern-graph.md). For a JSON file it raises `OSError` when the file cannot be read, `ValueError` on invalid JSON, a missing `"nodes"` or `"edges"` key or an edge identifier named twice, and `KeyError` when an edge lacks `"from"`, `"to"` or `"type"`.
 
 Structure:
 
@@ -48,8 +48,7 @@ Properties:
 
 Persistence:
 
-- **`save_json(path: Path | str) -> None`** — Writes the graph as UTF-8 JSON. Raises `OSError` when the file cannot be written and `TypeError` when a property value is not JSON-serializable.
-- **`load_json(path: Path | str) -> None`** — Replaces the graph with the file contents. Raises `OSError` when the file cannot be read, `ValueError` on invalid JSON, a missing `"nodes"` or `"edges"` key or an edge identifier named twice, and `KeyError` when an edge lacks `"from"`, `"to"` or `"type"`. On an error the storage stays unchanged.
+- **`save_json(storage: Storage, path: Path | str) -> None`** — Writes the storage as UTF-8 JSON that `load_storage` reads back. Raises `OSError` when the file cannot be written and `TypeError` when a property value is not JSON-serializable.
 
 ```python
 storage.set_node_props("1", {"name": "main", "type": "AST_FUNC_DECL"})
@@ -59,16 +58,16 @@ print(list(storage.successors("1")))  # ['2', '2']
 
 ## Configuration
 
-JSON file layout read and written by `save_json` and `load_json`:
+JSON file layout read and written by `save_json` and `load_storage`:
 
 ```json
 {"nodes": {"1": {"name": "main"}, "2": {}},
  "edges": [{"from": "1", "to": "2", "type": "PARENT_OF", "key": 0, "props": {"type": "PARENT_OF"}}]}
 ```
 
-`load_json` keeps an edge's `"key"`; an edge without one gets the smallest edge key that no earlier edge with the same source, target and type holds.
+`load_storage` keeps an edge's `"key"`; an edge without one gets the smallest edge key that no earlier edge with the same source, target and type holds.
 
-`save_json` adds the top-level key `"incoming"` only when the incoming edges of some node are in an order that `"nodes"` and `"edges"` alone do not give back, such as after reading a flatgraph file. It maps each such node to `[edge type, source]` pairs in incoming order, for example `"incoming": {"2": [["CFG", "3"], ["AST", "1"]]}`; `load_json` lists those edges first, then the other incoming edges of the node. A pair naming an unknown node raises `KeyError`, and a pair naming more edges than the file holds raises `ValueError`.
+`save_json` adds the top-level key `"incoming"` only when the incoming edges of some node are in an order that `"nodes"` and `"edges"` alone do not give back, such as after reading a flatgraph file. It maps each such node to `[edge type, source]` pairs in incoming order, for example `"incoming": {"2": [["CFG", "3"], ["AST", "1"]]}`; `load_storage` lists those edges first, then the other incoming edges of the node. A pair naming an unknown node raises `KeyError`, and a pair naming more edges than the file holds raises `ValueError`.
 
 ## Gotchas
 
@@ -76,4 +75,4 @@ JSON file layout read and written by `save_json` and `load_json`:
 - Adding or removing a node or edge while iterating `get_nodes` or `get_edges` raises `RuntimeError` on the next item.
 - Changing a dictionary that `get_node_props` or `get_edge_props` returns leaves the storage unchanged; use the `set_*` methods.
 - A self-loop edge appears once in `out_edges` and once in `in_edges`.
-- `load_json` creates a node with no properties for an edge endpoint missing from `"nodes"`.
+- `load_storage` creates a node with no properties for an edge endpoint missing from `"nodes"`.

@@ -5,10 +5,10 @@ The [Joern graph querier](glossary-formats.md#joern-graph-querier) over a storag
 ## Design Overview
 
 - **Classes**: `JoernGraph`, `JoernNode`, `JoernEdge`
-- **Relationships**: `JoernGraph` extends `AbcGraphQuerier[JoernNode, JoernEdge]`; `JoernNode` extends `AbcNodeQuerier`; `JoernEdge` extends `AbcEdgeQuerier`; `joern_graph` calls `storage_from_file` and returns a `JoernGraph`; `JoernGraph.save` calls `save_flatgraph`.
+- **Relationships**: `JoernGraph` extends `AbcGraphQuerier[JoernNode, JoernEdge]`; `JoernNode` extends `AbcNodeQuerier`; `JoernEdge` extends `AbcEdgeQuerier`; `JoernGraph` holds one `JoernSchema`; `load_joern_graph` calls `load_storage` and returns a `JoernGraph`; `JoernGraph.save` calls `save_flatgraph`.
 - **Abstract**: none
 - **Exceptions**: `JoernGraph` raises `NodeNotFoundError` and `EdgeNotFoundError` ([design-querier.md](design-querier.md)), `ValueError` from `add_call_edge`, and what `save_flatgraph` raises.
-- **Dependency roles**: Orchestrator: `JoernGraph`. Data views: `JoernNode`, `JoernEdge`. Helper: `joern_graph`.
+- **Dependency roles**: Orchestrator: `JoernGraph`. Data views: `JoernNode`, `JoernEdge`. Helper: `load_joern_graph`.
 
 Module layout: `src/cpg2py/_joern/` holds `graph.py`, `node.py` and `edge.py`.
 
@@ -17,7 +17,8 @@ Module layout: `src/cpg2py/_joern/` holds `graph.py`, `node.py` and `edge.py`.
 ### JoernGraph
 
 - **Responsibility**: queries a Joern CPG by [node label](glossary-graph.md#node-label), follows its `CALL` edges and adds `CALL` edges.
-- **State**: the storage; `maxdepth` fixed at `-1`.
+- **Construction**: `JoernGraph(target: Storage, schema: JoernSchema | None = None)`; without `schema` the graph querier holds `JoernSchema.bundled()`.
+- **State**: the storage; the [Joern schema](glossary-formats.md#joern-schema) it was created with, read through the property `schema`; `maxdepth` fixed at `-1`.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 
 Methods:
@@ -42,7 +43,7 @@ Methods:
   - **Output:** the `CALL` edge between them.
   - **Errors:** `ValueError` when `call` is not labelled `CALL` or `method` is not labelled `METHOD`.
 - **`save(path: Path | str) -> dict[str, str]`**
-  - **Behavior:** `save_flatgraph(self.storage, path)`.
+  - **Behavior:** `save_flatgraph(self.storage, path, self.schema)`: the file is checked and written with the schema the graph querier holds.
   - **Output:** the map of changed node identifiers.
   - **Errors:** what `save_flatgraph` raises.
 
@@ -72,17 +73,18 @@ Methods:
 
 ## Function Specifications
 
-- **`joern_graph(path: Path | str, format: GraphFormat | str | None = None) -> JoernGraph`** (`cpg2py`) — Responsibility: loads a Joern graph file into a `JoernGraph`.
-  - **Behavior:** `JoernGraph(storage_from_file(path, format))`.
+- **`load_joern_graph(path: Path | str, format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> JoernGraph`** (`cpg2py`) — Responsibility: loads a Joern graph file into a `JoernGraph`.
+  - **Behavior:** takes `schema` or `JoernSchema.bundled()`, reads the file with `load_storage(path, format, schema=schema)` and returns `JoernGraph(storage, schema)`, so that `JoernGraph.save` writes with the schema the file was read with.
+  - **Input:** `path`, the graph file or folder; `format`, a `GraphFormat` or its value, or `None` to detect it; `schema`, the Joern schema.
   - **Output:** the graph querier.
-  - **Errors:** what `storage_from_file` raises.
+  - **Errors:** what `load_storage` raises.
 
 ## Caller Examples
 
 ```python
-from cpg2py import joern_graph
+from cpg2py import load_joern_graph
 
-graph = joern_graph("out/cpg.bin")
+graph = load_joern_graph("out/cpg.bin")
 unresolved = [c for c in graph.calls() if not any(graph.callees(c))]
 logout = "auth/admin_logout.php:<global>"
 target = next(m for m in graph.methods() if m.full_name == logout)

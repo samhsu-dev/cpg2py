@@ -10,12 +10,12 @@ from __future__ import annotations
 import cpg2py
 
 PUBLIC_NAMES = {
-    "cpg_graph",
+    "load_cpg_graph",
     "save_tsv",
-    "storage_from_json",
-    "storage_from_file",
+    "load_storage",
+    "save_json",
     "save_flatgraph",
-    "joern_graph",
+    "load_joern_graph",
     "CpgGraph",
     "CpgNode",
     "CpgEdge",

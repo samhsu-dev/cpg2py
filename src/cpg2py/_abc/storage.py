@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import json
 from bisect import bisect_right
 from collections.abc import Iterable, Iterator
-from pathlib import Path
 from typing import Any, Tuple, Union
 
 from .._logger import get_logger
@@ -32,9 +30,8 @@ class Storage:
 
     def __init__(self, base: GraphBase | None = None) -> None:
         """Initialize a storage over base, or over an empty base."""
-        self.__reset(base if base is not None else GraphBuilder().freeze())
-
-    def __reset(self, base: GraphBase) -> None:
+        if base is None:
+            base = GraphBuilder().freeze()
         self.__base = base
         self.__type_index = {t: i for i, t in enumerate(base.types)}
         self.__removed_nodes: set[int] = set()
@@ -445,97 +442,3 @@ class Storage:
             self.__edge_props.pop(idx, None)
         self.__changes += 1
         return True
-
-    # Persistence
-
-    def save_json(self, path: Path | str) -> None:
-        """Write the nodes, edges and properties to a UTF-8 JSON file.
-
-        "incoming" lists the incoming order of each node whose order
-        load_json would not give back from "nodes" and "edges" alone.
-
-        Raises:
-            OSError: If the file cannot be written.
-            TypeError: If a property value is not JSON-serializable.
-        """
-        nodes = {nid: self.get_node_props(nid) for nid in self.get_nodes()}
-        edges = list(self.get_edges())
-        payload: dict[str, Any] = {
-            "nodes": nodes,
-            "edges": [
-                {
-                    "from": edge[0],
-                    "to": edge[1],
-                    "type": edge[2],
-                    "key": edge[3],
-                    "props": self.get_edge_props(edge),
-                }
-                for edge in edges
-            ],
-        }
-        incoming = self.__incoming_pairs(list(nodes), edges)
-        if incoming:
-            payload["incoming"] = incoming
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
-
-    def __incoming_pairs(
-        self, nodes: list[str], edges: list[EdgeId]
-    ) -> dict[str, list[list[str]]]:
-        """[edge type, source] pairs of the incoming edges of each node
-        whose incoming order differs from the order load_json gives
-        without pairs: by source position in nodes, then edges order."""
-        position = {nid: i for i, nid in enumerate(nodes)}
-        loaded: dict[str, list[tuple[int, str, str]]] = {}
-        for src, dst, etype, _ in edges:
-            loaded.setdefault(dst, []).append((position[src], etype, src))
-        pairs: dict[str, list[list[str]]] = {}
-        for dst, held in loaded.items():
-            held.sort(key=lambda item: item[0])
-            order = [[e[2], e[0]] for e in self.in_edges(dst)]
-            if order != [[etype, src] for _, etype, src in held]:
-                pairs[dst] = order
-        return pairs
-
-    def load_json(self, path: Path | str) -> None:
-        """Replace the graph with the contents of a JSON file.
-
-        On an error the storage stays unchanged.
-
-        Raises:
-            OSError: If the file cannot be read.
-            ValueError: If the text is not JSON, lacks "nodes" or
-                "edges", names one edge identifier twice, or an
-                "incoming" pair names an edge the file lacks.
-            KeyError: If an edge object lacks "from", "to" or "type",
-                or an "incoming" pair names an unknown node.
-        """
-        with open(path, encoding="utf-8") as f:
-            data: dict[str, Any] = json.load(f)
-        if "nodes" not in data or "edges" not in data:
-            raise ValueError("JSON must contain top-level 'nodes' and 'edges'")
-        builder = GraphBuilder()
-        nodes: dict[str, dict[str, Any] | None] = data["nodes"]
-        for nid, props in nodes.items():
-            builder.add_node(str(nid), {str(k): v for k, v in (props or {}).items()})
-        for obj in data["edges"]:
-            src, dst, etype = str(obj["from"]), str(obj["to"]), str(obj["type"])
-            builder.add_node(src, {})
-            builder.add_node(dst, {})
-            key = obj.get("key")
-            props = {str(k): v for k, v in (obj.get("props") or {}).items()}
-            builder.add_edge(src, dst, etype, props, None if key is None else int(key))
-        incoming: dict[str, list[list[str]]] = data.get("incoming") or {}
-        for dst, pairs in incoming.items():
-            # One add_in_edges call per run of pairs of one edge type.
-            run: list[str] = []
-            run_type = ""
-            for etype, src in pairs:
-                if run and str(etype) != run_type:
-                    builder.add_in_edges(str(dst), run_type, run)
-                    run = []
-                run_type = str(etype)
-                run.append(str(src))
-            if run:
-                builder.add_in_edges(str(dst), run_type, run)
-        self.__reset(builder.freeze())

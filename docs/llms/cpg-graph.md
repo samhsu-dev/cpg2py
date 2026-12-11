@@ -7,9 +7,9 @@
 ```python
 from pathlib import Path
 
-from cpg2py import cpg_graph, save_tsv
+from cpg2py import load_cpg_graph, save_tsv
 
-graph = cpg_graph(Path("nodes.csv"), Path("rels.csv"))
+graph = load_cpg_graph(Path("nodes.csv"), Path("rels.csv"))
 func = graph.first_node(lambda n: n.type == "AST_FUNC_DECL")
 print(func.id, func.name, func.line_num)  # 2 main 3
 print([c.name for c in graph.children(func)])  # ['x']
@@ -20,9 +20,9 @@ save_tsv(graph.storage, "out/nodes.csv", "out/rels.csv")
 
 Constructors and writer:
 
-- **`cpg_graph(node_csv: Path, edge_csv: Path, verbose: bool = False) -> CpgGraph`** — Loads the node and edge CSV files into a new graph. Raises `OSError` when a file cannot be read and `ValueError` when a `key:int` cell is not an integer.
+- **`load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph`** — Loads the node and edge CSV files into a new graph and logs duplicate nodes, duplicate edges and created edge endpoints as warnings to the `cpg2py` logger. Raises `OSError` when a file cannot be read and `ValueError` when a `key:int` cell is not an integer.
 - **`CpgGraph(target: Storage)`** — Wraps an existing `Storage`.
-- **`save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> None`** — Writes the storage as a node file and an edge file that `cpg_graph` reads back with the same nodes, edges and edge keys. Raises `ValueError` when a node property `id:int` or an edge property `start`, `end`, `type` or `key:int` differs from the identifier part its column holds, `TypeError` when a property value is not JSON-serializable, both before either file is opened, and `OSError` when a file cannot be written.
+- **`save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> None`** — Writes the storage as a node file and an edge file that `load_cpg_graph` reads back with the same nodes, edges and edge keys. Raises `ValueError` when a node property `id:int` or an edge property `start`, `end`, `type` or `key:int` differs from the identifier part its column holds, `TypeError` when a property value is not JSON-serializable, both before either file is opened, and `OSError` when a file cannot be written.
 
 `CpgGraph` lookup:
 
@@ -54,9 +54,8 @@ print([e.var for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 
 | Input | Format |
 |-------|--------|
-| `node_csv` | UTF-8, tab-separated, header row; node identifier column `id:int` or `id`; every column becomes a node property |
-| `edge_csv` | UTF-8, tab-separated, header row; columns `start`, `end`, `type`, or `start:str`, `end:str`, `type:str`; optional `key:int`, the edge key (empty or absent: `0`); every other column becomes an edge property |
-| `verbose=True` | logs duplicate nodes, duplicate edges and created edge endpoints as warnings to the `cpg2py` logger |
+| node file | UTF-8, tab-separated, header row; node identifier column `id:int` or `id`; every column becomes a node property |
+| edge file | UTF-8, tab-separated, header row; columns `start`, `end`, `type`, or `start:str`, `end:str`, `type:str`; optional `key:int`, the edge key (empty or absent: `0`); every other column becomes an edge property |
 
 `save_tsv` writes `id:int` first in the node file and `start`, `end`, `type` first in the edge file, followed by `key:int` when an edge has an edge key other than `0` or a property `key:int`. The other property keys follow in the order the nodes or edges first hold them. A `str` value is written as is, an `int`, `float` or `bool` value as its `str()` text, any other value as JSON text, and `None` or an absent property as an empty cell.
 
@@ -69,4 +68,4 @@ print([e.var for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 - A second CSV row with an existing node identifier or edge overwrites the properties of the same keys.
 - `topfile_node` caches its results per graph and node identifier; call `CpgGraph.topfile_node.cache_clear()` after changing the storage.
 - The traversal methods return generators; wrap them in `list()` to iterate twice.
-- After `save_tsv` and `cpg_graph`, every property value is a `str`; a property that a node or edge lacked becomes `""` when another node or edge of its file holds it; each node gains `id:int` and each edge `start`, `end` and `type`.
+- After `save_tsv` and `load_cpg_graph`, every property value is a `str`; a property that a node or edge lacked becomes `""` when another node or edge of its file holds it; each node gains `id:int` and each edge `start`, `end` and `type`.

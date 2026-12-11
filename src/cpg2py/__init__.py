@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 __all__ = [
-    "cpg_graph",
+    "load_cpg_graph",
     "save_tsv",
-    "storage_from_json",
-    "storage_from_file",
+    "load_storage",
+    "save_json",
     "save_flatgraph",
-    "joern_graph",
+    "load_joern_graph",
     "CpgGraph",
     "CpgNode",
     "CpgEdge",
@@ -40,11 +40,11 @@ from ._exceptions import (
     TopFileNotFoundError,
 )
 from ._formats import GraphFormat, JoernSchema
-from ._joern import JoernEdge, JoernGraph, JoernNode, joern_graph
+from ._joern import JoernEdge, JoernGraph, JoernNode, load_joern_graph
 from ._loaders import (
-    cpg_graph,
+    load_cpg_graph,
+    load_storage,
     save_flatgraph,
+    save_json,
     save_tsv,
-    storage_from_file,
-    storage_from_json,
 )

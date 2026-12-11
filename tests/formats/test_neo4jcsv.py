@@ -18,7 +18,7 @@ test_neo4jcsv_read_non_string_edge_property_column:
     An empty cell of an int edge property column leaves the edge
     without the property; a filled one becomes an int.
 test_neo4jcsv_read_graph_selects_reader:
-    read_graph runs this reader for GraphFormat.NEO4JCSV.
+    read_graph runs this reader for GraphFormat.NEO4J_CSV.
 test_neo4jcsv_read_broken_folder_raises_format_error:
     A missing column, a missing data file, a short row, a bad cell, an
     unknown column type or an edge to no node raises FormatError naming
@@ -177,7 +177,7 @@ def test_neo4jcsv_read_broken_edge_columns_raise_format_error(
     assert excinfo.value.path == str(folder / broken)
 
 
-@pytest.mark.parametrize("fmt", [GraphFormat.NEO4JCSV, "neo4jcsv"])
+@pytest.mark.parametrize("fmt", [GraphFormat.NEO4J_CSV, "neo4jcsv"])
 def test_neo4jcsv_read_graph_selects_reader(
     folder: Path, schema: JoernSchema, fmt: GraphFormat | str
 ) -> None:

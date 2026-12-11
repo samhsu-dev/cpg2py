@@ -40,8 +40,8 @@ Routing file: [glossary.md](glossary.md).
 ### phpjoern CSV pair
 - **Is a:** Graph file format
 - **Definition:** The tab-separated node file `nodes.csv` and edge file `rels.csv` that phpjoern writes for a PHP program.
-- **Example:** folder with `nodes.csv` and `rels.csv` → `cpg_graph(Path("nodes.csv"), Path("rels.csv"))`; `save_tsv(storage, "nodes.csv", "rels.csv")` writes one.
-- **Source:** `src/cpg2py/_loaders.py` `cpg_graph`, `save_tsv`
+- **Example:** folder with `nodes.csv` and `rels.csv` → `load_cpg_graph("nodes.csv", "rels.csv")`; `save_tsv(storage, "nodes.csv", "rels.csv")` writes one.
+- **Source:** `src/cpg2py/_loaders.py` `load_cpg_graph`, `save_tsv`
 
 ### Format detection
 - **Definition:** Naming the graph file format of a path from its folder contents or the first bytes of its file.
@@ -58,5 +58,5 @@ Routing file: [glossary.md](glossary.md).
 ### Joern graph querier
 - **Is a:** Graph querier
 - **Definition:** A graph querier over a CPG read from a Joern graph file format, which selects nodes by node label, follows and adds `CALL` edges and saves the storage as a flatgraph file.
-- **Example:** `joern_graph("cpg.bin").callees(call)` → the `METHOD` nodes the call site may invoke.
-- **Source:** `src/cpg2py/_joern/graph.py` `JoernGraph`, `joern_graph`
+- **Example:** `load_joern_graph("cpg.bin").callees(call)` → the `METHOD` nodes the call site may invoke.
+- **Source:** `src/cpg2py/_joern/graph.py` `JoernGraph`, `load_joern_graph`

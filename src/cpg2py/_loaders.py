@@ -1,8 +1,8 @@
-"""Load a Storage from any graph file format, from JSON or a CpgGraph
-from tab-separated CSV.
+"""Load a Storage from any graph file format and a CpgGraph from a
+phpjoern CSV pair.
 
-Also writes a Storage back as the tab-separated CSV pair or as a
-flatgraph file.
+Also writes a Storage back as a JSON file, as the phpjoern CSV pair or
+as a flatgraph file.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from ._abc import Storage
+from ._abc.base import GraphBuilder
 from ._abc.storage import EdgeId
 from ._cpg import CpgGraph
 from ._formats import GraphFormat, JoernSchema, detect_format, read_graph
@@ -45,71 +46,159 @@ def _edge_column(row: Mapping[str, str | None], name: str) -> str:
     return str(value)
 
 
-def storage_from_json(path: Path | str) -> Storage:
-    """Create a Storage instance populated from a JSON file.
-
-    Args:
-        path: Path to JSON file (Path or str).
-
-    Returns:
-        New Storage instance containing the graph.
+def _read_json(path: Path | str) -> Storage:
+    """Read a JSON file into a new storage.
 
     Raises:
         OSError: If the file cannot be read.
-        ValueError, KeyError: As Storage.load_json raises them.
+        ValueError: If the text is not JSON, lacks "nodes" or "edges",
+            names one edge identifier twice, or an "incoming" pair
+            names an edge the file lacks.
+        KeyError: If an edge object lacks "from", "to" or "type", or an
+            "incoming" pair names an unknown node.
     """
-    storage = Storage()
-    storage.load_json(path)
-    return storage
+    with open(path, encoding="utf-8") as f:
+        data: dict[str, Any] = json.load(f)
+    if "nodes" not in data or "edges" not in data:
+        raise ValueError("JSON must contain top-level 'nodes' and 'edges'")
+    builder = GraphBuilder()
+    nodes: dict[str, dict[str, Any] | None] = data["nodes"]
+    for nid, props in nodes.items():
+        builder.add_node(str(nid), {str(k): v for k, v in (props or {}).items()})
+    for obj in data["edges"]:
+        src, dst, etype = str(obj["from"]), str(obj["to"]), str(obj["type"])
+        builder.add_node(src, {})
+        builder.add_node(dst, {})
+        key = obj.get("key")
+        props = {str(k): v for k, v in (obj.get("props") or {}).items()}
+        builder.add_edge(src, dst, etype, props, None if key is None else int(key))
+    incoming: dict[str, list[list[str]]] = data.get("incoming") or {}
+    for dst, pairs in incoming.items():
+        # One add_in_edges call per run of pairs of one edge type.
+        run: list[str] = []
+        run_type = ""
+        for etype, src in pairs:
+            if run and str(etype) != run_type:
+                builder.add_in_edges(str(dst), run_type, run)
+                run = []
+            run_type = str(etype)
+            run.append(str(src))
+        if run:
+            builder.add_in_edges(str(dst), run_type, run)
+    return Storage(builder.freeze())
 
 
-def cpg_graph(node_csv: Path, edge_csv: Path, verbose: bool = False) -> CpgGraph:
-    """Create a CPG graph from CSV files.
+def _incoming_pairs(
+    storage: Storage, nodes: list[str], edges: list[EdgeId]
+) -> dict[str, list[list[str]]]:
+    """[edge type, source] pairs of the incoming edges of each node
+    whose incoming order differs from the order _read_json gives
+    without pairs: by source position in nodes, then edges order."""
+    position = {nid: i for i, nid in enumerate(nodes)}
+    loaded: dict[str, list[tuple[int, str, str]]] = {}
+    for src, dst, etype, _ in edges:
+        loaded.setdefault(dst, []).append((position[src], etype, src))
+    pairs: dict[str, list[list[str]]] = {}
+    for dst, held in loaded.items():
+        held.sort(key=lambda item: item[0])
+        order = [[e[2], e[0]] for e in storage.in_edges(dst)]
+        if order != [[etype, src] for _, etype, src in held]:
+            pairs[dst] = order
+    return pairs
+
+
+def save_json(storage: Storage, path: Path | str) -> None:
+    """Write a storage as a UTF-8 JSON file that load_storage reads.
+
+    "incoming" lists the incoming order of each node whose order the
+    file would not give back from "nodes" and "edges" alone.
 
     Args:
-        node_csv: Path to the nodes CSV file
-        edge_csv: Path to the edges CSV file
-        verbose: If True, log warnings for duplicate nodes/edges
+        storage: Graph to write; left unchanged.
+        path: JSON file, replaced if present.
 
-    Returns:
-        Graph instance loaded from CSV files
+    Raises:
+        OSError: If the file cannot be written.
+        TypeError: If a property value is not JSON-serializable.
+    """
+    nodes = {nid: storage.get_node_props(nid) for nid in storage.get_nodes()}
+    edges = list(storage.get_edges())
+    payload: dict[str, Any] = {
+        "nodes": nodes,
+        "edges": [
+            {
+                "from": edge[0],
+                "to": edge[1],
+                "type": edge[2],
+                "key": edge[3],
+                "props": storage.get_edge_props(edge),
+            }
+            for edge in edges
+        ],
+    }
+    incoming = _incoming_pairs(storage, list(nodes), edges)
+    if incoming:
+        payload["incoming"] = incoming
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+
+
+def _read_phpjoern_csv(nodes: Path | str, edges: Path | str) -> Storage:
+    """Read a phpjoern CSV pair into a new storage.
+
+    Logs one warning for each node row whose node exists, each edge
+    endpoint no node row named, and each edge row whose edge exists.
+
+    Raises:
+        OSError: If a file cannot be read.
     """
     storage = Storage()
-    with open(node_csv, encoding="utf-8", newline="") as n_file:
-        reader = DictReader(n_file, delimiter="\t")
-        for node_props in reader:
-            nid = node_props.get("id:int", None)
+    with open(nodes, encoding="utf-8", newline="") as node_file:
+        for node_props in DictReader(node_file, delimiter="\t"):
+            nid = node_props.get(_NODE_ID_COLUMN)
             if nid is None:
                 nid = node_props.get("id")
             if nid is None:
                 continue
-            if not storage.add_node(nid) and verbose:
+            if not storage.add_node(nid):
                 logger.warning("Node %s already exists in the graph", nid)
-            if not storage.set_node_props(nid, node_props) and verbose:
-                logger.warning("Failed to set properties for node %s", nid)
-    with open(edge_csv, encoding="utf-8", newline="") as f:
-        reader = DictReader(f, delimiter="\t")
-        for edge_props in reader:
-            f_nid = _edge_column(edge_props, "start")
-            t_nid = _edge_column(edge_props, "end")
-            e_type = _edge_column(edge_props, "type")
+            storage.set_node_props(nid, node_props)
+    with open(edges, encoding="utf-8", newline="") as edge_file:
+        for edge_props in DictReader(edge_file, delimiter="\t"):
+            source = _edge_column(edge_props, "start")
+            target = _edge_column(edge_props, "end")
             key_cell = edge_props.pop(_KEY_COLUMN, None)
-            edge_id = (f_nid, t_nid, e_type, int(key_cell) if key_cell else 0)
-            if not storage.contains_node(edge_id[0]):
-                storage.add_node(edge_id[0])
-                if verbose:
-                    logger.warning("Node %s does not exist", edge_id[0])
-            if not storage.contains_node(edge_id[1]):
-                storage.add_node(edge_id[1])
-                if verbose:
-                    logger.warning("Node %s does not exist", edge_id[1])
-            if not storage.add_edge(edge_id) and verbose:
+            edge_id = (
+                source,
+                target,
+                _edge_column(edge_props, "type"),
+                int(key_cell) if key_cell else 0,
+            )
+            for endpoint in (source, target):
+                if storage.add_node(endpoint):
+                    logger.warning("Node %s does not exist", endpoint)
+            if not storage.add_edge(edge_id):
                 logger.warning(
-                    "Edge %s -> %s already exists in the graph", f_nid, t_nid
+                    "Edge %s -> %s already exists in the graph", source, target
                 )
-            if not storage.set_edge_props(edge_id, edge_props) and verbose:
-                logger.warning("Failed to set properties for edge %s", edge_id)
-    return CpgGraph(storage)
+            storage.set_edge_props(edge_id, edge_props)
+    return storage
+
+
+def load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph:
+    """Load a phpjoern CSV pair into a CpgGraph.
+
+    Each duplicate node row, duplicate edge row and edge endpoint that
+    no node row named logs one warning to the logger "cpg2py".
+
+    Args:
+        nodes: The node file.
+        edges: The edge file.
+
+    Raises:
+        OSError: If a file cannot be read.
+    """
+    return CpgGraph(_read_phpjoern_csv(nodes, edges))
 
 
 def _cell(value: Any) -> str:
@@ -156,8 +245,8 @@ def _write_rows(path: Path | str, header: list[str], rows: Iterable[list[str]]) 
 def save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> None:
     """Write a storage as the tab-separated node and edge files.
 
-    cpg_graph reads the two files back with the same nodes, edges and
-    edge keys; property values come back as text.
+    load_cpg_graph reads the two files back with the same nodes, edges
+    and edge keys; property values come back as text.
 
     Args:
         storage: Graph to write; left unchanged.
@@ -215,9 +304,10 @@ def save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> No
     )
 
 
-def storage_from_file(
+def load_storage(
     path: Path | str,
     format: GraphFormat | str | None = None,
+    *,
     schema: JoernSchema | None = None,
 ) -> Storage:
     """Read any graph file format into a new storage.
@@ -235,17 +325,20 @@ def storage_from_file(
     Raises:
         FormatError: If the format is not detected or the file breaks
             its layout.
-        ValueError: If format names no GraphFormat, or as
-            storage_from_json raises it.
-        KeyError: As storage_from_json raises it.
+        ValueError: If format names no GraphFormat; or if a JSON file
+            is not JSON, lacks "nodes" or "edges", names one edge
+            identifier twice, or an "incoming" pair names an edge the
+            file lacks.
+        KeyError: If an edge object of a JSON file lacks "from", "to"
+            or "type", or an "incoming" pair names an unknown node.
         OSError: If the path cannot be read.
     """
     path = Path(path)
     fmt = detect_format(path) if format is None else GraphFormat(format)
     if fmt is GraphFormat.JSON:
-        return storage_from_json(path)
+        return _read_json(path)
     if fmt is GraphFormat.PHPJOERN_CSV:
-        return cpg_graph(path / "nodes.csv", path / "rels.csv").storage
+        return _read_phpjoern_csv(path / "nodes.csv", path / "rels.csv")
     base = read_graph(path, fmt, schema or JoernSchema.bundled())
     return Storage(base)
 

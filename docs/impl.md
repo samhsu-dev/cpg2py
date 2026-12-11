@@ -42,7 +42,7 @@ Paired designs: [design-storage.md](design-storage.md), [design-storage-base-lay
 ### design-storage-base-layer.md
 
 - `GraphBuilder.freeze` matches the edges `add_in_edges` named with one dict per edge type, keyed by `source * node count + target`; one dict over all edges held about 50 MB more on the 1.6 MB PHP `cpg.bin` (392 981 edges, 102 652 of them `REACHING_DEF`, the largest edge type). A dict emptied by `pop` keeps its table until it is freed.
-- On that file, loading with `joern_graph` takes 0.58 s and 152 MB peak RSS (Python 3.12, Apple silicon); recording an edge with `add_edge` (0.12 s), recording the incoming orders with `add_in_edges` (0.14 s) and `freeze` (0.21 s) are the largest parts.
+- On that file, loading with `load_joern_graph` takes 0.58 s and 152 MB peak RSS (Python 3.12, Apple silicon); recording an edge with `add_edge` (0.12 s), recording the incoming orders with `add_in_edges` (0.14 s) and `freeze` (0.21 s) are the largest parts.
 - `add_edge` records an edge key only when one is given, and the flatgraph reader passes one shared empty mapping for edges without a property value and reuses each node identifier string, whose hash is then computed once.
 
 ### design-formats.md

@@ -2,13 +2,13 @@
 
 > Load a Joern code property graph (CPG) from any Joern graph file format into memory, query and change its nodes, edges and traversals from Python, and save it back as a Joern 4 flatgraph file.
 
-`storage_from_file` detects and reads a flatgraph or OverflowDB `cpg.bin`, a `joern-export` folder (neo4jcsv, GraphML, GraphSON), a cpg2py JSON file or a phpjoern CSV pair into a `Storage`. `joern_graph` returns a `JoernGraph` that selects nodes by node label, follows and adds `CALL` edges and saves through `save_flatgraph`. `cpg_graph` reads a phpjoern CSV pair into a `CpgGraph`, and `save_tsv` writes a `Storage` back as one. The base classes `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier` build queriers for other graph schemas.
+`load_storage` detects and reads a flatgraph or OverflowDB `cpg.bin`, a `joern-export` folder (neo4jcsv, GraphML, GraphSON), a cpg2py JSON file or a phpjoern CSV pair into a `Storage`. `load_joern_graph` returns a `JoernGraph` that selects nodes by node label, follows and adds `CALL` edges and saves through `save_flatgraph`. `load_cpg_graph` reads a phpjoern CSV pair into a `CpgGraph`, and `save_tsv` writes a `Storage` back as one. The base classes `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier` build queriers for other graph schemas.
 
 ## Instructions for Agents
 
 - Import every name from the top-level package `cpg2py`; never import from `cpg2py._abc`, `cpg2py._cpg`, `cpg2py._formats`, `cpg2py._joern` or `cpg2py._loaders`.
-- Call `joern_graph(path)` or `storage_from_file(path)` for a Joern `cpg.bin` or export; pass `format=` only when detection fails with `FormatError`.
-- Call `cpg_graph(node_csv, edge_csv)` with `pathlib.Path` arguments to load a phpjoern CSV pair, and `save_tsv(storage, node_csv, edge_csv)` to write one.
+- Call `load_joern_graph(path)` or `load_storage(path)` for a Joern `cpg.bin` or export; pass `format=` only when detection fails with `FormatError`.
+- Call `load_cpg_graph(nodes, edges)` to load a phpjoern CSV pair, and `save_tsv(storage, node_csv, edge_csv)` to write one.
 - Pass node identifiers as `str` values, such as `graph.node("2")`.
 - An edge identifier is `(source, target, edge type, edge key)`; a 3-tuple means edge key `0`. Use `Storage.new_edge` to add a parallel edge under a fresh edge key.
 - Catch `SchemaError` around `save_flatgraph` and `JoernGraph.save`; its `problems` list names each node or edge Joern would reject.
@@ -40,9 +40,9 @@
 ```python
 from pathlib import Path
 
-from cpg2py import cpg_graph, save_tsv
+from cpg2py import load_cpg_graph, save_tsv
 
-graph = cpg_graph(Path("nodes.csv"), Path("rels.csv"))
+graph = load_cpg_graph(Path("nodes.csv"), Path("rels.csv"))
 func = graph.first_node(lambda n: n.type == "AST_FUNC_DECL")
 print(func.id, func.name, func.line_num)  # 2 main 3
 print([c.name for c in graph.children(func)])  # ['x']
@@ -53,9 +53,9 @@ save_tsv(graph.storage, "out/nodes.csv", "out/rels.csv")
 
 Constructors and writer:
 
-- **`cpg_graph(node_csv: Path, edge_csv: Path, verbose: bool = False) -> CpgGraph`** — Loads the node and edge CSV files into a new graph. Raises `OSError` when a file cannot be read and `ValueError` when a `key:int` cell is not an integer.
+- **`load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph`** — Loads the node and edge CSV files into a new graph and logs duplicate nodes, duplicate edges and created edge endpoints as warnings to the `cpg2py` logger. Raises `OSError` when a file cannot be read and `ValueError` when a `key:int` cell is not an integer.
 - **`CpgGraph(target: Storage)`** — Wraps an existing `Storage`.
-- **`save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> None`** — Writes the storage as a node file and an edge file that `cpg_graph` reads back with the same nodes, edges and edge keys. Raises `ValueError` when a node property `id:int` or an edge property `start`, `end`, `type` or `key:int` differs from the identifier part its column holds, `TypeError` when a property value is not JSON-serializable, both before either file is opened, and `OSError` when a file cannot be written.
+- **`save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> None`** — Writes the storage as a node file and an edge file that `load_cpg_graph` reads back with the same nodes, edges and edge keys. Raises `ValueError` when a node property `id:int` or an edge property `start`, `end`, `type` or `key:int` differs from the identifier part its column holds, `TypeError` when a property value is not JSON-serializable, both before either file is opened, and `OSError` when a file cannot be written.
 
 `CpgGraph` lookup:
 
@@ -87,9 +87,8 @@ print([e.var for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 
 | Input | Format |
 |-------|--------|
-| `node_csv` | UTF-8, tab-separated, header row; node identifier column `id:int` or `id`; every column becomes a node property |
-| `edge_csv` | UTF-8, tab-separated, header row; columns `start`, `end`, `type`, or `start:str`, `end:str`, `type:str`; optional `key:int`, the edge key (empty or absent: `0`); every other column becomes an edge property |
-| `verbose=True` | logs duplicate nodes, duplicate edges and created edge endpoints as warnings to the `cpg2py` logger |
+| node file | UTF-8, tab-separated, header row; node identifier column `id:int` or `id`; every column becomes a node property |
+| edge file | UTF-8, tab-separated, header row; columns `start`, `end`, `type`, or `start:str`, `end:str`, `type:str`; optional `key:int`, the edge key (empty or absent: `0`); every other column becomes an edge property |
 
 `save_tsv` writes `id:int` first in the node file and `start`, `end`, `type` first in the edge file, followed by `key:int` when an edge has an edge key other than `0` or a property `key:int`. The other property keys follow in the order the nodes or edges first hold them. A `str` value is written as is, an `int`, `float` or `bool` value as its `str()` text, any other value as JSON text, and `None` or an absent property as an empty cell.
 
@@ -102,7 +101,7 @@ print([e.var for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 - A second CSV row with an existing node identifier or edge overwrites the properties of the same keys.
 - `topfile_node` caches its results per graph and node identifier; call `CpgGraph.topfile_node.cache_clear()` after changing the storage.
 - The traversal methods return generators; wrap them in `list()` to iterate twice.
-- After `save_tsv` and `cpg_graph`, every property value is a `str`; a property that a node or edge lacked becomes `""` when another node or edge of its file holds it; each node gains `id:int` and each edge `start`, `end` and `type`.
+- After `save_tsv` and `load_cpg_graph`, every property value is a `str`; a property that a node or edge lacked becomes `""` when another node or edge of its file holds it; each node gains `id:int` and each edge `start`, `end` and `type`.
 # Extending
 
 > Builds a graph querier for another graph schema by subclassing `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier`.
@@ -184,9 +183,9 @@ print([n.node_id for n in shallow.descendants(shallow.node("1"))])  # ['2']
 ## Quick Start
 
 ```python
-from cpg2py import SchemaError, joern_graph, storage_from_file
+from cpg2py import SchemaError, load_joern_graph, load_storage
 
-graph = joern_graph("out/cpg.bin")
+graph = load_joern_graph("out/cpg.bin")
 unresolved = [c for c in graph.calls() if not any(graph.callees(c))]
 logout = "auth/admin_logout.php:<global>"
 target = next(m for m in graph.methods() if m.full_name == logout)
@@ -201,12 +200,12 @@ except SchemaError as error:
 
 Constructors and writer:
 
-- **`storage_from_file(path: Path | str, format: GraphFormat | str | None = None, schema: JoernSchema | None = None) -> Storage`** — Reads a graph file or folder into a new storage; detects the graph file format when `format` is `None`. Raises `FormatError` when no format matches or the file breaks its format, `ValueError` for a format name no `GraphFormat` has, `OSError` when the path cannot be read, and what `storage_from_json` raises for a JSON file.
-- **`joern_graph(path: Path | str, format: GraphFormat | str | None = None) -> JoernGraph`** — `JoernGraph(storage_from_file(path, format))`. Raises what `storage_from_file` raises.
-- **`JoernGraph(target: Storage)`** — Wraps an existing `Storage`.
+- **`load_storage(path: Path | str, format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> Storage`** — Reads a graph file or folder into a new storage; detects the graph file format when `format` is `None`. Raises `FormatError` when no format matches or the file breaks its format, `ValueError` for a format name no `GraphFormat` has, `OSError` when the path cannot be read, and `ValueError` or `KeyError` for a JSON file that breaks the layout on [Storage](storage.md).
+- **`load_joern_graph(path: Path | str, format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> JoernGraph`** — Reads the file with `load_storage` and returns a `JoernGraph` that keeps `schema`. Raises what `load_storage` raises.
+- **`JoernGraph(target: Storage, schema: JoernSchema | None = None)`** — Wraps an existing `Storage`; the property `schema` gives the schema, `JoernSchema.bundled()` when none was passed.
 - **`save_flatgraph(storage: Storage, path: Path | str, schema: JoernSchema | None = None) -> dict[str, str]`** — Writes the storage as a flatgraph file that Joern 4 loads, replacing `path`, and returns the map from each changed node identifier to its new one. Raises `SchemaError` before writing when a node or edge breaks the Joern schema, and `OSError` when the file cannot be written.
-- **`GraphFormat`** — Enum of graph file formats: `FLATGRAPH` (`"flatgraph"`), `OVERFLOWDB` (`"overflowdb"`), `NEO4JCSV` (`"neo4jcsv"`), `GRAPHML` (`"graphml"`), `GRAPHSON` (`"graphson"`), `JSON` (`"json"`), `PHPJOERN_CSV` (`"csv"`).
-- **`JoernSchema.bundled() -> JoernSchema`** — The schema of Joern 4.0.655, the default of `storage_from_file` and `save_flatgraph`.
+- **`GraphFormat`** — Enum of graph file formats: `FLATGRAPH` (`"flatgraph"`), `OVERFLOWDB` (`"overflowdb"`), `NEO4J_CSV` (`"neo4jcsv"`), `GRAPHML` (`"graphml"`), `GRAPHSON` (`"graphson"`), `JSON` (`"json"`), `PHPJOERN_CSV` (`"phpjoern-csv"`).
+- **`JoernSchema.bundled() -> JoernSchema`** — The schema of Joern 4.0.655, the default of `load_storage` and `save_flatgraph`.
 - **`JoernSchema.from_json(path: Path) -> JoernSchema`** — Loads another Joern version's schema file. Raises `SchemaError` when the file is malformed.
 
 `JoernGraph` methods (also `nodes`, `first_node`, `edges`, `succ`, `prev`, `descendants`, `ancestors` of `AbcGraphQuerier`):
@@ -217,7 +216,7 @@ Constructors and writer:
 - **`callees(call: JoernNode) -> Iterable[JoernNode]`** — Yields the `METHOD` nodes the call site may invoke, over `CALL` edges.
 - **`callers(method: JoernNode) -> Iterable[JoernNode]`** — Yields the `CALL` nodes that may invoke the method.
 - **`add_call_edge(call: JoernNode, method: JoernNode) -> JoernEdge`** — Adds the edge `(call, method, "CALL", 0)` and returns it; returns the existing `CALL` edge between them and adds nothing when one exists. Raises `ValueError` when `call` is not labelled `CALL` or `method` is not labelled `METHOD`.
-- **`save(path: Path | str) -> dict[str, str]`** — `save_flatgraph(self.storage, path)`.
+- **`save(path: Path | str) -> dict[str, str]`** — `save_flatgraph(self.storage, path, self.schema)`.
 
 `JoernNode` accessors (each `None` when the property is absent): `label` (property `label`), `name` (`NAME`), `full_name` (`FULL_NAME`), `method_full_name` (`METHOD_FULL_NAME`), `signature` (`SIGNATURE`), `code` (`CODE`), `filename` (`FILENAME`), `line_number` (`LINE_NUMBER`, `int`); plus `node_id`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
 
@@ -226,7 +225,7 @@ Constructors and writer:
 ```python
 call = next(iter(graph.calls()))
 print(call.method_full_name, [m.full_name for m in graph.callees(call)])
-storage = storage_from_file("export/", format="neo4jcsv")
+storage = load_storage("export/", format="neo4jcsv")
 ```
 
 ## Configuration
@@ -236,10 +235,10 @@ storage = storage_from_file("export/", format="neo4jcsv")
 | file starting with `FLT GRPH` | `FLATGRAPH` |
 | file starting with `H:2,` | `OVERFLOWDB` |
 | folder with `nodes.csv` and `rels.csv` | `PHPJOERN_CSV` |
-| folder with a `nodes_<label>_header.csv` file | `NEO4JCSV` |
+| folder with a `nodes_<label>_header.csv` file | `NEO4J_CSV` |
 | XML file with a `<graphml` element in its first 4096 bytes | `GRAPHML` |
 | JSON file with `"tinker:graph"` in its first or last 4096 bytes | `GRAPHSON` |
-| other JSON file | `JSON` (the layout of `Storage.save_json`) |
+| other JSON file | `JSON` (the layout `save_json` writes) |
 | folder holding exactly one of `export.xml` and `export.json` | the format of that file |
 
 ## Gotchas
@@ -257,7 +256,7 @@ storage = storage_from_file("export/", format="neo4jcsv")
 ## Quick Start
 
 ```python
-from cpg2py import Storage, storage_from_json
+from cpg2py import Storage, load_storage, save_json
 
 storage = Storage()
 storage.add_node("1")
@@ -265,8 +264,8 @@ storage.add_node("2")
 storage.add_edge(("1", "2", "PARENT_OF"))
 storage.set_edge_prop(("1", "2", "PARENT_OF"), "type", "PARENT_OF")
 print(storage.new_edge("1", "2", "PARENT_OF"))  # ('1', '2', 'PARENT_OF', 1)
-storage.save_json("graph.json")
-print(storage_from_json("graph.json"))  # MultiDiGraph(nodes=2, edges=2)
+save_json(storage, "graph.json")
+print(load_storage("graph.json"))  # MultiDiGraph(nodes=2, edges=2)
 ```
 
 ## API
@@ -276,7 +275,7 @@ An edge identifier `EdgeId` is the tuple `(from, to, type, key)`. The edge key t
 Constructors:
 
 - **`Storage()`** — Creates an empty graph.
-- **`storage_from_json(path: Path | str) -> Storage`** — Loads a graph from a JSON file. Raises `OSError`, `ValueError` or `KeyError` as `load_json` does.
+- **`load_storage(path: Path | str, format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> Storage`** — Reads a graph file into a new storage; the other graph file formats are on [Joern graph](joern-graph.md). For a JSON file it raises `OSError` when the file cannot be read, `ValueError` on invalid JSON, a missing `"nodes"` or `"edges"` key or an edge identifier named twice, and `KeyError` when an edge lacks `"from"`, `"to"` or `"type"`.
 
 Structure:
 
@@ -300,8 +299,7 @@ Properties:
 
 Persistence:
 
-- **`save_json(path: Path | str) -> None`** — Writes the graph as UTF-8 JSON. Raises `OSError` when the file cannot be written and `TypeError` when a property value is not JSON-serializable.
-- **`load_json(path: Path | str) -> None`** — Replaces the graph with the file contents. Raises `OSError` when the file cannot be read, `ValueError` on invalid JSON, a missing `"nodes"` or `"edges"` key or an edge identifier named twice, and `KeyError` when an edge lacks `"from"`, `"to"` or `"type"`. On an error the storage stays unchanged.
+- **`save_json(storage: Storage, path: Path | str) -> None`** — Writes the storage as UTF-8 JSON that `load_storage` reads back. Raises `OSError` when the file cannot be written and `TypeError` when a property value is not JSON-serializable.
 
 ```python
 storage.set_node_props("1", {"name": "main", "type": "AST_FUNC_DECL"})
@@ -311,16 +309,16 @@ print(list(storage.successors("1")))  # ['2', '2']
 
 ## Configuration
 
-JSON file layout read and written by `save_json` and `load_json`:
+JSON file layout read and written by `save_json` and `load_storage`:
 
 ```json
 {"nodes": {"1": {"name": "main"}, "2": {}},
  "edges": [{"from": "1", "to": "2", "type": "PARENT_OF", "key": 0, "props": {"type": "PARENT_OF"}}]}
 ```
 
-`load_json` keeps an edge's `"key"`; an edge without one gets the smallest edge key that no earlier edge with the same source, target and type holds.
+`load_storage` keeps an edge's `"key"`; an edge without one gets the smallest edge key that no earlier edge with the same source, target and type holds.
 
-`save_json` adds the top-level key `"incoming"` only when the incoming edges of some node are in an order that `"nodes"` and `"edges"` alone do not give back, such as after reading a flatgraph file. It maps each such node to `[edge type, source]` pairs in incoming order, for example `"incoming": {"2": [["CFG", "3"], ["AST", "1"]]}`; `load_json` lists those edges first, then the other incoming edges of the node. A pair naming an unknown node raises `KeyError`, and a pair naming more edges than the file holds raises `ValueError`.
+`save_json` adds the top-level key `"incoming"` only when the incoming edges of some node are in an order that `"nodes"` and `"edges"` alone do not give back, such as after reading a flatgraph file. It maps each such node to `[edge type, source]` pairs in incoming order, for example `"incoming": {"2": [["CFG", "3"], ["AST", "1"]]}`; `load_storage` lists those edges first, then the other incoming edges of the node. A pair naming an unknown node raises `KeyError`, and a pair naming more edges than the file holds raises `ValueError`.
 
 ## Gotchas
 
@@ -328,4 +326,4 @@ JSON file layout read and written by `save_json` and `load_json`:
 - Adding or removing a node or edge while iterating `get_nodes` or `get_edges` raises `RuntimeError` on the next item.
 - Changing a dictionary that `get_node_props` or `get_edge_props` returns leaves the storage unchanged; use the `set_*` methods.
 - A self-loop edge appears once in `out_edges` and once in `in_edges`.
-- `load_json` creates a node with no properties for an edge endpoint missing from `"nodes"`.
+- `load_storage` creates a node with no properties for an edge endpoint missing from `"nodes"`.

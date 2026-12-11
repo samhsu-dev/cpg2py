@@ -7,7 +7,7 @@ Routing file: [glossary.md](glossary.md).
 ### Code property graph (CPG)
 - **Definition:** A directed multigraph whose nodes are code elements and whose typed edges combine abstract syntax tree, control flow and data flow relations between them.
 - **Example:** a Joern export with node rows `1 File`, `2 AST_FUNC_DECL` and the edge row `1 2 PARENT_OF` → a CPG of two nodes joined by one `PARENT_OF` edge.
-- **Source:** `src/cpg2py/_cpg/graph.py` `CpgGraph`; `src/cpg2py/_loaders.py` `cpg_graph`
+- **Source:** `src/cpg2py/_cpg/graph.py` `CpgGraph`; `src/cpg2py/_loaders.py` `load_cpg_graph`
 
 ## Storage
 
@@ -17,7 +17,7 @@ Routing file: [glossary.md](glossary.md).
 
 ### Base layer
 - **Definition:** The immutable part of a storage that a reader fills once from a graph file, kept in columns per property and in compressed sparse row arrays per edge direction.
-- **Example:** `storage_from_file("cpg.bin")` → a storage whose base layer holds every node and edge of the file and whose delta layer is empty.
+- **Example:** `load_storage("cpg.bin")` → a storage whose base layer holds every node and edge of the file and whose delta layer is empty.
 - **Source:** `src/cpg2py/_abc/base.py` `GraphBase`; `src/cpg2py/_abc/base.py` `GraphBuilder`
 
 ### Delta layer
@@ -87,8 +87,8 @@ Routing file: [glossary.md](glossary.md).
 ### CPG graph querier
 - **Is a:** Graph querier
 - **Definition:** A graph querier over a code property graph whose node queriers and edge queriers read Joern properties under typed names and that adds child, parent and data flow queries and the top file node search.
-- **Example:** `cpg_graph(Path("nodes.csv"), Path("rels.csv"))` on the Joern export of the CPG example → a CPG graph querier whose `children(graph.node("1"))` yields node `2`.
-- **Source:** `src/cpg2py/_cpg/graph.py` `CpgGraph`; `src/cpg2py/_loaders.py` `cpg_graph`
+- **Example:** `load_cpg_graph("nodes.csv", "rels.csv")` on the Joern export of the CPG example → a CPG graph querier whose `children(graph.node("1"))` yields node `2`.
+- **Source:** `src/cpg2py/_cpg/graph.py` `CpgGraph`; `src/cpg2py/_loaders.py` `load_cpg_graph`
 
 ## CPG edge types
 

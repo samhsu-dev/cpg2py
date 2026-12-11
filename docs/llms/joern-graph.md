@@ -5,9 +5,9 @@
 ## Quick Start
 
 ```python
-from cpg2py import SchemaError, joern_graph, storage_from_file
+from cpg2py import SchemaError, load_joern_graph, load_storage
 
-graph = joern_graph("out/cpg.bin")
+graph = load_joern_graph("out/cpg.bin")
 unresolved = [c for c in graph.calls() if not any(graph.callees(c))]
 logout = "auth/admin_logout.php:<global>"
 target = next(m for m in graph.methods() if m.full_name == logout)
@@ -22,12 +22,12 @@ except SchemaError as error:
 
 Constructors and writer:
 
-- **`storage_from_file(path: Path | str, format: GraphFormat | str | None = None, schema: JoernSchema | None = None) -> Storage`** — Reads a graph file or folder into a new storage; detects the graph file format when `format` is `None`. Raises `FormatError` when no format matches or the file breaks its format, `ValueError` for a format name no `GraphFormat` has, `OSError` when the path cannot be read, and what `storage_from_json` raises for a JSON file.
-- **`joern_graph(path: Path | str, format: GraphFormat | str | None = None) -> JoernGraph`** — `JoernGraph(storage_from_file(path, format))`. Raises what `storage_from_file` raises.
-- **`JoernGraph(target: Storage)`** — Wraps an existing `Storage`.
+- **`load_storage(path: Path | str, format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> Storage`** — Reads a graph file or folder into a new storage; detects the graph file format when `format` is `None`. Raises `FormatError` when no format matches or the file breaks its format, `ValueError` for a format name no `GraphFormat` has, `OSError` when the path cannot be read, and `ValueError` or `KeyError` for a JSON file that breaks the layout on [Storage](storage.md).
+- **`load_joern_graph(path: Path | str, format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> JoernGraph`** — Reads the file with `load_storage` and returns a `JoernGraph` that keeps `schema`. Raises what `load_storage` raises.
+- **`JoernGraph(target: Storage, schema: JoernSchema | None = None)`** — Wraps an existing `Storage`; the property `schema` gives the schema, `JoernSchema.bundled()` when none was passed.
 - **`save_flatgraph(storage: Storage, path: Path | str, schema: JoernSchema | None = None) -> dict[str, str]`** — Writes the storage as a flatgraph file that Joern 4 loads, replacing `path`, and returns the map from each changed node identifier to its new one. Raises `SchemaError` before writing when a node or edge breaks the Joern schema, and `OSError` when the file cannot be written.
-- **`GraphFormat`** — Enum of graph file formats: `FLATGRAPH` (`"flatgraph"`), `OVERFLOWDB` (`"overflowdb"`), `NEO4JCSV` (`"neo4jcsv"`), `GRAPHML` (`"graphml"`), `GRAPHSON` (`"graphson"`), `JSON` (`"json"`), `PHPJOERN_CSV` (`"csv"`).
-- **`JoernSchema.bundled() -> JoernSchema`** — The schema of Joern 4.0.655, the default of `storage_from_file` and `save_flatgraph`.
+- **`GraphFormat`** — Enum of graph file formats: `FLATGRAPH` (`"flatgraph"`), `OVERFLOWDB` (`"overflowdb"`), `NEO4J_CSV` (`"neo4jcsv"`), `GRAPHML` (`"graphml"`), `GRAPHSON` (`"graphson"`), `JSON` (`"json"`), `PHPJOERN_CSV` (`"phpjoern-csv"`).
+- **`JoernSchema.bundled() -> JoernSchema`** — The schema of Joern 4.0.655, the default of `load_storage` and `save_flatgraph`.
 - **`JoernSchema.from_json(path: Path) -> JoernSchema`** — Loads another Joern version's schema file. Raises `SchemaError` when the file is malformed.
 
 `JoernGraph` methods (also `nodes`, `first_node`, `edges`, `succ`, `prev`, `descendants`, `ancestors` of `AbcGraphQuerier`):
@@ -38,7 +38,7 @@ Constructors and writer:
 - **`callees(call: JoernNode) -> Iterable[JoernNode]`** — Yields the `METHOD` nodes the call site may invoke, over `CALL` edges.
 - **`callers(method: JoernNode) -> Iterable[JoernNode]`** — Yields the `CALL` nodes that may invoke the method.
 - **`add_call_edge(call: JoernNode, method: JoernNode) -> JoernEdge`** — Adds the edge `(call, method, "CALL", 0)` and returns it; returns the existing `CALL` edge between them and adds nothing when one exists. Raises `ValueError` when `call` is not labelled `CALL` or `method` is not labelled `METHOD`.
-- **`save(path: Path | str) -> dict[str, str]`** — `save_flatgraph(self.storage, path)`.
+- **`save(path: Path | str) -> dict[str, str]`** — `save_flatgraph(self.storage, path, self.schema)`.
 
 `JoernNode` accessors (each `None` when the property is absent): `label` (property `label`), `name` (`NAME`), `full_name` (`FULL_NAME`), `method_full_name` (`METHOD_FULL_NAME`), `signature` (`SIGNATURE`), `code` (`CODE`), `filename` (`FILENAME`), `line_number` (`LINE_NUMBER`, `int`); plus `node_id`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
 
@@ -47,7 +47,7 @@ Constructors and writer:
 ```python
 call = next(iter(graph.calls()))
 print(call.method_full_name, [m.full_name for m in graph.callees(call)])
-storage = storage_from_file("export/", format="neo4jcsv")
+storage = load_storage("export/", format="neo4jcsv")
 ```
 
 ## Configuration
@@ -57,10 +57,10 @@ storage = storage_from_file("export/", format="neo4jcsv")
 | file starting with `FLT GRPH` | `FLATGRAPH` |
 | file starting with `H:2,` | `OVERFLOWDB` |
 | folder with `nodes.csv` and `rels.csv` | `PHPJOERN_CSV` |
-| folder with a `nodes_<label>_header.csv` file | `NEO4JCSV` |
+| folder with a `nodes_<label>_header.csv` file | `NEO4J_CSV` |
 | XML file with a `<graphml` element in its first 4096 bytes | `GRAPHML` |
 | JSON file with `"tinker:graph"` in its first or last 4096 bytes | `GRAPHSON` |
-| other JSON file | `JSON` (the layout of `Storage.save_json`) |
+| other JSON file | `JSON` (the layout `save_json` writes) |
 | folder holding exactly one of `export.xml` and `export.json` | the format of that file |
 
 ## Gotchas

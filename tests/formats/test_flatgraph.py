@@ -68,7 +68,7 @@ test_flatgraph_write_keeps_incoming_entries_of_read_file:
     read -> write gives the qty and neighbor arrays of every incoming
     entry of the sample unchanged.
 test_flatgraph_read_save_json_load_write_keeps_incoming_entries:
-    read -> save_json -> load_json -> write also gives every incoming
+    read -> save_json -> load_storage -> write also gives every incoming
     entry of the sample unchanged.
 test_flatgraph_sample_incoming_values_repeat_outgoing_values:
     In the sample, the edge property values of the incoming entries
@@ -105,6 +105,7 @@ from cpg2py._abc import Storage
 from cpg2py._exceptions import FormatError
 from cpg2py._formats import flatgraph
 from cpg2py._formats.schema import JoernSchema
+from cpg2py._loaders import load_storage, save_json
 
 
 def _snapshot(storage: Storage) -> dict[str, Any]:
@@ -641,9 +642,8 @@ def _incoming_entries(
 def test_flatgraph_read_save_json_load_write_keeps_incoming_entries(
     tiny: Storage, tiny_fg: Path, tmp_path: Path, schema: JoernSchema
 ) -> None:
-    tiny.save_json(tmp_path / "tiny.json")
-    loaded = Storage()
-    loaded.load_json(tmp_path / "tiny.json")
+    save_json(tiny, tmp_path / "tiny.json")
+    loaded = load_storage(tmp_path / "tiny.json")
 
     _write(loaded, tmp_path / "cpg.bin", schema)
 

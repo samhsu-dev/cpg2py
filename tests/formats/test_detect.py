@@ -3,7 +3,10 @@
 test_detect_format_joern_samples_named_by_format:
     Each Joern 4 sample of tests/data, file or folder, gets its format.
 test_detect_format_storage_json_files_are_json:
-    The JSON files Storage.save_json writes are JSON.
+    The JSON files of the load_storage tests are JSON.
+test_graph_format_values_name_formats:
+    "phpjoern-csv" and "neo4jcsv" name PHPJOERN_CSV and NEO4J_CSV, and
+    the retired value "csv" names no format.
 test_detect_format_phpjoern_folder_is_phpjoern_csv:
     A folder holding nodes.csv and rels.csv is a phpjoern CSV pair.
 test_detect_format_first_bytes_name_format:
@@ -38,7 +41,7 @@ from cpg2py._formats.schema import JoernSchema
     ("relative", "expected"),
     [
         ("tiny-fg.bin", GraphFormat.FLATGRAPH),  # joern-parse output
-        ("tiny-exp/neo4jcsv", GraphFormat.NEO4JCSV),  # export folder
+        ("tiny-exp/neo4jcsv", GraphFormat.NEO4J_CSV),  # export folder
         ("tiny-exp/graphml", GraphFormat.GRAPHML),  # folder of export.xml
         ("tiny-exp/graphml/export.xml", GraphFormat.GRAPHML),  # the file
         ("tiny-exp/graphson", GraphFormat.GRAPHSON),  # folder of export.json
@@ -52,10 +55,17 @@ def test_detect_format_joern_samples_named_by_format(
 
 
 def test_detect_format_storage_json_files_are_json(data_dir: Path) -> None:
-    files = sorted((data_dir / "storage_load_json_accepts").glob("*.json"))
+    files = sorted((data_dir / "load_storage_json_accepts").glob("*.json"))
 
     assert files
     assert {detect_format(f) for f in files} == {GraphFormat.JSON}
+
+
+def test_graph_format_values_name_formats() -> None:
+    assert GraphFormat("phpjoern-csv") is GraphFormat.PHPJOERN_CSV
+    assert GraphFormat("neo4jcsv") is GraphFormat.NEO4J_CSV
+    with pytest.raises(ValueError):
+        GraphFormat("csv")
 
 
 def test_detect_format_phpjoern_folder_is_phpjoern_csv(tmp_path: Path) -> None:

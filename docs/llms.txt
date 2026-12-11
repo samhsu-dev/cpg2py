@@ -2,13 +2,13 @@
 
 > Load a Joern code property graph (CPG) from any Joern graph file format into memory, query and change its nodes, edges and traversals from Python, and save it back as a Joern 4 flatgraph file.
 
-`storage_from_file` detects and reads a flatgraph or OverflowDB `cpg.bin`, a `joern-export` folder (neo4jcsv, GraphML, GraphSON), a cpg2py JSON file or a phpjoern CSV pair into a `Storage`. `joern_graph` returns a `JoernGraph` that selects nodes by node label, follows and adds `CALL` edges and saves through `save_flatgraph`. `cpg_graph` reads a phpjoern CSV pair into a `CpgGraph`, and `save_tsv` writes a `Storage` back as one. The base classes `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier` build queriers for other graph schemas.
+`load_storage` detects and reads a flatgraph or OverflowDB `cpg.bin`, a `joern-export` folder (neo4jcsv, GraphML, GraphSON), a cpg2py JSON file or a phpjoern CSV pair into a `Storage`. `load_joern_graph` returns a `JoernGraph` that selects nodes by node label, follows and adds `CALL` edges and saves through `save_flatgraph`. `load_cpg_graph` reads a phpjoern CSV pair into a `CpgGraph`, and `save_tsv` writes a `Storage` back as one. The base classes `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier` build queriers for other graph schemas.
 
 ## Instructions for Agents
 
 - Import every name from the top-level package `cpg2py`; never import from `cpg2py._abc`, `cpg2py._cpg`, `cpg2py._formats`, `cpg2py._joern` or `cpg2py._loaders`.
-- Call `joern_graph(path)` or `storage_from_file(path)` for a Joern `cpg.bin` or export; pass `format=` only when detection fails with `FormatError`.
-- Call `cpg_graph(node_csv, edge_csv)` with `pathlib.Path` arguments to load a phpjoern CSV pair, and `save_tsv(storage, node_csv, edge_csv)` to write one.
+- Call `load_joern_graph(path)` or `load_storage(path)` for a Joern `cpg.bin` or export; pass `format=` only when detection fails with `FormatError`.
+- Call `load_cpg_graph(nodes, edges)` to load a phpjoern CSV pair, and `save_tsv(storage, node_csv, edge_csv)` to write one.
 - Pass node identifiers as `str` values, such as `graph.node("2")`.
 - An edge identifier is `(source, target, edge type, edge key)`; a 3-tuple means edge key `0`. Use `Storage.new_edge` to add a parallel edge under a fresh edge key.
 - Catch `SchemaError` around `save_flatgraph` and `JoernGraph.save`; its `problems` list names each node or edge Joern would reject.

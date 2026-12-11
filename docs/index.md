@@ -4,12 +4,12 @@
 |------|---------|
 | concept.md | Problem, scope, core concepts, module contracts and scenarios |
 | model.md | Entities, relations, invariants, graph file format and JSON mappings to storage |
-| design-storage.md | `Storage` with base and delta layers, JSON persistence |
+| design-storage.md | `Storage` with base and delta layers |
 | design-storage-base-layer.md | `GraphBase` and `GraphBuilder` of the base layer |
-| design-formats.md | `GraphFormat`, `detect_format`, the readers, `JoernSchema`, `FlatgraphWriter`, `storage_from_file`, `save_flatgraph` |
+| design-formats.md | `GraphFormat`, `detect_format`, the readers, `JoernSchema`, `FlatgraphWriter`, `load_storage`, `save_json`, `save_flatgraph` |
 | design-querier.md | Generic graph, node and edge querier base classes and exceptions |
-| design-cpg.md | `CpgGraph`, `CpgNode`, `CpgEdge`, `cpg_graph`, logging |
-| design-joern.md | `JoernGraph`, `JoernNode`, `JoernEdge`, `joern_graph` |
+| design-cpg.md | `CpgGraph`, `CpgNode`, `CpgEdge`, `load_cpg_graph`, `save_tsv`, logging |
+| design-joern.md | `JoernGraph`, `JoernNode`, `JoernEdge`, `load_joern_graph` |
 | impl.md | Library APIs, file format findings, build tools, developer commands |
 | glossary.md | Glossary routing file |
 | glossary-graph.md | Glossary entries for graph, storage, querier and CPG edge terms |
