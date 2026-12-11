@@ -9,7 +9,7 @@ from typing import Callable
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
-from . import flatgraph, graphml, graphson, neo4jcsv
+from . import flatgraph, graphml, graphson, neo4jcsv, overflowdb
 from .schema import JoernSchema, PropertySpec, PropertyType, Quantity
 
 _PROBE = 4096
@@ -31,6 +31,7 @@ _Reader = Callable[[Path, JoernSchema], GraphBase]
 
 _READERS: dict[GraphFormat, _Reader] = {
     GraphFormat.FLATGRAPH: flatgraph.read,
+    GraphFormat.OVERFLOWDB: overflowdb.read,
     GraphFormat.NEO4JCSV: neo4jcsv.read,
     GraphFormat.GRAPHML: graphml.read,
     GraphFormat.GRAPHSON: graphson.read,
