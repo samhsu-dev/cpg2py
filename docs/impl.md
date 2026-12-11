@@ -54,4 +54,10 @@ Paired designs: [design-storage.md](design-storage.md), [design-formats.md](desi
 - The edge property is named `VARIABLE` in the schema and neo4jcsv, `property` in GraphML and `EdgeProperty` in GraphSON.
 - An OverflowDB file starts with the MVStore text header `H:2,block:…`; its chunks hold pages compressed with LZF.
 - A neo4jcsv folder holds `nodes_<label>_header.csv`, `nodes_<label>_data.csv`, `nodes_<label>_cypher.csv` and the same three per edge label with prefix `edges_`; the cypher files are import scripts and are not read.
+- Joern 4.0.655 neo4jcsv node headers list some columns without a type (for example `COLUMN_NUMBER`, `HASH`, `OFFSET`); their cells are empty in every row of the tiny sample, and the reader reads such a column as `string`.
+- The neo4jcsv, GraphML and GraphSON exports leave out a multi-valued property that holds no value, which the flatgraph file of the same program holds as `[]` (`DYNAMIC_TYPE_HINT_FULL_NAME` in the tiny sample); every other node property, edge, edge key and edge property of the three exports equals the flatgraph sample, apart from the multi-valued properties GraphML leaves out.
+- In the tiny sample, the second of two parallel `REACHING_DEF` edges has an empty `VARIABLE` cell in neo4jcsv and an empty `<data>` element in GraphML, and the flatgraph file holds `""` for it.
+- A GraphSON vertex property is `{"@type": "g:VertexProperty", "@value": {"@type": "g:List", "@value": [...]}}`; the edge property is `{"@type": "g:Property", "@value": <value>}` under the key `EdgeProperty`. Node identifiers are `g:Int64`, integer values `g:Int32`.
+- No reference property (`evidence`, `keyValuePairs`, `node`, `tag`) occurs in any export of the tiny sample; the readers turn a reference value into `str(value)`, which only constructed GraphSON input checks.
+- The node property rule that the neo4jcsv, GraphML and GraphSON readers share (`NodeTable`), the value decoders and the edge property name live in `_formats/neo4jcsv.py`; the other two readers import them from there.
 - `joern-export --format graphml` writes `export.xml` and `--format graphson` writes `export.json` into the output folder.
