@@ -137,6 +137,9 @@ class _Reader:
         # Properties the schema lacks, as (what, name, kind, values of
         # each position), assigned once every entry is read.
         self.unknown: list[tuple[str, str, int, list[list[Any]]]] = []
+        # Node identifier string of each node ref; the edge entries
+        # reuse these strings, whose hashes are then computed once.
+        self.ids: dict[int, str] = {}
 
     def fail(self, message: str) -> FormatError:
         return FormatError(self.file.path, message)
@@ -155,10 +158,13 @@ class _Reader:
             self.read_property(entry)
         self.assign_unknown()
         builder = GraphBuilder()
+        ids = self.ids
         for kind, positions in enumerate(self.props):
             for seq, props in enumerate(positions):
                 if props is not None:
-                    builder.add_node(str(kind << 32 | seq), props)
+                    ref = kind << 32 | seq
+                    nid = ids[ref] = str(ref)
+                    builder.add_node(nid, props)
         for entry in manifest["edges"]:
             if entry["inout"] == OUTGOING:
                 self.read_edges(entry, builder)
@@ -264,17 +270,26 @@ class _Reader:
             if len(values) < len(neighbors):
                 raise self.fail(f"{what}: fewer property values than neighbors")
         pname = self.schema.edge_property(etype) or UNKNOWN_EDGE_PROPERTY
+        targets = self.names_of(neighbors)
+        ids = self.ids
+        add_edge = builder.add_edge
+        # add_edge copies the props it is given, so edges without a
+        # property value share one empty mapping.
+        empty: dict[str, Any] = {}
         at = 0
         for seq, count in enumerate(qty[:-1]):
-            src = str(kind << 32 | seq)
+            if not count:
+                continue
+            ref = kind << 32 | seq
+            src = ids.get(ref) or str(ref)
             for i in range(at, at + count):
-                props = {}
+                props = empty
                 if values is not None:
                     value = self.decode(ptype, values[i])
                     if value is not None:
-                        props[pname] = value
+                        props = {pname: value}
                 try:
-                    builder.add_edge(src, str(neighbors[i]), etype, props)
+                    add_edge(src, targets[i], etype, props)
                 except KeyError as error:
                     raise self.fail(f"{what}: edge to no node {error}") from error
             at += count
@@ -295,16 +310,26 @@ class _Reader:
         etype = str(entry["edgeLabel"])
         what = f"incoming edges {entry['nodeLabel']}.{etype}"
         kind, qty, neighbors = self.neighbors_of(entry, what)
-        sources = list(map(str, neighbors))
+        sources = self.names_of(neighbors)
+        ids = self.ids
         at = 0
         for seq, count in enumerate(qty[:-1]):
-            if count:
-                srcs = sources[at : at + count]
-                try:
-                    builder.add_in_edges(str(kind << 32 | seq), etype, srcs)
-                except KeyError as error:
-                    raise self.fail(f"{what}: edge of no node {error}") from error
+            if not count:
+                continue
+            ref = kind << 32 | seq
+            srcs = sources[at : at + count]
+            try:
+                builder.add_in_edges(ids.get(ref) or str(ref), etype, srcs)
+            except KeyError as error:
+                raise self.fail(f"{what}: edge of no node {error}") from error
             at += count
+
+    def names_of(self, refs: array[Any]) -> list[str]:
+        """Return the node identifier string of each node ref."""
+        names = list(map(self.ids.get, refs))
+        if None in names:
+            return [name or str(ref) for name, ref in zip(names, refs)]
+        return names  # type: ignore[return-value]
 
 
 def read(path: Path, schema: JoernSchema) -> GraphBase:
