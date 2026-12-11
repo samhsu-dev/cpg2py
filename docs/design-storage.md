@@ -117,15 +117,15 @@ Property methods:
 Persistence methods:
 
 - **`save_json(path: Path | str) -> None`**
-  - **Behavior:** writes the merged state as UTF-8 JSON with two-space indentation and non-ASCII characters unescaped, in the layout of [model.md](model.md) Cross-Structure Contracts; every edge object carries `"key"` and `"props"`.
+  - **Behavior:** writes the merged state as UTF-8 JSON with two-space indentation and non-ASCII characters unescaped, in the layout of [model.md](model.md) Cross-Structure Contracts; every edge object carries `"key"` and `"props"`. The top-level `"incoming"` key lists the `[edge type, source]` pairs of each node whose incoming order differs from the order `load_json` gives from `"nodes"` and `"edges"` alone; the key is left out when no node differs.
   - **Input:** `path`, the file to write.
   - **Output:** none.
   - **Errors:** `OSError` when the file cannot be written; `TypeError` when a property value is not JSON-serializable.
 - **`load_json(path: Path | str) -> None`**
-  - **Behavior:** reads the file into a new `GraphBuilder`; an edge whose endpoint has no node entry creates that node with no properties; an edge object with `"key"` keeps that edge key. On success the new base layer replaces the base layer and the delta layer is cleared; on an error the storage stays unchanged.
+  - **Behavior:** reads the file into a new `GraphBuilder`; an edge whose endpoint has no node entry creates that node with no properties; an edge object with `"key"` keeps that edge key; the pairs of each `"incoming"` entry go to `GraphBuilder.add_in_edges`, one call per run of pairs of one edge type, so that the named edges come first in pair order. On success the new base layer replaces the base layer and the delta layer is cleared; on an error the storage stays unchanged.
   - **Input:** `path`, the file to read.
   - **Output:** none.
-  - **Errors:** `OSError` when the file cannot be read; `json.JSONDecodeError` (a `ValueError`) on invalid JSON; `ValueError` when `"nodes"` or `"edges"` is missing or two edge objects name the same edge identifier; `KeyError` when an edge object lacks `"from"`, `"to"` or `"type"`.
+  - **Errors:** `OSError` when the file cannot be read; `json.JSONDecodeError` (a `ValueError`) on invalid JSON; `ValueError` when `"nodes"` or `"edges"` is missing, two edge objects name the same edge identifier, or an `"incoming"` pair has no edge left to name; `KeyError` when an edge object lacks `"from"`, `"to"` or `"type"`, or an `"incoming"` pair names a node that no entry of `"nodes"` or `"edges"` names.
 - **`repr(storage)`**
   - **Behavior:** formats the node count and the edge count.
   - **Input:** none.
@@ -142,8 +142,8 @@ Persistence methods:
 ## Exception / Error Types
 
 - `OSError` — a JSON file cannot be read or written.
-- `ValueError` — the JSON text is invalid, lacks the top-level `"nodes"` or `"edges"` key, or names one edge identifier twice.
-- `KeyError` — an edge object lacks `"from"`, `"to"` or `"type"`.
+- `ValueError` — the JSON text is invalid, lacks the top-level `"nodes"` or `"edges"` key, names one edge identifier twice, or has an `"incoming"` pair with no edge left to name.
+- `KeyError` — an edge object lacks `"from"`, `"to"` or `"type"`, or an `"incoming"` pair names an unknown node.
 - `TypeError` — `save_json` meets a property value that is not JSON-serializable.
 - `RuntimeError` — the storage changed while `get_nodes` or `get_edges` was iterated.
 
