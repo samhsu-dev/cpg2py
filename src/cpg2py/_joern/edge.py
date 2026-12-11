@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from .._abc import AbcEdgeQuerier
+from .._abc import EdgeQuerier
 
 
-class JoernEdge(AbcEdgeQuerier):
+class JoernEdge(EdgeQuerier):
     """Edge of a Joern CPG with an accessor for its edge property.
 
     Attributes:

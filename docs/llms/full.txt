@@ -2,7 +2,7 @@
 
 > Load a Joern code property graph (CPG) from any Joern graph file format into memory, query and change its nodes, edges and traversals from Python, and save it back as a Joern 4 flatgraph file.
 
-`load_storage` detects and reads a flatgraph or OverflowDB `cpg.bin`, a `joern-export` folder (neo4jcsv, GraphML, GraphSON), a cpg2py JSON file or a phpjoern CSV pair into a `Storage`. `load_joern_graph` returns a `JoernGraph` that selects nodes by node label, follows and adds `CALL` edges and saves through `save_flatgraph`. `load_cpg_graph` reads a phpjoern CSV pair into a `CpgGraph`, and `save_tsv` writes a `Storage` back as one. The base classes `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier` build queriers for other graph schemas.
+`load_storage` detects and reads a flatgraph or OverflowDB `cpg.bin`, a `joern-export` folder (neo4jcsv, GraphML, GraphSON), a cpg2py JSON file or a phpjoern CSV pair into a `Storage`. `load_joern_graph` returns a `JoernGraph` that selects nodes by node label, follows and adds `CALL` edges and saves through `save_flatgraph`. `load_cpg_graph` reads a phpjoern CSV pair into a `CpgGraph`, and `save_tsv` writes a `Storage` back as one. The base classes `GraphQuerier`, `NodeQuerier` and `EdgeQuerier` build queriers for other graph schemas.
 
 ## Instructions for Agents
 
@@ -13,11 +13,10 @@
 - An edge identifier is `(source, target, edge type, edge key)`; a 3-tuple means edge key `0`. Use `Storage.new_edge` to add a parallel edge under a fresh edge key.
 - Catch `SchemaError` around `save_flatgraph` and `JoernGraph.save`; its `problems` list names each node or edge Joern would reject.
 - Use the map `save_flatgraph` returns to translate node identifiers that changed when nodes were added.
-- Catch `NodeNotFoundError` around `CpgGraph.node`, `EdgeNotFoundError` around `CpgGraph.edge` and `TopFileNotFoundError` around `CpgGraph.topfile_node`.
+- Catch `NodeNotFoundError` around `CpgGraph.node`, `EdgeNotFoundError` around `CpgGraph.edge` and `TopFileNotFoundError` around `CpgGraph.top_file_node`.
 - Compare `CpgEdge.type` or `CpgEdge.edge_type` with the strings `"PARENT_OF"`, `"FLOWS_TO"`, `"ENTRY"` and `"EXIT"`.
-- Call `CpgGraph.topfile_node.cache_clear()` after changing the storage of a graph whose `topfile_node` was called.
-- Set the `type` edge property to the edge type when building edges with `Storage.add_edge`; `CpgGraph.children`, `parent`, `flow_to`, `flow_from` and `topfile_node` follow only edges with that property.
-- Name the first parameter of an `AbcGraphQuerier.node` override `whose_id_is`.
+- Set the `type` edge property to the edge type when building edges with `Storage.add_edge`; `CpgGraph.children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow only edges with that property.
+- Pass a node querier, such as `graph.node("3")`, to the traversal methods and to `top_file_node`; pass `where=` for a condition and `max_depth=` to `descendants` and `ancestors` for a depth limit.
 
 ## Modules
 
@@ -59,19 +58,19 @@ Constructors and writer:
 
 `CpgGraph` lookup:
 
-- **`node(whose_id_is: str) -> CpgNode`** — Returns the node. Raises `NodeNotFoundError` when it is absent.
-- **`edge(fid: str, tid: str, eid: str, key: int = 0) -> CpgEdge`** — Returns the edge from `fid` to `tid` of edge type `eid` with edge key `key`, which tells parallel edges apart. Raises `EdgeNotFoundError` when it is absent.
-- **`nodes(who_satisifies: Callable[[CpgNode], bool] = ...) -> Iterable[CpgNode]`** — Yields every node the condition accepts.
-- **`first_node(who_satisifies: Callable[[CpgNode], bool] = ...) -> CpgNode | None`** — Returns the first node the condition accepts, or `None`.
-- **`edges(who_satisifies: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgEdge]`** — Yields every edge the condition accepts.
-- **`topfile_node(of_nid: str) -> CpgNode`** — Returns the file node that contains the node. Raises `TopFileNotFoundError` when none is reachable.
+- **`node(node_id: str) -> CpgNode`** — Returns the node. Raises `NodeNotFoundError` when it is absent.
+- **`edge(source: str, target: str, edge_type: str, key: int = 0) -> CpgEdge`** — Returns the edge from `source` to `target` of edge type `edge_type` with edge key `key`, which tells parallel edges apart. Raises `EdgeNotFoundError` when it is absent.
+- **`nodes(where: Callable[[CpgNode], bool] = ...) -> Iterable[CpgNode]`** — Yields every node the condition accepts.
+- **`first_node(where: Callable[[CpgNode], bool] = ...) -> CpgNode | None`** — Returns the first node the condition accepts, or `None`.
+- **`edges(where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgEdge]`** — Yields every edge the condition accepts.
+- **`top_file_node(node: CpgNode) -> CpgNode`** — Returns the file node that contains the node, searched in the storage at each call. Raises `TopFileNotFoundError` when none is reachable.
 
-`CpgGraph` traversal (each yields `CpgNode` objects; the condition receives a `CpgEdge`):
+`CpgGraph` traversal (each yields `CpgNode` objects; the condition `where` receives a `CpgEdge`):
 
-- **`succ(of: CpgNode, who_satisifies=...)`** / **`prev(of: CpgNode, who_satisifies=...)`** — Targets of outgoing edges / sources of incoming edges the condition accepts.
-- **`children(of: CpgNode, extra=...)`** / **`parent(of: CpgNode, extra=...)`** — Same, over `PARENT_OF` edges.
-- **`flow_to(of: CpgNode, extra=...)`** / **`flow_from(of: CpgNode, extra=...)`** — Same, over `FLOWS_TO` edges.
-- **`descendants(src: CpgNode, condition=...)`** / **`ancestors(src: CpgNode, condition=...)`** — Every node reachable over outgoing / incoming edges the condition accepts, nearest first, excluding `src`.
+- **`successors(node: CpgNode, where=...)`** / **`predecessors(node: CpgNode, where=...)`** — Targets of outgoing edges / sources of incoming edges the condition accepts.
+- **`children(node: CpgNode, where=...)`** / **`parents(node: CpgNode, where=...)`** — Same, over `PARENT_OF` edges.
+- **`flows_to(node: CpgNode, where=...)`** / **`flows_from(node: CpgNode, where=...)`** — Same, over `FLOWS_TO` edges.
+- **`descendants(node: CpgNode, where=..., max_depth: int | None = None)`** / **`ancestors(node: CpgNode, where=..., max_depth: int | None = None)`** — Every node reachable over outgoing / incoming edges the condition accepts, nearest first, excluding `node`; `max_depth=k` keeps the nodes at most `k` edges away, and a negative `max_depth` raises `ValueError`.
 
 `CpgNode` accessors: `id`, `code`, `label`, `flags` (`list[str]`), `line_num`, `children_num`, `func_id`, `end_num` (`int | None`), `class_name`, `namespace`, `name`, `comment`, `type`; plus `node_id`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
 
@@ -79,7 +78,7 @@ Constructors and writer:
 
 ```python
 var = graph.node("3")
-print([p.id for p in graph.flow_to(var)], graph.topfile_node("3").name)  # ['2'] f.php
+print([p.id for p in graph.flows_to(var)], graph.top_file_node(var).name)  # ['2'] f.php
 print([e.var for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 ```
 
@@ -99,37 +98,36 @@ print([e.var for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 - `CpgEdge.start` and `CpgEdge.end` raise `ValueError` when the edge has no `start` or `end` property and its node identifier is not numeric.
 - `CpgEdge.type` reads the `type` property; `CpgEdge.edge_type` reads the edge identifier.
 - A second CSV row with an existing node identifier or edge overwrites the properties of the same keys.
-- `topfile_node` caches its results per graph and node identifier; call `CpgGraph.topfile_node.cache_clear()` after changing the storage.
 - The traversal methods return generators; wrap them in `list()` to iterate twice.
 - After `save_tsv` and `load_cpg_graph`, every property value is a `str`; a property that a node or edge lacked becomes `""` when another node or edge of its file holds it; each node gains `id:int` and each edge `start`, `end` and `type`.
 # Extending
 
-> Builds a graph querier for another graph schema by subclassing `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier`.
+> Builds a graph querier for another graph schema by subclassing `GraphQuerier`, `NodeQuerier` and `EdgeQuerier`.
 
 ## Quick Start
 
 ```python
 from __future__ import annotations
 
-from cpg2py import AbcEdgeQuerier, AbcGraphQuerier, AbcNodeQuerier, Storage
+from cpg2py import EdgeQuerier, GraphQuerier, NodeQuerier, Storage
 
 
-class MyNode(AbcNodeQuerier):
+class MyNode(NodeQuerier):
     @property
     def name(self) -> str | None:
         return self.get_property("name", "name:str")
 
 
-class MyEdge(AbcEdgeQuerier):
+class MyEdge(EdgeQuerier):
     pass
 
 
-class MyGraph(AbcGraphQuerier[MyNode, MyEdge]):
-    def node(self, whose_id_is: str) -> MyNode:
-        return MyNode(self.storage, whose_id_is)
+class MyGraph(GraphQuerier[MyNode, MyEdge]):
+    def node(self, node_id: str) -> MyNode:
+        return MyNode(self.storage, node_id)
 
-    def edge(self, fid: str, tid: str, eid: str, key: int = 0) -> MyEdge:
-        return MyEdge(self.storage, fid, tid, eid, key)
+    def edge(self, source: str, target: str, edge_type: str, key: int = 0) -> MyEdge:
+        return MyEdge(self.storage, source, target, edge_type, key)
 
 
 storage = Storage()
@@ -144,38 +142,37 @@ graph = MyGraph(storage)
 
 Constructors:
 
-- **`AbcGraphQuerier(target: Storage, maxdepth: int = -1)`** — Wraps a storage; `maxdepth` limits `descendants` and `ancestors`.
-- **`AbcNodeQuerier(graph: Storage, nid: str)`** — Views one node. Raises `NodeNotFoundError` when it is absent.
-- **`AbcEdgeQuerier(graph: Storage, f_nid: str, t_nid: str, e_type: str, key: int = 0)`** — Views one edge. Raises `EdgeNotFoundError` when it is absent.
+- **`GraphQuerier(target: Storage)`** — Wraps a storage.
+- **`NodeQuerier(graph: Storage, nid: str)`** — Views one node. Raises `NodeNotFoundError` when it is absent.
+- **`EdgeQuerier(graph: Storage, f_nid: str, t_nid: str, e_type: str, key: int = 0)`** — Views one edge. Raises `EdgeNotFoundError` when it is absent.
 
-Abstract methods of `AbcGraphQuerier` (implement both):
+Abstract methods of `GraphQuerier` (implement both):
 
-- **`node(whose_id_is: str) -> _GenericNode | None`** — Returns the node querier for an identifier.
-- **`edge(fid: str, tid: str, eid: str, key: int = 0) -> _GenericEdge | None`** — Returns the edge querier for an edge identifier; `key` is the edge key that tells parallel edges apart.
+- **`node(node_id: str) -> _GenericNode`** — Returns the node querier for an identifier. Raises `NodeNotFoundError` when the node is absent.
+- **`edge(source: str, target: str, edge_type: str, key: int = 0) -> _GenericEdge`** — Returns the edge querier for an edge identifier; `key` is the edge key that tells parallel edges apart. Raises `EdgeNotFoundError` when the edge is absent.
 
-Inherited methods of `AbcGraphQuerier`: `storage`, `nodes`, `first_node`, `edges`, `succ`, `prev`, `descendants`, `ancestors`; signatures as on [CPG graph](cpg-graph.md).
+Inherited methods of `GraphQuerier`: `storage`, `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants`, `ancestors`; signatures as on [CPG graph](cpg-graph.md).
 
-Inherited members of `AbcNodeQuerier`: `node_id`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`. `AbcEdgeQuerier` adds `edge_id`, `from_nid`, `to_nid`, `edge_type`, `edge_key`.
+Inherited members of `NodeQuerier`: `node_id`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`. `EdgeQuerier` adds `edge_id`, `from_nid`, `to_nid`, `edge_type`, `edge_key`.
 
 ```python
 print([n.node_id for n in graph.descendants(graph.node("1"))])  # ['2', '3']
-shallow = MyGraph(storage, maxdepth=2)
-print([n.node_id for n in shallow.descendants(shallow.node("1"))])  # ['2']
+print([n.node_id for n in graph.descendants(graph.node("1"), max_depth=1)])  # ['2']
 ```
 
 ## Configuration
 
 | Parameter | Values |
 |-----------|--------|
-| `maxdepth` | `-1`: no limit; `k ≥ 1`: nodes at distance 1 to `k − 1`; `0`: nothing |
+| `max_depth` of `descendants` and `ancestors` | `None`: no limit; `k ≥ 0`: nodes at distance 1 to `k`; negative: `ValueError` |
 
 ## Gotchas
 
-- Name the first parameter of a `node` override `whose_id_is`; the inherited methods pass it by keyword and raise `TypeError` otherwise.
-- An `edge` override takes the edge key as its fourth parameter; the inherited methods pass all four parts by position.
-- `nodes`, `edges`, `succ` and `prev` skip a `None` returned by `node` or `edge`; an exception raised by them propagates.
+- `node` and `edge` overrides return a querier or raise `NodeNotFoundError` / `EdgeNotFoundError`; they never return `None`.
+- The inherited methods pass the node identifier, and all four parts of an edge identifier, by position.
+- An exception raised by `node` or `edge` propagates out of `nodes`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors`.
 - `get_property(*names)` returns the first value that is not `None`; list schema variants such as `"lineno:int", "lineno"` in priority order.
-- `AbcNodeQuerier` and `AbcEdgeQuerier` declare no abstract methods; subclass them only to add accessors.
+- `NodeQuerier` and `EdgeQuerier` declare no abstract methods; subclass them only to add accessors.
 # Joern graph
 
 > Reads any Joern graph file format into a `Storage`, queries it through `JoernGraph`, `JoernNode` and `JoernEdge`, and saves it as a Joern 4 flatgraph file.
@@ -208,9 +205,9 @@ Constructors and writer:
 - **`JoernSchema.bundled() -> JoernSchema`** — The schema of Joern 4.0.655, the default of `load_storage` and `save_flatgraph`.
 - **`JoernSchema.from_json(path: Path) -> JoernSchema`** — Loads another Joern version's schema file. Raises `SchemaError` when the file is malformed.
 
-`JoernGraph` methods (also `nodes`, `first_node`, `edges`, `succ`, `prev`, `descendants`, `ancestors` of `AbcGraphQuerier`):
+`JoernGraph` methods (also `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants`, `ancestors` of `GraphQuerier`):
 
-- **`node(whose_id_is: str) -> JoernNode`** / **`edge(fid: str, tid: str, eid: str, key: int = 0) -> JoernEdge`** — Returns the element. Raises `NodeNotFoundError` / `EdgeNotFoundError` when it is absent.
+- **`node(node_id: str) -> JoernNode`** / **`edge(source: str, target: str, edge_type: str, key: int = 0) -> JoernEdge`** — Returns the element. Raises `NodeNotFoundError` / `EdgeNotFoundError` when it is absent.
 - **`nodes_by_label(label: str) -> Iterable[JoernNode]`** — Yields the nodes of the node label in storage order.
 - **`calls() -> Iterable[JoernNode]`** / **`methods() -> Iterable[JoernNode]`** — Yields the `CALL` / `METHOD` nodes.
 - **`callees(call: JoernNode) -> Iterable[JoernNode]`** — Yields the `METHOD` nodes the call site may invoke, over `CALL` edges.
@@ -244,7 +241,7 @@ storage = load_storage("export/", format="neo4jcsv")
 ## Gotchas
 
 - A node read from a Joern graph file format has the identifier `str(kind << 32 | seq)` and its node label in the property `label`.
-- `JoernGraph` follows edges by edge type; the edges carry no `type` property, so `CpgGraph.children` and `flow_to` find none on a Joern storage.
+- `JoernGraph` follows edges by edge type; the edges carry no `type` property, so `CpgGraph.children` and `flows_to` find none on a Joern storage.
 - `save_flatgraph` gives each added node, and each node whose identifier is not a position of its node label, a new identifier; translate stored identifiers through the returned map.
 - `save_flatgraph` checks node labels, property names, value types and edge properties against the schema; `SchemaError.problems` lists at most 20 problems.
 - An added node lacking a required property is written with the schema default.

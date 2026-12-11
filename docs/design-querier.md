@@ -4,72 +4,76 @@ The generic [graph querier](glossary-graph.md#graph-querier), [node querier](glo
 
 ## Design Overview
 
-- **Classes**: `AbcGraphQuerier`, `AbcNodeQuerier`, `AbcEdgeQuerier`
-- **Relationships**: each of the three holds one `Storage`; `AbcGraphQuerier` creates instances of its node and edge type parameters; `CpgGraph` extends `AbcGraphQuerier[CpgNode, CpgEdge]`, `CpgNode` extends `AbcNodeQuerier`, `CpgEdge` extends `AbcEdgeQuerier`.
-- **Abstract**: `AbcGraphQuerier` (implemented by `CpgGraph`); `AbcNodeQuerier` (extended by `CpgNode`) and `AbcEdgeQuerier` (extended by `CpgEdge`) declare no abstract method, so a subclass with no additions is instantiable.
-- **Exceptions**: `CPGError` extends `Exception`; `NodeNotFoundError` extends `CPGError`, raised by `AbcNodeQuerier`; `EdgeNotFoundError` extends `CPGError`, raised by `AbcEdgeQuerier`.
-- **Dependency roles**: Orchestrator: `AbcGraphQuerier`. Data views: `AbcNodeQuerier`, `AbcEdgeQuerier`.
+- **Classes**: `GraphQuerier`, `NodeQuerier`, `EdgeQuerier`
+- **Relationships**: each of the three holds one `Storage`; `GraphQuerier` creates instances of its node and edge type parameters; `CpgGraph` extends `GraphQuerier[CpgNode, CpgEdge]`, `CpgNode` extends `NodeQuerier`, `CpgEdge` extends `EdgeQuerier`.
+- **Abstract**: `GraphQuerier` (implemented by `CpgGraph`); `NodeQuerier` (extended by `CpgNode`) and `EdgeQuerier` (extended by `CpgEdge`) declare no abstract method, so a subclass with no additions is instantiable.
+- **Exceptions**: `CPGError` extends `Exception`; `NodeNotFoundError` extends `CPGError`, raised by `NodeQuerier`; `EdgeNotFoundError` extends `CPGError`, raised by `EdgeQuerier`.
+- **Dependency roles**: Orchestrator: `GraphQuerier`. Data views: `NodeQuerier`, `EdgeQuerier`.
 
 ## Class Specifications
 
-### AbcGraphQuerier[_GenericNode, _GenericEdge]
+### GraphQuerier[_GenericNode, _GenericEdge]
 
-- **Responsibility**: retrieves, filters and traverses nodes and edges of one storage, typed by its node querier type `_GenericNode` (bound `AbcNodeQuerier`) and edge querier type `_GenericEdge` (bound `AbcEdgeQuerier`).
-- **State**: the storage; `maxdepth`, the traversal depth limit.
-- **Class attributes**: `NodeCondition = Callable[[_GenericNode], bool]` and `EdgeCondition = Callable[[_GenericEdge], bool]`, the types of a [node condition](glossary-graph.md#node-condition) and an [edge condition](glossary-graph.md#edge-condition). Every condition parameter defaults to a predicate that accepts everything.
-- **Skipped results**: `nodes`, `edges`, `succ` and `prev` skip a `None` (or otherwise false) result of `node` or `edge`; an exception from `node` or `edge` propagates.
-- **Laziness**: `nodes`, `edges`, `succ`, `prev`, `descendants` and `ancestors` are generators; they read the storage while the caller iterates.
-- **Depth limit**: with `maxdepth = -1` the search of `descendants` and `ancestors` is unbounded; with `maxdepth = k ≥ 1` it yields the nodes at distance 1 to `k − 1` from `src`; with `maxdepth = 0` it yields nothing.
+- **Responsibility**: retrieves, filters and traverses nodes and edges of one storage, typed by its node querier type `_GenericNode` (bound `NodeQuerier`) and edge querier type `_GenericEdge` (bound `EdgeQuerier`).
+- **State**: the storage.
+- **Class attributes**: `NodeCondition = Callable[[_GenericNode], bool]` and `EdgeCondition = Callable[[_GenericEdge], bool]`, the types of a [node condition](glossary-graph.md#node-condition) and an [edge condition](glossary-graph.md#edge-condition). Every `where` parameter defaults to a predicate that accepts everything.
+- **Absent elements**: `node` and `edge` return a querier or raise; they never return `None`. An exception from `node` or `edge` propagates out of every method that calls them.
+- **Laziness**: `nodes`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors` are generators; they read the storage while the caller iterates.
+- **Depth limit**: with `max_depth = None` the search of `descendants` and `ancestors` is unbounded; with `max_depth = k ≥ 0` it yields the nodes at distance 1 to `k` from `node`, where the distance is the number of edges on the shortest accepted path; a negative `max_depth` raises `ValueError` at the call.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 
 Methods:
 
-- **`__init__(target: Storage, maxdepth: int = -1) -> None`**
-  - **Behavior:** stores both arguments.
-  - **Input:** `target`, the storage; `maxdepth`, the depth limit, where `-1` means no limit.
+- **`__init__(target: Storage) -> None`**
+  - **Behavior:** stores the storage.
+  - **Input:** `target`, the storage.
   - **Output:** none.
 - **`storage -> Storage`** (property)
   - **Behavior:** returns the storage.
   - **Input:** none.
   - **Output:** the storage given at construction.
-- **`node(whose_id_is: str) -> _GenericNode | None`** (abstract)
-  - **Behavior:** creates the node querier for a node identifier. The base methods call it by keyword, so an override keeps the parameter name `whose_id_is`.
-  - **Input:** `whose_id_is`, the node identifier.
-  - **Output:** the node querier, or `None` when the subclass reports an absent node that way.
-- **`edge(fid: str, tid: str, eid: str, key: int = 0) -> _GenericEdge | None`** (abstract)
-  - **Behavior:** creates the edge querier for source `fid`, target `tid`, edge type `eid` and [edge key](glossary-graph.md#edge-key) `key`. The base methods pass all four components by position.
-  - **Input:** `fid`, `tid`, the source and target node identifiers; `eid`, the edge type; `key`, the edge key.
-  - **Output:** the edge querier, or `None` when the subclass reports an absent edge that way.
-- **`nodes(who_satisifies: NodeCondition = ...) -> Iterable[_GenericNode]`**
+- **`node(node_id: str) -> _GenericNode`** (abstract)
+  - **Behavior:** creates the node querier for a node identifier. The base methods pass the identifier by position.
+  - **Input:** `node_id`, the node identifier.
+  - **Output:** the node querier.
+  - **Errors:** `NodeNotFoundError` when the storage has no such node.
+- **`edge(source: str, target: str, edge_type: str, key: int = 0) -> _GenericEdge`** (abstract)
+  - **Behavior:** creates the edge querier for an [edge identifier](glossary-graph.md#edge-identifier). The base methods pass all four components by position.
+  - **Input:** `source`, `target`, the source and target node identifiers; `edge_type`, the edge type; `key`, the [edge key](glossary-graph.md#edge-key).
+  - **Output:** the edge querier.
+  - **Errors:** `EdgeNotFoundError` when the storage has no such edge.
+- **`nodes(where: NodeCondition = ...) -> Iterable[_GenericNode]`**
   - **Behavior:** iterates the node identifiers of the storage, calls `node` on each and keeps the node queriers the condition accepts.
-  - **Input:** `who_satisifies`, the node condition.
+  - **Input:** `where`, the node condition.
   - **Output:** the accepted node queriers in storage insertion order.
-- **`first_node(who_satisifies: NodeCondition = ...) -> _GenericNode | None`**
+- **`first_node(where: NodeCondition = ...) -> _GenericNode | None`**
   - **Behavior:** takes the first node `nodes` yields.
-  - **Input:** `who_satisifies`, the node condition.
+  - **Input:** `where`, the node condition.
   - **Output:** the node querier, or `None` when none is accepted.
-- **`edges(who_satisifies: EdgeCondition = ...) -> Iterable[_GenericEdge]`**
+- **`edges(where: EdgeCondition = ...) -> Iterable[_GenericEdge]`**
   - **Behavior:** iterates the edge identifiers of the storage, calls `edge` on each and keeps the edge queriers the condition accepts.
-  - **Input:** `who_satisifies`, the edge condition.
+  - **Input:** `where`, the edge condition.
   - **Output:** the accepted edge queriers in storage insertion order.
-- **`succ(of: _GenericNode, who_satisifies: EdgeCondition = ...) -> Iterable[_GenericNode]`**
-  - **Behavior:** for each outgoing edge of `of` whose edge querier the condition accepts, creates the node querier of its target.
-  - **Input:** `of`, the node querier to start from; `who_satisifies`, the edge condition.
-  - **Output:** the target node queriers.
-- **`prev(of: _GenericNode, who_satisifies: EdgeCondition = ...) -> Iterable[_GenericNode]`**
-  - **Behavior:** for each incoming edge of `of` whose edge querier the condition accepts, creates the node querier of its source.
-  - **Input:** `of`, the node querier to start from; `who_satisifies`, the edge condition.
-  - **Output:** the source node queriers.
-- **`descendants(src: _GenericNode, condition: EdgeCondition = ...) -> Iterable[_GenericNode]`**
-  - **Behavior:** breadth-first search over `succ` with `condition`, limited by `maxdepth`.
-  - **Input:** `src`, the node querier to start from; `condition`, the edge condition.
-  - **Output:** each reachable node querier once, level by level, never `src` itself.
-- **`ancestors(src: _GenericNode, condition: EdgeCondition = ...) -> Iterable[_GenericNode]`**
-  - **Behavior:** the same search over `prev`.
-  - **Input:** `src`, the node querier to start from; `condition`, the edge condition.
-  - **Output:** each reachable node querier once, level by level, never `src` itself.
+- **`successors(node: _GenericNode, where: EdgeCondition = ...) -> Iterable[_GenericNode]`**
+  - **Behavior:** for each outgoing edge of `node` whose edge querier the condition accepts, creates the node querier of its target.
+  - **Input:** `node`, the node querier to start from; `where`, the edge condition.
+  - **Output:** the target node queriers, one per accepted edge.
+- **`predecessors(node: _GenericNode, where: EdgeCondition = ...) -> Iterable[_GenericNode]`**
+  - **Behavior:** for each incoming edge of `node` whose edge querier the condition accepts, creates the node querier of its source.
+  - **Input:** `node`, the node querier to start from; `where`, the edge condition.
+  - **Output:** the source node queriers, one per accepted edge.
+- **`descendants(node: _GenericNode, where: EdgeCondition = ..., max_depth: int | None = None) -> Iterable[_GenericNode]`**
+  - **Behavior:** breadth-first search over `successors` with `where`, limited by `max_depth` (Depth limit above).
+  - **Input:** `node`, the node querier to start from; `where`, the edge condition; `max_depth`, the depth limit.
+  - **Output:** each reachable node querier once, level by level, never `node` itself.
+  - **Errors:** `ValueError` when `max_depth` is negative.
+- **`ancestors(node: _GenericNode, where: EdgeCondition = ..., max_depth: int | None = None) -> Iterable[_GenericNode]`**
+  - **Behavior:** the same search over `predecessors`.
+  - **Input:** as in `descendants`.
+  - **Output:** each reachable node querier once, level by level, never `node` itself.
+  - **Errors:** `ValueError` when `max_depth` is negative.
 
-### AbcNodeQuerier
+### NodeQuerier
 
 - **Responsibility**: reads and writes the properties of one node.
 - **State**: the storage; the node identifier.
@@ -103,7 +107,7 @@ Methods:
   - **Input:** `props`, the properties to merge.
   - **Output:** `True` when merged, `False` when the node is absent.
 
-### AbcEdgeQuerier
+### EdgeQuerier
 
 - **Responsibility**: reads and writes the properties of one edge.
 - **State**: the storage; the edge identifier.
@@ -121,9 +125,9 @@ Methods:
   - **Input:** none.
   - **Output:** the edge identifier, its source, its target, its edge type and its edge key.
 - **`properties`**, **`get_property`**, **`set_property`**, **`set_properties`**
-  - **Behavior:** as in `AbcNodeQuerier`, on the edge.
-  - **Input:** as in `AbcNodeQuerier`.
-  - **Output:** as in `AbcNodeQuerier`, with "edge" in place of "node".
+  - **Behavior:** as in `NodeQuerier`, on the edge.
+  - **Input:** as in `NodeQuerier`.
+  - **Output:** as in `NodeQuerier`, with "edge" in place of "node".
 
 ## Exception / Error Types
 
@@ -136,25 +140,25 @@ Methods:
 ```python
 from __future__ import annotations
 
-from cpg2py import AbcEdgeQuerier, AbcGraphQuerier, AbcNodeQuerier, Storage
+from cpg2py import EdgeQuerier, GraphQuerier, NodeQuerier, Storage
 
 
-class MyNode(AbcNodeQuerier):
+class MyNode(NodeQuerier):
     @property
     def name(self) -> str | None:
         return self.get_property("name", "name:str")
 
 
-class MyEdge(AbcEdgeQuerier):
+class MyEdge(EdgeQuerier):
     pass
 
 
-class MyGraph(AbcGraphQuerier[MyNode, MyEdge]):
-    def node(self, whose_id_is: str) -> MyNode:
-        return MyNode(self.storage, whose_id_is)
+class MyGraph(GraphQuerier[MyNode, MyEdge]):
+    def node(self, node_id: str) -> MyNode:
+        return MyNode(self.storage, node_id)
 
-    def edge(self, fid: str, tid: str, eid: str, key: int = 0) -> MyEdge:
-        return MyEdge(self.storage, fid, tid, eid, key)
+    def edge(self, source: str, target: str, edge_type: str, key: int = 0) -> MyEdge:
+        return MyEdge(self.storage, source, target, edge_type, key)
 
 
 storage = Storage()
@@ -165,9 +169,10 @@ storage.add_edge(("2", "3", "CONNECTS"))
 storage.set_node_prop("3", "name:str", "leaf")
 graph = MyGraph(storage)
 print([n.node_id for n in graph.descendants(graph.node("1"))])  # ['2', '3']
+print([n.node_id for n in graph.descendants(graph.node("1"), max_depth=1)])  # ['2']
 print(graph.first_node(lambda n: n.name == "leaf").node_id)  # 3
 ```
 
 ## Open Gaps
 
-- Does `maxdepth = k` mean that the search yields nodes up to distance `k`? It yields nodes up to distance `k − 1`.
+None.

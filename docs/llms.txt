@@ -2,7 +2,7 @@
 
 > Load a Joern code property graph (CPG) from any Joern graph file format into memory, query and change its nodes, edges and traversals from Python, and save it back as a Joern 4 flatgraph file.
 
-`load_storage` detects and reads a flatgraph or OverflowDB `cpg.bin`, a `joern-export` folder (neo4jcsv, GraphML, GraphSON), a cpg2py JSON file or a phpjoern CSV pair into a `Storage`. `load_joern_graph` returns a `JoernGraph` that selects nodes by node label, follows and adds `CALL` edges and saves through `save_flatgraph`. `load_cpg_graph` reads a phpjoern CSV pair into a `CpgGraph`, and `save_tsv` writes a `Storage` back as one. The base classes `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier` build queriers for other graph schemas.
+`load_storage` detects and reads a flatgraph or OverflowDB `cpg.bin`, a `joern-export` folder (neo4jcsv, GraphML, GraphSON), a cpg2py JSON file or a phpjoern CSV pair into a `Storage`. `load_joern_graph` returns a `JoernGraph` that selects nodes by node label, follows and adds `CALL` edges and saves through `save_flatgraph`. `load_cpg_graph` reads a phpjoern CSV pair into a `CpgGraph`, and `save_tsv` writes a `Storage` back as one. The base classes `GraphQuerier`, `NodeQuerier` and `EdgeQuerier` build queriers for other graph schemas.
 
 ## Instructions for Agents
 
@@ -13,11 +13,10 @@
 - An edge identifier is `(source, target, edge type, edge key)`; a 3-tuple means edge key `0`. Use `Storage.new_edge` to add a parallel edge under a fresh edge key.
 - Catch `SchemaError` around `save_flatgraph` and `JoernGraph.save`; its `problems` list names each node or edge Joern would reject.
 - Use the map `save_flatgraph` returns to translate node identifiers that changed when nodes were added.
-- Catch `NodeNotFoundError` around `CpgGraph.node`, `EdgeNotFoundError` around `CpgGraph.edge` and `TopFileNotFoundError` around `CpgGraph.topfile_node`.
+- Catch `NodeNotFoundError` around `CpgGraph.node`, `EdgeNotFoundError` around `CpgGraph.edge` and `TopFileNotFoundError` around `CpgGraph.top_file_node`.
 - Compare `CpgEdge.type` or `CpgEdge.edge_type` with the strings `"PARENT_OF"`, `"FLOWS_TO"`, `"ENTRY"` and `"EXIT"`.
-- Call `CpgGraph.topfile_node.cache_clear()` after changing the storage of a graph whose `topfile_node` was called.
-- Set the `type` edge property to the edge type when building edges with `Storage.add_edge`; `CpgGraph.children`, `parent`, `flow_to`, `flow_from` and `topfile_node` follow only edges with that property.
-- Name the first parameter of an `AbcGraphQuerier.node` override `whose_id_is`.
+- Set the `type` edge property to the edge type when building edges with `Storage.add_edge`; `CpgGraph.children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow only edges with that property.
+- Pass a node querier, such as `graph.node("3")`, to the traversal methods and to `top_file_node`; pass `where=` for a condition and `max_depth=` to `descendants` and `ancestors` for a depth limit.
 
 ## Modules
 

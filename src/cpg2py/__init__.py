@@ -15,9 +15,9 @@ __all__ = [
     "JoernGraph",
     "JoernNode",
     "JoernEdge",
-    "AbcGraphQuerier",
-    "AbcNodeQuerier",
-    "AbcEdgeQuerier",
+    "GraphQuerier",
+    "NodeQuerier",
+    "EdgeQuerier",
     "Storage",
     "GraphFormat",
     "JoernSchema",
@@ -29,7 +29,7 @@ __all__ = [
     "SchemaError",
 ]
 
-from ._abc import AbcEdgeQuerier, AbcGraphQuerier, AbcNodeQuerier, Storage
+from ._abc import EdgeQuerier, GraphQuerier, NodeQuerier, Storage
 from ._cpg import CpgEdge, CpgGraph, CpgNode
 from ._exceptions import (
     CPGError,

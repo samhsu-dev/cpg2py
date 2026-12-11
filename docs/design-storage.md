@@ -5,7 +5,7 @@ Rules the [storage](glossary-graph.md#storage) obeys: [model.md](model.md). `Gra
 ## Design Overview
 
 - **Classes**: `Storage`
-- **Relationships**: `Storage` contains one `GraphBase` (its [base layer](glossary-graph.md#base-layer)) and its own [delta layer](glossary-graph.md#delta-layer); `AbcGraphQuerier`, `AbcNodeQuerier` and `AbcEdgeQuerier` each hold one `Storage`; `load_storage` creates a `Storage`.
+- **Relationships**: `Storage` contains one `GraphBase` (its [base layer](glossary-graph.md#base-layer)) and its own [delta layer](glossary-graph.md#delta-layer); `GraphQuerier`, `NodeQuerier` and `EdgeQuerier` each hold one `Storage`; `load_storage` creates a `Storage`.
 - **Abstract**: none
 - **Exceptions**: `Storage.get_nodes` and `Storage.get_edges` raise `RuntimeError`.
 - **Dependency roles**: Facade over both layers: `Storage`.

@@ -30,9 +30,9 @@ Constructors and writer:
 - **`JoernSchema.bundled() -> JoernSchema`** — The schema of Joern 4.0.655, the default of `load_storage` and `save_flatgraph`.
 - **`JoernSchema.from_json(path: Path) -> JoernSchema`** — Loads another Joern version's schema file. Raises `SchemaError` when the file is malformed.
 
-`JoernGraph` methods (also `nodes`, `first_node`, `edges`, `succ`, `prev`, `descendants`, `ancestors` of `AbcGraphQuerier`):
+`JoernGraph` methods (also `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants`, `ancestors` of `GraphQuerier`):
 
-- **`node(whose_id_is: str) -> JoernNode`** / **`edge(fid: str, tid: str, eid: str, key: int = 0) -> JoernEdge`** — Returns the element. Raises `NodeNotFoundError` / `EdgeNotFoundError` when it is absent.
+- **`node(node_id: str) -> JoernNode`** / **`edge(source: str, target: str, edge_type: str, key: int = 0) -> JoernEdge`** — Returns the element. Raises `NodeNotFoundError` / `EdgeNotFoundError` when it is absent.
 - **`nodes_by_label(label: str) -> Iterable[JoernNode]`** — Yields the nodes of the node label in storage order.
 - **`calls() -> Iterable[JoernNode]`** / **`methods() -> Iterable[JoernNode]`** — Yields the `CALL` / `METHOD` nodes.
 - **`callees(call: JoernNode) -> Iterable[JoernNode]`** — Yields the `METHOD` nodes the call site may invoke, over `CALL` edges.
@@ -66,7 +66,7 @@ storage = load_storage("export/", format="neo4jcsv")
 ## Gotchas
 
 - A node read from a Joern graph file format has the identifier `str(kind << 32 | seq)` and its node label in the property `label`.
-- `JoernGraph` follows edges by edge type; the edges carry no `type` property, so `CpgGraph.children` and `flow_to` find none on a Joern storage.
+- `JoernGraph` follows edges by edge type; the edges carry no `type` property, so `CpgGraph.children` and `flows_to` find none on a Joern storage.
 - `save_flatgraph` gives each added node, and each node whose identifier is not a position of its node label, a new identifier; translate stored identifiers through the returned map.
 - `save_flatgraph` checks node labels, property names, value types and edge properties against the schema; `SchemaError.problems` lists at most 20 problems.
 - An added node lacking a required property is written with the schema default.

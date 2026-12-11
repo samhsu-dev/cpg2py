@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from .._abc import AbcEdgeQuerier
+from .._abc import EdgeQuerier
 
 
-class CpgEdge(AbcEdgeQuerier):
+class CpgEdge(EdgeQuerier):
     """Edge of a code property graph with accessors for its columns.
 
     An accessor that names several columns returns the first present

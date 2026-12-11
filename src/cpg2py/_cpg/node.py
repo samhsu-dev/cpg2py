@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from .._abc import AbcNodeQuerier
+from .._abc import NodeQuerier
 
 
-class CpgNode(AbcNodeQuerier):
+class CpgNode(NodeQuerier):
     """Node of a code property graph with accessors for its columns.
 
     An accessor that names several columns returns the first present

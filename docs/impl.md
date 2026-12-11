@@ -6,7 +6,6 @@ Paired designs: [design-storage.md](design-storage.md), [design-storage-base-lay
 
 - **[csv]** `DictReader(file, delimiter="\t")` — the first row is the header; a row shorter than the header fills the missing columns with `None`, and `row.get(column)` returns `None` for a column the header lacks.
 - **[csv]** `csv.reader(file)` with the default dialect reads neo4jcsv data files: cells are comma-separated and quoted with `"` when they hold a comma, quote or line break.
-- **[functools]** `functools.lru_cache` on a method — the cache key includes `self`, so the cache holds a reference to every instance it saw until `<Class>.<method>.cache_clear()`; ruff rule B019 flags it.
 - **[json]** `json.dump(obj, file, ensure_ascii=False, indent=2)` — writes non-ASCII characters unescaped; a value that is not JSON-serializable raises `TypeError` after part of the file is written.
 - **[json]** `json.load(file)` — invalid JSON raises `json.JSONDecodeError`, a subclass of `ValueError`.
 - **[array]** `array("q").frombytes(b)` reads native byte order; flatgraph arrays are little-endian, so call `byteswap()` when `sys.byteorder == "big"`.

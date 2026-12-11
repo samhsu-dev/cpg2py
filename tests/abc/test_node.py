@@ -1,24 +1,24 @@
-"""Tests of the AbcNodeQuerier node view (cpg2py._abc.node).
+"""Tests of the NodeQuerier node view (cpg2py._abc.node).
 
-test_abc_node_querier_existing_node_exposes_node_id:
+test_node_querier_existing_node_exposes_node_id:
     The querier stores the identifier as a string.
-test_abc_node_querier_missing_node_raises_node_not_found:
+test_node_querier_missing_node_raises_node_not_found:
     A missing node raises NodeNotFoundError carrying its identifier.
-test_abc_node_querier_properties_returns_stored_dict:
+test_node_querier_properties_returns_stored_dict:
     properties is the dictionary the storage holds.
-test_abc_node_querier_properties_removed_node_returns_none:
+test_node_querier_properties_removed_node_returns_none:
     properties is None once the node is removed.
-test_abc_node_querier_get_property_returns_first_non_none:
+test_node_querier_get_property_returns_first_non_none:
     The first name with a non-None value wins; else None.
-test_abc_node_querier_get_property_falsy_value_is_returned:
+test_node_querier_get_property_falsy_value_is_returned:
     A falsy value that is not None counts as found.
-test_abc_node_querier_set_property_existing_node_sets_value:
+test_node_querier_set_property_existing_node_sets_value:
     set_property stores one value and returns True.
-test_abc_node_querier_set_property_removed_node_returns_false:
+test_node_querier_set_property_removed_node_returns_false:
     set_property on a removed node returns False.
-test_abc_node_querier_set_properties_merges_values:
+test_node_querier_set_properties_merges_values:
     set_properties merges the dictionary and returns True.
-test_abc_node_querier_set_properties_removed_node_returns_false:
+test_node_querier_set_properties_removed_node_returns_false:
     set_properties on a removed node returns False.
 """
 
@@ -29,14 +29,14 @@ from typing import Any
 import pytest
 
 from cpg2py import NodeNotFoundError
-from cpg2py._abc import AbcNodeQuerier, Storage
+from cpg2py._abc import NodeQuerier, Storage
 
 
 @pytest.fixture
-def node(storage: Storage) -> AbcNodeQuerier:
+def node(storage: Storage) -> NodeQuerier:
     """Querier of the node 1 of an otherwise empty storage."""
     storage.add_node("1")
-    return AbcNodeQuerier(storage, "1")
+    return NodeQuerier(storage, "1")
 
 
 @pytest.mark.parametrize(
@@ -46,33 +46,33 @@ def node(storage: Storage) -> AbcNodeQuerier:
         1,  # integer identifier, converted with str()
     ],
 )
-def test_abc_node_querier_existing_node_exposes_node_id(
+def test_node_querier_existing_node_exposes_node_id(
     storage: Storage, raw_id: Any
 ) -> None:
     storage.add_node("1")
 
-    assert AbcNodeQuerier(storage, raw_id).node_id == "1"
+    assert NodeQuerier(storage, raw_id).node_id == "1"
 
 
-def test_abc_node_querier_missing_node_raises_node_not_found(
+def test_node_querier_missing_node_raises_node_not_found(
     storage: Storage,
 ) -> None:
     with pytest.raises(NodeNotFoundError) as excinfo:
-        AbcNodeQuerier(storage, "9")
+        NodeQuerier(storage, "9")
 
     assert excinfo.value.node_id == "9"
 
 
-def test_abc_node_querier_properties_returns_stored_dict(
-    storage: Storage, node: AbcNodeQuerier
+def test_node_querier_properties_returns_stored_dict(
+    storage: Storage, node: NodeQuerier
 ) -> None:
     storage.set_node_props("1", {"a": 1})
 
     assert node.properties == {"a": 1}
 
 
-def test_abc_node_querier_properties_removed_node_returns_none(
-    storage: Storage, node: AbcNodeQuerier
+def test_node_querier_properties_removed_node_returns_none(
+    storage: Storage, node: NodeQuerier
 ) -> None:
     storage.remove_node("1")
 
@@ -89,9 +89,9 @@ def test_abc_node_querier_properties_removed_node_returns_none(
         ((), None),  # no name given
     ],
 )
-def test_abc_node_querier_get_property_returns_first_non_none(
+def test_node_querier_get_property_returns_first_non_none(
     storage: Storage,
-    node: AbcNodeQuerier,
+    node: NodeQuerier,
     names: tuple[str, ...],
     expected: str | None,
 ) -> None:
@@ -108,23 +108,23 @@ def test_abc_node_querier_get_property_returns_first_non_none(
         False,  # boolean false
     ],
 )
-def test_abc_node_querier_get_property_falsy_value_is_returned(
-    storage: Storage, node: AbcNodeQuerier, value: Any
+def test_node_querier_get_property_falsy_value_is_returned(
+    storage: Storage, node: NodeQuerier, value: Any
 ) -> None:
     storage.set_node_props("1", {"a": value, "b": "later"})
 
     assert node.get_property("a", "b") == value
 
 
-def test_abc_node_querier_set_property_existing_node_sets_value(
-    storage: Storage, node: AbcNodeQuerier
+def test_node_querier_set_property_existing_node_sets_value(
+    storage: Storage, node: NodeQuerier
 ) -> None:
     assert node.set_property("name", "main") is True
     assert storage.get_node_prop("1", "name") == "main"
 
 
-def test_abc_node_querier_set_property_removed_node_returns_false(
-    storage: Storage, node: AbcNodeQuerier
+def test_node_querier_set_property_removed_node_returns_false(
+    storage: Storage, node: NodeQuerier
 ) -> None:
     storage.remove_node("1")
 
@@ -138,8 +138,8 @@ def test_abc_node_querier_set_property_removed_node_returns_false(
         {},  # empty dictionary
     ],
 )
-def test_abc_node_querier_set_properties_merges_values(
-    storage: Storage, node: AbcNodeQuerier, props: dict[str, Any]
+def test_node_querier_set_properties_merges_values(
+    storage: Storage, node: NodeQuerier, props: dict[str, Any]
 ) -> None:
     storage.set_node_prop("1", "kept", True)
 
@@ -147,8 +147,8 @@ def test_abc_node_querier_set_properties_merges_values(
     assert storage.get_node_props("1") == {"kept": True, **props}
 
 
-def test_abc_node_querier_set_properties_removed_node_returns_false(
-    storage: Storage, node: AbcNodeQuerier
+def test_node_querier_set_properties_removed_node_returns_false(
+    storage: Storage, node: NodeQuerier
 ) -> None:
     storage.remove_node("1")
 

@@ -5,7 +5,7 @@ The [Joern graph querier](glossary-formats.md#joern-graph-querier) over a storag
 ## Design Overview
 
 - **Classes**: `JoernGraph`, `JoernNode`, `JoernEdge`
-- **Relationships**: `JoernGraph` extends `AbcGraphQuerier[JoernNode, JoernEdge]`; `JoernNode` extends `AbcNodeQuerier`; `JoernEdge` extends `AbcEdgeQuerier`; `JoernGraph` holds one `JoernSchema`; `load_joern_graph` calls `load_storage` and returns a `JoernGraph`; `JoernGraph.save` calls `save_flatgraph`.
+- **Relationships**: `JoernGraph` extends `GraphQuerier[JoernNode, JoernEdge]`; `JoernNode` extends `NodeQuerier`; `JoernEdge` extends `EdgeQuerier`; `JoernGraph` holds one `JoernSchema`; `load_joern_graph` calls `load_storage` and returns a `JoernGraph`; `JoernGraph.save` calls `save_flatgraph`.
 - **Abstract**: none
 - **Exceptions**: `JoernGraph` raises `NodeNotFoundError` and `EdgeNotFoundError` ([design-querier.md](design-querier.md)), `ValueError` from `add_call_edge`, and what `save_flatgraph` raises.
 - **Dependency roles**: Orchestrator: `JoernGraph`. Data views: `JoernNode`, `JoernEdge`. Helper: `load_joern_graph`.
@@ -18,12 +18,12 @@ Module layout: `src/cpg2py/_joern/` holds `graph.py`, `node.py` and `edge.py`.
 
 - **Responsibility**: queries a Joern CPG by [node label](glossary-graph.md#node-label), follows its `CALL` edges and adds `CALL` edges.
 - **Construction**: `JoernGraph(target: Storage, schema: JoernSchema | None = None)`; without `schema` the graph querier holds `JoernSchema.bundled()`.
-- **State**: the storage; the [Joern schema](glossary-formats.md#joern-schema) it was created with, read through the property `schema`; `maxdepth` fixed at `-1`.
+- **State**: the storage; the [Joern schema](glossary-formats.md#joern-schema) it was created with, read through the property `schema`.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 
 Methods:
 
-- **`node(whose_id_is: str) -> JoernNode`** and **`edge(fid: str, tid: str, eid: str, key: int = 0) -> JoernEdge`**
+- **`node(node_id: str) -> JoernNode`** and **`edge(source: str, target: str, edge_type: str, key: int = 0) -> JoernEdge`**
   - **Behavior:** create the querier.
   - **Errors:** `NodeNotFoundError`, `EdgeNotFoundError` when the element is absent.
 - **`nodes_by_label(label: str) -> Iterable[JoernNode]`**
@@ -32,10 +32,10 @@ Methods:
 - **`calls() -> Iterable[JoernNode]`** and **`methods() -> Iterable[JoernNode]`**
   - **Behavior:** `nodes_by_label("CALL")` and `nodes_by_label("METHOD")`.
 - **`callees(call: JoernNode) -> Iterable[JoernNode]`**
-  - **Behavior:** `succ` over edges of edge type `CALL`.
+  - **Behavior:** `successors` over edges of edge type `CALL`.
   - **Output:** the `METHOD` nodes the call site may invoke.
 - **`callers(method: JoernNode) -> Iterable[JoernNode]`**
-  - **Behavior:** `prev` over edges of edge type `CALL`.
+  - **Behavior:** `predecessors` over edges of edge type `CALL`.
   - **Output:** the `CALL` nodes that may invoke the method.
 - **`add_call_edge(call: JoernNode, method: JoernNode) -> JoernEdge`**
   - **Behavior:** adds the edge `(call, method, "CALL", 0)` unless an edge with that source, target and edge type exists, in which case it adds nothing.

@@ -8,7 +8,7 @@ from .storage import Storage
 
 
 # B024: subclasses need not override any method, so none is abstract.
-class AbcNodeQuerier(abc.ABC):  # noqa: B024
+class NodeQuerier(abc.ABC):  # noqa: B024
     """Base class for node property access, queries, and updates.
 
     Attributes:

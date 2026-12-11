@@ -59,15 +59,15 @@ Routing file: [glossary.md](glossary.md).
 
 ### Node querier
 - **Definition:** An object bound to one node identifier of a storage that reads and writes the properties of that node and exists only for a node the storage holds at its creation.
-- **Source:** `src/cpg2py/_abc/node.py` `AbcNodeQuerier`; `src/cpg2py/_cpg/node.py` `CpgNode`
+- **Source:** `src/cpg2py/_abc/node.py` `NodeQuerier`; `src/cpg2py/_cpg/node.py` `CpgNode`
 
 ### Edge querier
 - **Definition:** An object bound to one edge identifier of a storage that reads and writes the properties of that edge and exists only for an edge the storage holds at its creation.
-- **Source:** `src/cpg2py/_abc/edge.py` `AbcEdgeQuerier`; `src/cpg2py/_cpg/edge.py` `CpgEdge`
+- **Source:** `src/cpg2py/_abc/edge.py` `EdgeQuerier`; `src/cpg2py/_cpg/edge.py` `CpgEdge`
 
 ### Graph querier
 - **Definition:** An object over one storage that creates node queriers and edge queriers and runs filters and traversals over them, generic over one node querier type and one edge querier type.
-- **Source:** `src/cpg2py/_abc/graph.py` `AbcGraphQuerier`; `src/cpg2py/_cpg/graph.py` `CpgGraph`
+- **Source:** `src/cpg2py/_abc/graph.py` `GraphQuerier`; `src/cpg2py/_cpg/graph.py` `CpgGraph`
 
 ### Node condition
 - **Definition:** A predicate over a node querier that selects the nodes a graph querier query yields.
@@ -82,7 +82,7 @@ Routing file: [glossary.md](glossary.md).
 ### Top file node
 - **Definition:** For a given node, the first node reached by following `PARENT_OF`, `ENTRY` and `EXIT` edges from target to source, starting at the node itself, whose `type` property is `File` or whose `flags` include `TOPLEVEL_FILE`.
 - **Example:** nodes `1` (type `File`), `2`, `3` with `PARENT_OF` edges `1→2` and `2→3` → the top file node of `3` is `1`.
-- **Source:** `src/cpg2py/_cpg/graph.py` `topfile_node`
+- **Source:** `src/cpg2py/_cpg/graph.py` `top_file_node`
 
 ### CPG graph querier
 - **Is a:** Graph querier

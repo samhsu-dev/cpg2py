@@ -26,19 +26,19 @@ Constructors and writer:
 
 `CpgGraph` lookup:
 
-- **`node(whose_id_is: str) -> CpgNode`** — Returns the node. Raises `NodeNotFoundError` when it is absent.
-- **`edge(fid: str, tid: str, eid: str, key: int = 0) -> CpgEdge`** — Returns the edge from `fid` to `tid` of edge type `eid` with edge key `key`, which tells parallel edges apart. Raises `EdgeNotFoundError` when it is absent.
-- **`nodes(who_satisifies: Callable[[CpgNode], bool] = ...) -> Iterable[CpgNode]`** — Yields every node the condition accepts.
-- **`first_node(who_satisifies: Callable[[CpgNode], bool] = ...) -> CpgNode | None`** — Returns the first node the condition accepts, or `None`.
-- **`edges(who_satisifies: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgEdge]`** — Yields every edge the condition accepts.
-- **`topfile_node(of_nid: str) -> CpgNode`** — Returns the file node that contains the node. Raises `TopFileNotFoundError` when none is reachable.
+- **`node(node_id: str) -> CpgNode`** — Returns the node. Raises `NodeNotFoundError` when it is absent.
+- **`edge(source: str, target: str, edge_type: str, key: int = 0) -> CpgEdge`** — Returns the edge from `source` to `target` of edge type `edge_type` with edge key `key`, which tells parallel edges apart. Raises `EdgeNotFoundError` when it is absent.
+- **`nodes(where: Callable[[CpgNode], bool] = ...) -> Iterable[CpgNode]`** — Yields every node the condition accepts.
+- **`first_node(where: Callable[[CpgNode], bool] = ...) -> CpgNode | None`** — Returns the first node the condition accepts, or `None`.
+- **`edges(where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgEdge]`** — Yields every edge the condition accepts.
+- **`top_file_node(node: CpgNode) -> CpgNode`** — Returns the file node that contains the node, searched in the storage at each call. Raises `TopFileNotFoundError` when none is reachable.
 
-`CpgGraph` traversal (each yields `CpgNode` objects; the condition receives a `CpgEdge`):
+`CpgGraph` traversal (each yields `CpgNode` objects; the condition `where` receives a `CpgEdge`):
 
-- **`succ(of: CpgNode, who_satisifies=...)`** / **`prev(of: CpgNode, who_satisifies=...)`** — Targets of outgoing edges / sources of incoming edges the condition accepts.
-- **`children(of: CpgNode, extra=...)`** / **`parent(of: CpgNode, extra=...)`** — Same, over `PARENT_OF` edges.
-- **`flow_to(of: CpgNode, extra=...)`** / **`flow_from(of: CpgNode, extra=...)`** — Same, over `FLOWS_TO` edges.
-- **`descendants(src: CpgNode, condition=...)`** / **`ancestors(src: CpgNode, condition=...)`** — Every node reachable over outgoing / incoming edges the condition accepts, nearest first, excluding `src`.
+- **`successors(node: CpgNode, where=...)`** / **`predecessors(node: CpgNode, where=...)`** — Targets of outgoing edges / sources of incoming edges the condition accepts.
+- **`children(node: CpgNode, where=...)`** / **`parents(node: CpgNode, where=...)`** — Same, over `PARENT_OF` edges.
+- **`flows_to(node: CpgNode, where=...)`** / **`flows_from(node: CpgNode, where=...)`** — Same, over `FLOWS_TO` edges.
+- **`descendants(node: CpgNode, where=..., max_depth: int | None = None)`** / **`ancestors(node: CpgNode, where=..., max_depth: int | None = None)`** — Every node reachable over outgoing / incoming edges the condition accepts, nearest first, excluding `node`; `max_depth=k` keeps the nodes at most `k` edges away, and a negative `max_depth` raises `ValueError`.
 
 `CpgNode` accessors: `id`, `code`, `label`, `flags` (`list[str]`), `line_num`, `children_num`, `func_id`, `end_num` (`int | None`), `class_name`, `namespace`, `name`, `comment`, `type`; plus `node_id`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
 
@@ -46,7 +46,7 @@ Constructors and writer:
 
 ```python
 var = graph.node("3")
-print([p.id for p in graph.flow_to(var)], graph.topfile_node("3").name)  # ['2'] f.php
+print([p.id for p in graph.flows_to(var)], graph.top_file_node(var).name)  # ['2'] f.php
 print([e.var for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 ```
 
@@ -66,6 +66,5 @@ print([e.var for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 - `CpgEdge.start` and `CpgEdge.end` raise `ValueError` when the edge has no `start` or `end` property and its node identifier is not numeric.
 - `CpgEdge.type` reads the `type` property; `CpgEdge.edge_type` reads the edge identifier.
 - A second CSV row with an existing node identifier or edge overwrites the properties of the same keys.
-- `topfile_node` caches its results per graph and node identifier; call `CpgGraph.topfile_node.cache_clear()` after changing the storage.
 - The traversal methods return generators; wrap them in `list()` to iterate twice.
 - After `save_tsv` and `load_cpg_graph`, every property value is a `str`; a property that a node or edge lacked becomes `""` when another node or edge of its file holds it; each node gains `id:int` and each edge `start`, `end` and `type`.

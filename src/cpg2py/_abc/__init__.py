@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from .edge import AbcEdgeQuerier
-from .graph import AbcGraphQuerier
-from .node import AbcNodeQuerier
+from .edge import EdgeQuerier
+from .graph import GraphQuerier
+from .node import NodeQuerier
 from .storage import Storage
 
-__all__ = ["Storage", "AbcGraphQuerier", "AbcNodeQuerier", "AbcEdgeQuerier"]
+__all__ = ["Storage", "GraphQuerier", "NodeQuerier", "EdgeQuerier"]

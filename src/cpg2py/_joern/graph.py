@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Callable
 
-from .._abc import AbcGraphQuerier, Storage
+from .._abc import GraphQuerier, Storage
 from .._formats import GraphFormat, JoernSchema
 from .._loaders import load_storage, save_flatgraph
 from .edge import JoernEdge
@@ -18,7 +18,7 @@ def _is_call_edge(edge: JoernEdge) -> bool:
     return edge.edge_type == _CALL
 
 
-class JoernGraph(AbcGraphQuerier[JoernNode, JoernEdge]):
+class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
     """Graph querier over a CPG read from a Joern graph file format.
 
     Selects nodes by node label, follows and adds CALL edges, and saves
@@ -42,21 +42,21 @@ class JoernGraph(AbcGraphQuerier[JoernNode, JoernEdge]):
         """The Joern schema this graph querier was created with."""
         return self.__schema
 
-    def node(self, whose_id_is: str) -> JoernNode:
+    def node(self, node_id: str) -> JoernNode:
         """Return a node by its identifier.
 
         Raises:
             NodeNotFoundError: If the node is absent.
         """
-        return JoernNode(self.storage, whose_id_is)
+        return JoernNode(self.storage, node_id)
 
-    def edge(self, fid: str, tid: str, eid: str, key: int = 0) -> JoernEdge:
+    def edge(self, source: str, target: str, edge_type: str, key: int = 0) -> JoernEdge:
         """Return an edge by its source, target, edge type and edge key.
 
         Raises:
             EdgeNotFoundError: If the edge is absent.
         """
-        return JoernEdge(self.storage, fid, tid, eid, key)
+        return JoernEdge(self.storage, source, target, edge_type, key)
 
     def nodes_by_label(self, label: str) -> Iterable[JoernNode]:
         """Return the nodes of a node label in storage order."""
@@ -72,11 +72,11 @@ class JoernGraph(AbcGraphQuerier[JoernNode, JoernEdge]):
 
     def callees(self, call: JoernNode) -> Iterable[JoernNode]:
         """Return the METHOD nodes the call site may invoke."""
-        return self.succ(call, _is_call_edge)
+        return self.successors(call, _is_call_edge)
 
     def callers(self, method: JoernNode) -> Iterable[JoernNode]:
         """Return the CALL nodes that may invoke the method."""
-        return self.prev(method, _is_call_edge)
+        return self.predecessors(method, _is_call_edge)
 
     def add_call_edge(self, call: JoernNode, method: JoernNode) -> JoernEdge:
         """Add the CALL edge from a call site to a method.

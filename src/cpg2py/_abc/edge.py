@@ -8,7 +8,7 @@ from .storage import EdgeId, Storage
 
 
 # B024: subclasses need not override any method, so none is abstract.
-class AbcEdgeQuerier(abc.ABC):  # noqa: B024
+class EdgeQuerier(abc.ABC):  # noqa: B024
     """Base class for edge property access, queries, and updates.
 
     Attributes:

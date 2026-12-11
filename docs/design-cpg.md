@@ -5,9 +5,9 @@ The [graph querier](glossary-graph.md#graph-querier) for a [code property graph 
 ## Design Overview
 
 - **Classes**: `CpgGraph`, `CpgNode`, `CpgEdge`
-- **Relationships**: `CpgGraph` extends `AbcGraphQuerier[CpgNode, CpgEdge]`; `CpgNode` extends `AbcNodeQuerier`; `CpgEdge` extends `AbcEdgeQuerier`; `load_cpg_graph` creates a `Storage` and returns a `CpgGraph` over it; `save_tsv` writes a `Storage` in the layout `load_cpg_graph` reads.
+- **Relationships**: `CpgGraph` extends `GraphQuerier[CpgNode, CpgEdge]`; `CpgNode` extends `NodeQuerier`; `CpgEdge` extends `EdgeQuerier`; `load_cpg_graph` creates a `Storage` and returns a `CpgGraph` over it; `save_tsv` writes a `Storage` in the layout `load_cpg_graph` reads.
 - **Abstract**: none
-- **Exceptions**: `TopFileNotFoundError` extends `CPGError`, raised by `CpgGraph.topfile_node`; `CpgGraph` raises `NodeNotFoundError` and `EdgeNotFoundError` (defined in [design-querier.md](design-querier.md)).
+- **Exceptions**: `TopFileNotFoundError` extends `CPGError`, raised by `CpgGraph.top_file_node`; `CpgGraph` raises `NodeNotFoundError` and `EdgeNotFoundError` (defined in [design-querier.md](design-querier.md)).
 - **Dependency roles**: Orchestrator: `CpgGraph`. Data views: `CpgNode`, `CpgEdge`. Helpers: `load_cpg_graph`, `save_tsv`, `get_logger`, `set_log_level`.
 
 ## Class Specifications
@@ -15,9 +15,10 @@ The [graph querier](glossary-graph.md#graph-querier) for a [code property graph 
 ### CpgGraph
 
 - **Responsibility**: queries a CPG through `CpgNode` and `CpgEdge`, with traversals along [CPG edge types](glossary-graph.md#cpg-edge-type).
-- **State**: the storage; `maxdepth` fixed at `-1` (no depth limit).
+- **State**: the storage.
 - **Class attributes**: `EdgeCondition = Callable[[CpgEdge], bool]`, the [edge condition](glossary-graph.md#edge-condition) type of its methods.
-- **Edge type test**: `children`, `parent`, `flow_to`, `flow_from` and `topfile_node` filter on `CpgEdge.type`, the edge's `type` property, not on `edge_type`. An edge without a `type` or `type:TYPE` property is never followed by them; `load_cpg_graph` sets the property from the `type` column.
+- **Inherited**: `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors` of `GraphQuerier` ([design-querier.md](design-querier.md)), which return `CpgNode` and `CpgEdge`.
+- **Edge type test**: `children`, `parents`, `flows_to`, `flows_from` and `top_file_node` filter on `CpgEdge.type`, the edge's `type` property, not on `edge_type`. An edge without a `type` or `type:TYPE` property is never followed by them; `load_cpg_graph` sets the property from the `type` column.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 
 Methods:
@@ -26,45 +27,41 @@ Methods:
   - **Behavior:** wraps the storage.
   - **Input:** `target`, the storage.
   - **Output:** none.
-- **`node(whose_id_is: str) -> CpgNode`**
-  - **Behavior:** creates the `CpgNode`. Any exception other than `NodeNotFoundError` during creation is logged and re-raised as `NodeNotFoundError`.
-  - **Input:** `whose_id_is`, the node identifier.
-  - **Output:** the `CpgNode`; never `None`.
+- **`node(node_id: str) -> CpgNode`**
+  - **Behavior:** creates the `CpgNode`.
+  - **Input:** `node_id`, the node identifier.
+  - **Output:** the `CpgNode`.
   - **Errors:** `NodeNotFoundError` when the node is absent.
-- **`edge(fid: str, tid: str, eid: str, key: int = 0) -> CpgEdge`**
-  - **Behavior:** creates the `CpgEdge`, with the same wrapping of other exceptions as `node`.
-  - **Input:** `fid`, `tid`, the source and target node identifiers; `eid`, the edge type; `key`, the [edge key](glossary-graph.md#edge-key).
-  - **Output:** the `CpgEdge`; never `None`.
+- **`edge(source: str, target: str, edge_type: str, key: int = 0) -> CpgEdge`**
+  - **Behavior:** creates the `CpgEdge`.
+  - **Input:** `source`, `target`, the source and target node identifiers; `edge_type`, the edge type; `key`, the [edge key](glossary-graph.md#edge-key).
+  - **Output:** the `CpgEdge`.
   - **Errors:** `EdgeNotFoundError` when the edge is absent.
-- **`succ(of: CpgNode, who_satisifies: EdgeCondition = ...) -> Iterable[CpgNode]`** and **`prev(...)`**
-  - **Behavior:** the base traversals of `AbcGraphQuerier`, typed for `CpgEdge` conditions.
-  - **Input:** `of`, the node to start from; `who_satisifies`, the edge condition.
-  - **Output:** the target nodes for `succ`, the source nodes for `prev`.
-- **`children(of: CpgNode, extra: EdgeCondition = ...) -> Iterable[CpgNode]`**
-  - **Behavior:** `succ` over edges with `CpgEdge.type == "PARENT_OF"` that `extra` accepts.
-  - **Input:** `of`, the parent node; `extra`, an additional edge condition.
+- **`children(node: CpgNode, where: EdgeCondition = ...) -> Iterable[CpgNode]`**
+  - **Behavior:** `successors` over edges with `CpgEdge.type == "PARENT_OF"` that `where` accepts.
+  - **Input:** `node`, the parent node; `where`, an additional edge condition.
   - **Output:** the child nodes.
-- **`parent(of: CpgNode, extra: EdgeCondition = ...) -> Iterable[CpgNode]`**
-  - **Behavior:** `prev` over the same edges.
-  - **Input:** `of`, the child node; `extra`, an additional edge condition.
+- **`parents(node: CpgNode, where: EdgeCondition = ...) -> Iterable[CpgNode]`**
+  - **Behavior:** `predecessors` over the same edges.
+  - **Input:** `node`, the child node; `where`, an additional edge condition.
   - **Output:** the parent nodes.
-- **`flow_to(of: CpgNode, extra: EdgeCondition = ...) -> Iterable[CpgNode]`**
-  - **Behavior:** `succ` over edges with `CpgEdge.type == "FLOWS_TO"` that `extra` accepts.
-  - **Input:** `of`, the node a value flows from; `extra`, an additional edge condition.
+- **`flows_to(node: CpgNode, where: EdgeCondition = ...) -> Iterable[CpgNode]`**
+  - **Behavior:** `successors` over edges with `CpgEdge.type == "FLOWS_TO"` that `where` accepts.
+  - **Input:** `node`, the node a value flows from; `where`, an additional edge condition.
   - **Output:** the nodes the value flows to.
-- **`flow_from(of: CpgNode, extra: EdgeCondition = ...) -> Iterable[CpgNode]`**
-  - **Behavior:** `prev` over the same edges.
-  - **Input:** `of`, the node a value flows to; `extra`, an additional edge condition.
+- **`flows_from(node: CpgNode, where: EdgeCondition = ...) -> Iterable[CpgNode]`**
+  - **Behavior:** `predecessors` over the same edges.
+  - **Input:** `node`, the node a value flows to; `where`, an additional edge condition.
   - **Output:** the nodes the value flows from.
-- **`topfile_node(of_nid: str) -> CpgNode`**
-  - **Behavior:** finds the [top file node](glossary-graph.md#top-file-node) of `of_nid`. It returns the node itself when its `type` is `File` or its `flags` contain `TOPLEVEL_FILE`; otherwise it calls itself on each predecessor over edges with `CpgEdge.type` in `PARENT_OF`, `ENTRY`, `EXIT`, in incidence order, and returns the first result. It logs the failure at level `ERROR`. `functools.lru_cache` (128 entries) keys results by graph and `of_nid`; the cache survives storage changes and keeps each graph alive until `CpgGraph.topfile_node.cache_clear()`.
-  - **Input:** `of_nid`, the identifier of the node to start from.
+- **`top_file_node(node: CpgNode) -> CpgNode`**
+  - **Behavior:** finds the [top file node](glossary-graph.md#top-file-node) of `node` by a depth-first search that reads the storage at each call and keeps no result between calls, so a call after a storage change gives the result of the changed storage. A node is the result when its `type` is `File` or its `flags` contain `TOPLEVEL_FILE`; otherwise the search continues with its predecessors over edges with `CpgEdge.type` in `PARENT_OF`, `ENTRY`, `EXIT`, in incidence order, and returns the first result. It visits each node once, so it ends on a cycle. It logs the failure at level `ERROR`.
+  - **Input:** `node`, the node to start from.
   - **Output:** the top file node.
-  - **Errors:** `NodeNotFoundError` when `of_nid` is absent; `TopFileNotFoundError` when no predecessor yields a result.
+  - **Errors:** `TopFileNotFoundError` when the search reaches no top file node.
 
 ### CpgNode
 
-- **Responsibility**: reads the Joern node properties under typed names. Each accessor returns the first property found among the listed keys (`AbcNodeQuerier.get_property`).
+- **Responsibility**: reads the Joern node properties under typed names. Each accessor returns the first property found among the listed keys (`NodeQuerier.get_property`).
 - **Input and errors**: each accessor is a property with no input and raises no exception.
 
 | Accessor | Behavior (keys tried) | Output |
@@ -119,7 +116,7 @@ Methods:
 
 ## Exception / Error Types
 
-- **`TopFileNotFoundError(node_id: str, message: str | None = None)`** — `topfile_node` reaches no top file node from `node_id`; attribute `node_id`; default message `Cannot find top file node from node '<node_id>'`.
+- **`TopFileNotFoundError(node_id: str, message: str | None = None)`** — `top_file_node` reaches no top file node from `node_id`; attribute `node_id`; default message `Cannot find top file node from node '<node_id>'`.
 - `NodeNotFoundError`, `EdgeNotFoundError`: [design-querier.md](design-querier.md).
 
 ## Caller Examples
@@ -131,7 +128,7 @@ from cpg2py import NodeNotFoundError, load_cpg_graph
 
 graph = load_cpg_graph(Path("nodes.csv"), Path("rels.csv"))
 var = graph.first_node(lambda n: n.type == "AST_VAR")
-print([p.id for p in graph.parent(var)], graph.topfile_node(var.id).name)
+print([p.id for p in graph.parents(var)], graph.top_file_node(var).name)
 print([e.edge_id for e in graph.edges(lambda e: e.edge_type == "FLOWS_TO")])
 try:
     graph.node("99")
