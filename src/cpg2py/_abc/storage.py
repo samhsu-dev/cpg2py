@@ -4,17 +4,17 @@ import json
 from bisect import bisect_right
 from collections.abc import Iterable, Iterator
 from pathlib import Path
-from typing import Any, Union
+from typing import Any, Tuple, Union
 
 from .._logger import get_logger
 from .base import GraphBase, GraphBuilder
 
 logger = get_logger(__name__)
 
-EdgeId = tuple[str, str, str, int]
+EdgeId = Tuple[str, str, str, int]
 """Edge identifier: (source, target, edge type, edge key)."""
 
-_EdgeArg = Union[EdgeId, tuple[str, str, str]]
+_EdgeArg = Union[EdgeId, Tuple[str, str, str]]
 
 
 def _edge_id(eid: _EdgeArg | tuple[Any, ...]) -> EdgeId:
