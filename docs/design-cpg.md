@@ -1,6 +1,6 @@
 # CPG Querier Design
 
-The [graph querier](glossary-graph.md#graph-querier) for a [code property graph (CPG)](glossary-graph.md#code-property-graph-cpg) exported by Joern, and its CSV loader. Base classes: [design-querier.md](design-querier.md); storage: [design-storage.md](design-storage.md); CSV-to-storage mapping: [model.md](model.md) Cross-Structure Contracts.
+The [graph querier](glossary-graph.md#graph-querier) for a [code property graph (CPG)](glossary-graph.md#code-property-graph-cpg) exported by Joern, and its CSV loader. Base classes: [design-querier.md](design-querier.md); storage: [design-storage.md](design-storage.md); mapping from a [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) to a storage: [model.md](model.md) Cross-Structure Contracts.
 
 ## Design Overview
 
@@ -31,9 +31,9 @@ Methods:
   - **Input:** `whose_id_is`, the node identifier.
   - **Output:** the `CpgNode`; never `None`.
   - **Errors:** `NodeNotFoundError` when the node is absent.
-- **`edge(fid: str, tid: str, eid: str) -> CpgEdge`**
+- **`edge(fid: str, tid: str, eid: str, key: int = 0) -> CpgEdge`**
   - **Behavior:** creates the `CpgEdge`, with the same wrapping of other exceptions as `node`.
-  - **Input:** `fid`, `tid`, the source and target node identifiers; `eid`, the edge type.
+  - **Input:** `fid`, `tid`, the source and target node identifiers; `eid`, the edge type; `key`, the [edge key](glossary-graph.md#edge-key).
   - **Output:** the `CpgEdge`; never `None`.
   - **Errors:** `EdgeNotFoundError` when the edge is absent.
 - **`succ(of: CpgNode, who_satisifies: EdgeCondition = ...) -> Iterable[CpgNode]`** and **`prev(...)`**
@@ -90,7 +90,7 @@ Methods:
 
 | Accessor | Behavior (keys tried) | Output | Errors |
 |----------|-----------------------|--------|--------|
-| `id -> tuple[str, str, str]` | none | the edge identifier | none |
+| `id -> EdgeId` | none | the edge identifier | none |
 | `start -> int \| None` | `start`, `start:START_ID` | `int` when all digits, else `int(from_nid)` | `ValueError` for a non-numeric source |
 | `end -> int \| None` | `end`, `end:END_ID` | same, with `to_nid` | `ValueError` for a non-numeric target |
 | `type -> str \| None` | `type`, `type:TYPE` | value | none |
@@ -99,7 +99,7 @@ Methods:
 ## Function Specifications
 
 - **`cpg_graph(node_csv: Path, edge_csv: Path, verbose: bool = False) -> CpgGraph`** (`cpg2py`) — Responsibility: loads a Joern CSV export into a `CpgGraph`.
-  - **Behavior:** reads the node CSV file, then the edge CSV file, into a new `Storage` under [model.md](model.md) Cross-Structure Contracts. The edge identifier columns, `start`, `end` and `type` or their `:str` forms, follow that contract. With `verbose`, it logs a warning for a duplicate node, a duplicate edge and each edge endpoint it creates.
+  - **Behavior:** reads the node CSV file, then the edge CSV file, into a new `Storage` under [model.md](model.md) Cross-Structure Contracts. The source, target and edge type columns, `start`, `end` and `type` or their `:str` forms, follow that contract; every edge has edge key `0`. With `verbose`, it logs a warning for a duplicate node, a duplicate edge and each edge endpoint it creates.
   - **Input:** `node_csv`, the node file; `edge_csv`, the edge file; `verbose`, whether to log those warnings.
   - **Output:** the `CpgGraph` over the new storage.
   - **Errors:** `OSError` when a file cannot be read.

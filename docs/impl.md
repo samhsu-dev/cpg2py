@@ -1,18 +1,26 @@
 # cpg2py Implementation Notes
 
-Paired designs: [design-storage.md](design-storage.md), [design-querier.md](design-querier.md), [design-cpg.md](design-cpg.md).
+Paired designs: [design-storage.md](design-storage.md), [design-formats.md](design-formats.md), [design-querier.md](design-querier.md), [design-cpg.md](design-cpg.md), [design-joern.md](design-joern.md).
 
 ## APIs
 
 - **[csv]** `DictReader(file, delimiter="\t")` — the first row is the header; a row shorter than the header fills the missing columns with `None`, and `row.get(column)` returns `None` for a column the header lacks.
+- **[csv]** `csv.reader(file)` with the default dialect reads neo4jcsv data files: cells are comma-separated and quoted with `"` when they hold a comma, quote or line break.
 - **[functools]** `functools.lru_cache` on a method — the cache key includes `self`, so the cache holds a reference to every instance it saw until `<Class>.<method>.cache_clear()`; ruff rule B019 flags it.
 - **[json]** `json.dump(obj, file, ensure_ascii=False, indent=2)` — writes non-ASCII characters unescaped; a value that is not JSON-serializable raises `TypeError` after part of the file is written.
 - **[json]** `json.load(file)` — invalid JSON raises `json.JSONDecodeError`, a subclass of `ValueError`.
+- **[array]** `array("q").frombytes(b)` reads native byte order; flatgraph arrays are little-endian, so call `byteswap()` when `sys.byteorder == "big"`.
+- **[struct]** `struct.unpack_from("<q", raw, 8)` reads the flatgraph manifest offset.
+- **[zstandard]** `ZstdDecompressor().decompress(data, max_output_size=n)` — needs `max_output_size` when the frame omits its content size; `ZstdCompressor().compress(data)` writes the content size into the frame.
+- **[compression.zstd]** (Python 3.14 and later) `compression.zstd.decompress(data)` and `compress(data)` — the standard library replacement for `zstandard`.
+- **[importlib.resources]** `files("cpg2py._formats").joinpath("schema-4.0.655.json").read_text("utf-8")` reads the bundled schema; `importlib.resources.files` exists from Python 3.9, so Python 3.8 uses `importlib.resources.read_text(package, name)`.
+- **[xml.etree.ElementTree]** `iterparse(path, events=("end",))` reads a GraphML file element by element; `elem.clear()` after each `<node>` and `<edge>` keeps memory bounded.
+- **[os]** `os.replace(tmp, path)` renames atomically within one file system, so the temporary file is created in the target directory.
 
 ## Libraries
 
-- Runtime: Python standard library only; `requires-python = ">=3.8"`.
-- Build backend: `uv_build` `>=0.9.0,<0.14`; the wheel ships `py.typed`.
+- Runtime: Python standard library, plus `zstandard>=0.22` on Python before 3.14 (`zstandard>=0.22; python_version < "3.14"`) for flatgraph files; `requires-python = ">=3.8"`.
+- Build backend: `uv_build` `>=0.9.0,<0.14`; the wheel ships `py.typed` and `cpg2py/_formats/schema-4.0.655.json`.
 - Development group: `mypy>=1.14`, `pytest>=8.3`, `pytest-cov>=5.0`, `ruff>=0.15`.
 
 ## Developer instructions
@@ -23,5 +31,21 @@ Paired designs: [design-storage.md](design-storage.md), [design-querier.md](desi
 - `uv run ruff check` — lint rules `E`, `W`, `F`, `I`, `N`, `UP`, `B`, `C4`, `SIM`, `PLC2701`; line length 88, docstring and comment length 72.
 - `uv run mypy` — strict mode over `src`.
 - `uv run pytest --cov` — runs `tests/` with coverage; warnings fail a test, except `DeprecationWarning`.
+- `CPG2PY_JOERN=<joern-cli folder> uv run pytest tests/test_joern_roundtrip.py` — runs the write-back tests against a Joern 4 installation; without the variable they are skipped.
+- `tests/data/` holds small graph files of one PHP program in every graph file format, produced by Joern 4.0.655 (flatgraph and exports) and Joern 2.0.448 (OverflowDB).
+- Regenerate the bundled schema with `joern --script tools/dump_schema.sc --param out=src/cpg2py/_formats/schema-<version>.json`.
 - Every module starts with `from __future__ import annotations`: annotations use `X | None` and built-in generics, which Python 3.8 accepts only as strings.
 - Public names are re-exported from `cpg2py/__init__.py` and listed in its `__all__`; modules and packages with a leading underscore are private.
+
+## Design-specific
+
+### design-formats.md
+
+- Flatgraph manifest node entries list every node kind of the schema, also with node count `0`; property and edge entries exist only for pairs that some node holds.
+- Flatgraph count arrays have node count + 1 entries with a trailing `0`; the values of position `seq` start at the sum of the counts before it.
+- Joern 4.0.655 writes most value arrays with exactly the counted values; some string arrays of `CALL` carry trailing `-1` entries past the counted values, which readers ignore.
+- An edge property value array of a flatgraph edge entry has one value per counted neighbor, in both directions.
+- The edge property is named `VARIABLE` in the schema and neo4jcsv, `property` in GraphML and `EdgeProperty` in GraphSON.
+- An OverflowDB file starts with the MVStore text header `H:2,block:…`; its chunks hold pages compressed with LZF.
+- A neo4jcsv folder holds `nodes_<label>_header.csv`, `nodes_<label>_data.csv`, `nodes_<label>_cypher.csv` and the same three per edge label with prefix `edges_`; the cypher files are import scripts and are not read.
+- `joern-export --format graphml` writes `export.xml` and `--format graphson` writes `export.json` into the output folder.

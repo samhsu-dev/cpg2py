@@ -12,7 +12,17 @@ Routing file: [glossary.md](glossary.md).
 ## Storage
 
 ### Storage
-- **Definition:** An in-memory directed multigraph that keeps a property dictionary for each node and each edge.
+- **Definition:** An in-memory directed multigraph that keeps a property dictionary for each node and each edge, read as the merge of an optional base layer and a delta layer.
+- **Source:** `src/cpg2py/_abc/storage.py` `Storage`
+
+### Base layer
+- **Definition:** The immutable part of a storage that a reader fills once from a graph file, kept in columns per property and in compressed sparse row arrays per edge direction.
+- **Example:** `storage_from_file("cpg.bin")` → a storage whose base layer holds every node and edge of the file and whose delta layer is empty.
+- **Source:** `src/cpg2py/_abc/base.py` `GraphBase`; `src/cpg2py/_abc/base.py` `GraphBuilder`
+
+### Delta layer
+- **Definition:** The part of a storage that records every change after creation: added nodes and edges, removed nodes and edges, and changed properties, read on top of the base layer.
+- **Example:** `storage.new_edge("1", "2", "CALL")` on a storage read from a file → the delta layer holds that one edge; the base layer is unchanged.
 - **Source:** `src/cpg2py/_abc/storage.py` `Storage`
 
 ### Node identifier
@@ -25,10 +35,20 @@ Routing file: [glossary.md](glossary.md).
 - **Example:** edge CSV row `1	2	PARENT_OF` under header `start	end	type` → `"PARENT_OF"`.
 - **Source:** `src/cpg2py/_abc/edge.py` `edge_type`
 
+### Edge key
+- **Definition:** The non-negative integer that tells apart the parallel edges with the same source, target and edge type in one storage.
+- **Example:** two `REACHING_DEF` edges from node `"5"` to node `"9"` with variables `$a` and `$b` → edge keys `0` and `1`.
+- **Source:** `src/cpg2py/_abc/storage.py` `new_edge`; `src/cpg2py/_abc/edge.py` `edge_key`
+
 ### Edge identifier
-- **Definition:** The triple of source node identifier, target node identifier and edge type that names one edge of a storage.
-- **Example:** edge CSV row `1	2	PARENT_OF` under header `start	end	type` → `("1", "2", "PARENT_OF")`.
-- **Source:** `src/cpg2py/_abc/storage.py` `add_edge`; `src/cpg2py/_abc/edge.py` `edge_id`
+- **Definition:** The 4-tuple of source node identifier, target node identifier, edge type and edge key that names one edge of a storage; a triple names the edge with edge key `0`.
+- **Example:** edge CSV row `1	2	PARENT_OF` under header `start	end	type` → `("1", "2", "PARENT_OF", 0)`.
+- **Source:** `src/cpg2py/_abc/storage.py` `EdgeId`; `src/cpg2py/_abc/edge.py` `edge_id`
+
+### Node label
+- **Definition:** The Joern node type of a node, stored as its property `label`.
+- **Example:** flatgraph node of kind `CALL` → property `label` with value `"CALL"`.
+- **Source:** `src/cpg2py/_joern/node.py` `JoernNode`
 
 ### Property
 - **Definition:** A key-value pair with a string key, attached to one node or one edge of a storage.

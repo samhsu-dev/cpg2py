@@ -36,9 +36,9 @@ Methods:
   - **Behavior:** creates the node querier for a node identifier. The base methods call it by keyword, so an override keeps the parameter name `whose_id_is`.
   - **Input:** `whose_id_is`, the node identifier.
   - **Output:** the node querier, or `None` when the subclass reports an absent node that way.
-- **`edge(fid: str, tid: str, eid: str) -> _GenericEdge | None`** (abstract)
-  - **Behavior:** creates the edge querier for source `fid`, target `tid` and edge type `eid`.
-  - **Input:** `fid`, `tid`, the source and target node identifiers; `eid`, the edge type.
+- **`edge(fid: str, tid: str, eid: str, key: int = 0) -> _GenericEdge | None`** (abstract)
+  - **Behavior:** creates the edge querier for source `fid`, target `tid`, edge type `eid` and [edge key](glossary-graph.md#edge-key) `key`. The base methods pass all four components by position.
+  - **Input:** `fid`, `tid`, the source and target node identifiers; `eid`, the edge type; `key`, the edge key.
   - **Output:** the edge querier, or `None` when the subclass reports an absent edge that way.
 - **`nodes(who_satisifies: NodeCondition = ...) -> Iterable[_GenericNode]`**
   - **Behavior:** iterates the node identifiers of the storage, calls `node` on each and keeps the node queriers the condition accepts.
@@ -89,7 +89,7 @@ Methods:
 - **`properties -> dict[str, Any] | None`** (property)
   - **Behavior:** reads the property dictionary of the node from the storage.
   - **Input:** none.
-  - **Output:** the stored dictionary, or `None` once the node is removed.
+  - **Output:** a copy of the property dictionary, or `None` once the node is removed.
 - **`get_property(*prop_names: str) -> Any | None`**
   - **Behavior:** tries the names in order. Several names cover schema variations such as `lineno:int` and `lineno`.
   - **Input:** `prop_names`, the property names to try.
@@ -111,15 +111,15 @@ Methods:
 
 Methods:
 
-- **`__init__(graph: Storage, f_nid: str, t_nid: str, e_type: str) -> None`**
-  - **Behavior:** stores `(str(f_nid), str(t_nid), str(e_type))` and the storage after checking that the storage holds the edge.
-  - **Input:** `graph`, the storage; `f_nid`, `t_nid`, the source and target node identifiers; `e_type`, the edge type.
+- **`__init__(graph: Storage, f_nid: str, t_nid: str, e_type: str, key: int = 0) -> None`**
+  - **Behavior:** stores `(str(f_nid), str(t_nid), str(e_type), int(key))` and the storage after checking that the storage holds the edge.
+  - **Input:** `graph`, the storage; `f_nid`, `t_nid`, the source and target node identifiers; `e_type`, the edge type; `key`, the edge key.
   - **Output:** none.
   - **Errors:** `EdgeNotFoundError` when the storage has no such edge.
-- **`edge_id -> tuple[str, str, str]`**, **`from_nid -> str`**, **`to_nid -> str`**, **`edge_type -> str`** (properties)
-  - **Behavior:** return the [edge identifier](glossary-graph.md#edge-identifier) and its three components.
+- **`edge_id -> EdgeId`**, **`from_nid -> str`**, **`to_nid -> str`**, **`edge_type -> str`**, **`edge_key -> int`** (properties)
+  - **Behavior:** return the [edge identifier](glossary-graph.md#edge-identifier) and its four components.
   - **Input:** none.
-  - **Output:** the edge identifier, its source, its target and its edge type.
+  - **Output:** the edge identifier, its source, its target, its edge type and its edge key.
 - **`properties`**, **`get_property`**, **`set_property`**, **`set_properties`**
   - **Behavior:** as in `AbcNodeQuerier`, on the edge.
   - **Input:** as in `AbcNodeQuerier`.
@@ -129,7 +129,7 @@ Methods:
 
 - **`CPGError(Exception)`** — base class of every cpg2py error.
 - **`NodeNotFoundError(node_id: str, message: str | None = None)`** — a node identifier names no node; attribute `node_id`; default message `Node with id '<node_id>' not found in graph`.
-- **`EdgeNotFoundError(from_id: str, to_id: str, edge_type: str, message: str | None = None)`** — an edge identifier names no edge; attributes `from_id`, `to_id`, `edge_type`.
+- **`EdgeNotFoundError(from_id: str, to_id: str, edge_type: str, message: str | None = None, key: int = 0)`** — an edge identifier names no edge; attributes `from_id`, `to_id`, `edge_type`, `key`.
 
 ## Caller Examples
 
@@ -153,8 +153,8 @@ class MyGraph(AbcGraphQuerier[MyNode, MyEdge]):
     def node(self, whose_id_is: str) -> MyNode:
         return MyNode(self.storage, whose_id_is)
 
-    def edge(self, fid: str, tid: str, eid: str) -> MyEdge:
-        return MyEdge(self.storage, fid, tid, eid)
+    def edge(self, fid: str, tid: str, eid: str, key: int = 0) -> MyEdge:
+        return MyEdge(self.storage, fid, tid, eid, key)
 
 
 storage = Storage()

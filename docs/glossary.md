@@ -7,5 +7,6 @@ Reading an entry: **Source** paths are relative to the repository root, followed
 | File | Concern |
 |------|---------|
 | [glossary-graph.md](glossary-graph.md) | Code property graph, storage, queriers, CPG edge types |
+| [glossary-formats.md](glossary-formats.md) | Graph file formats, format detection, Joern schema, Joern graph querier |
 
 Retired names and their successors: [glossary-retired.md](glossary-retired.md).
