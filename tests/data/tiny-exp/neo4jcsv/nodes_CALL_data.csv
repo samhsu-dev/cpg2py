@@ -1,0 +1,22 @@
+30064771072,CALL,-1,,,"$text = ""Hello, "" . $name",,STATIC_DISPATCH,,5,<operator>.assignment,<operator>.assignment,,,1,,,,ANY
+30064771073,CALL,2,,,"""Hello, "" . $name",,STATIC_DISPATCH,,5,<operator>.concat,<operator>.concat,,,2,,,,ANY
+30064771074,CALL,-1,,,$this->count = 0,,STATIC_DISPATCH,,11,<operator>.assignment,<operator>.assignment,,,1,,,,ANY
+30064771075,CALL,1,,,$this->count,,STATIC_DISPATCH,,11,<operator>.fieldAccess,<operator>.fieldAccess,,,1,,,,ANY
+30064771076,CALL,-1,,,$this->count = $this->count + $step,,STATIC_DISPATCH,,15,<operator>.assignment,<operator>.assignment,,,1,,,,ANY
+30064771077,CALL,1,,,$this->count,,STATIC_DISPATCH,,15,<operator>.fieldAccess,<operator>.fieldAccess,,,1,,,,ANY
+30064771078,CALL,2,,,$this->count + $step,,STATIC_DISPATCH,,15,<operator>.plus,<operator>.plus,,,2,,,,ANY
+30064771079,CALL,1,,,$this->count,,STATIC_DISPATCH,,15,<operator>.fieldAccess,<operator>.fieldAccess,,,1,,,,ANY
+30064771080,CALL,1,,,$this->count,,STATIC_DISPATCH,,16,<operator>.fieldAccess,<operator>.fieldAccess,,,1,,,,ANY
+30064771081,CALL,-1,,,"require_once ""lib.php""",,STATIC_DISPATCH,require_once,3,require_once,require_once,,,1,,,,ANY
+30064771082,CALL,-1,,,$message = greet($input),,STATIC_DISPATCH,,7,<operator>.assignment,<operator>.assignment,,,1,,,,ANY
+30064771083,CALL,2,,,greet($input),,STATIC_DISPATCH,greet,7,greet,greet,,,2,,,,ANY
+30064771084,CALL,-1,,,$counter = ,,STATIC_DISPATCH,,8,<operator>.assignment,<operator>.assignment,,,2,,,,ANY
+30064771085,CALL,-1,,,$run@tmp-0 = Counter.<alloc>(),,STATIC_DISPATCH,,8,<operator>.assignment,<operator>.assignment,,,1,,,,Counter
+30064771086,CALL,2,,,Counter.<alloc>(),,STATIC_DISPATCH,,8,<operator>.alloc,<operator>.alloc,,,2,,,,Counter
+30064771087,CALL,-1,,,new Counter(),,STATIC_DISPATCH,Counter.__construct,8,Counter.__construct,__construct,,,2,,,,ANY
+30064771088,CALL,-1,,,$total = $counter->add(2),,STATIC_DISPATCH,,9,<operator>.assignment,<operator>.assignment,,,3,,,,ANY
+30064771089,CALL,2,,,$counter->add(2),,DYNAMIC_DISPATCH,,9,Counter.add,add,,,2,,,,Counter.add.<returnValue>
+30064771090,CALL,-1,,,echo $message,,STATIC_DISPATCH,echo,10,echo,echo,,,4,,,,ANY
+30064771091,CALL,-1,,,log_value($total),,STATIC_DISPATCH,log_value,11,log_value,log_value,,,5,,,,ANY
+30064771092,CALL,-1,,,"run($_GET[""name""])",,STATIC_DISPATCH,run,15,run,run,,,3,,,,ANY
+30064771093,CALL,1,,,"$_GET[""name""]",,STATIC_DISPATCH,,15,<operator>.indexAccess,<operator>.indexAccess,,,1,,,,ANY
