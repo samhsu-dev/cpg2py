@@ -31,8 +31,8 @@ class MyGraph(GraphQuerier[MyNode, MyEdge]):
 storage = Storage()
 for nid in ("1", "2", "3"):
     storage.add_node(nid)
-storage.add_edge(("1", "2", "CALLS"))
-storage.add_edge(("2", "3", "CALLS"))
+storage.add_edge("1", "2", "CALLS")
+storage.add_edge("2", "3", "CALLS")
 graph = MyGraph(storage)
 ```
 

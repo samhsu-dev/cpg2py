@@ -45,19 +45,19 @@ def _snapshot(storage: Storage) -> dict[str, Any]:
     """Node properties without empty lists, which GraphSON leaves out,
     and edges with edge keys and edge properties."""
     nodes = {
-        n: {k: v for k, v in (storage.get_node_props(n) or {}).items() if v != []}
-        for n in storage.get_nodes()
+        n: {k: v for k, v in (storage.node_properties(n) or {}).items() if v != []}
+        for n in storage.nodes()
     }
-    edges = {e: storage.get_edge_props(e) for e in storage.get_edges()}
+    edges = {e: storage.edge_properties(e) for e in storage.edges()}
     return {"nodes": nodes, "edges": edges}
 
 
 def _by_prop(storage: Storage, label: str, key: str, value: Any) -> str:
     found = [
         n
-        for n in storage.get_nodes()
-        if storage.get_node_prop(n, "label") == label
-        and storage.get_node_prop(n, key) == value
+        for n in storage.nodes()
+        if storage.node_property(n, "label") == label
+        and storage.node_property(n, key) == value
     ]
     assert len(found) == 1
     return found[0]
@@ -124,8 +124,8 @@ def test_graphson_read_matches_flatgraph_sample(
 
 
 def test_graphson_read_values_follow_types_and_schema(tiny: Storage) -> None:
-    meta = tiny.get_node_props(_by_prop(tiny, "META_DATA", "LANGUAGE", "PHP")) or {}
-    greet = tiny.get_node_props(_by_prop(tiny, "METHOD", "NAME", "greet")) or {}
+    meta = tiny.node_properties(_by_prop(tiny, "META_DATA", "LANGUAGE", "PHP")) or {}
+    greet = tiny.node_properties(_by_prop(tiny, "METHOD", "NAME", "greet")) or {}
     echo = _by_prop(tiny, "METHOD", "NAME", "echo")
     call = _by_prop(tiny, "CALL", "NAME", "greet")
 
@@ -134,8 +134,8 @@ def test_graphson_read_values_follow_types_and_schema(tiny: Storage) -> None:
     assert greet["LINE_NUMBER"] == 3
     assert greet["IS_EXTERNAL"] is False
     assert greet["SIGNATURE"] == ""
-    assert tiny.get_node_prop(echo, "IS_EXTERNAL") is True
-    assert tiny.get_node_prop(call, "DYNAMIC_TYPE_HINT_FULL_NAME") == ["greet"]
+    assert tiny.node_property(echo, "IS_EXTERNAL") is True
+    assert tiny.node_property(call, "DYNAMIC_TYPE_HINT_FULL_NAME") == ["greet"]
 
 
 def test_graphson_read_property_and_edge_type_unknown_to_schema(
@@ -158,13 +158,13 @@ def test_graphson_read_property_and_edge_type_unknown_to_schema(
     )
     storage = Storage(graphson.read(path, JoernSchema.from_json(small)))
 
-    assert storage.get_node_props("1") == {
+    assert storage.node_properties("1") == {
         "label": "CALL",
         "TAG": ["a", "b"],
         "ORDER": 2,
     }
-    assert storage.get_node_prop("2", "TAG") == ["c"]
-    assert storage.get_edge_props(("1", "2", "FLOW", 0)) == {"PROPERTY": "x"}
+    assert storage.node_property("2", "TAG") == ["c"]
+    assert storage.edge_properties(("1", "2", "FLOW", 0)) == {"PROPERTY": "x"}
 
 
 def test_graphson_read_reference_and_empty_list_values(
@@ -186,8 +186,8 @@ def test_graphson_read_reference_and_empty_list_values(
     )
     storage = Storage(graphson.read(path, schema))
 
-    assert storage.get_node_prop("1", ref[1]) == "2"
-    assert storage.get_node_prop("2", "DYNAMIC_TYPE_HINT_FULL_NAME") == []
+    assert storage.node_property("1", ref[1]) == "2"
+    assert storage.node_property("2", "DYNAMIC_TYPE_HINT_FULL_NAME") == []
 
 
 @pytest.mark.parametrize("fmt", [GraphFormat.GRAPHSON, "graphson"])

@@ -6,20 +6,22 @@ test_node_querier_missing_node_raises_node_not_found:
     A missing node raises NodeNotFoundError carrying its identifier.
 test_node_querier_properties_returns_stored_dict:
     properties is the dictionary the storage holds.
-test_node_querier_properties_removed_node_returns_none:
-    properties is None once the node is removed.
+test_node_querier_properties_removed_node_raises_node_not_found:
+    properties raises NodeNotFoundError once the node is removed.
 test_node_querier_get_property_returns_first_non_none:
     The first name with a non-None value wins; else None.
 test_node_querier_get_property_falsy_value_is_returned:
     A falsy value that is not None counts as found.
+test_node_querier_get_property_removed_node_raises_node_not_found:
+    get_property raises NodeNotFoundError once the node is removed.
 test_node_querier_set_property_existing_node_sets_value:
-    set_property stores one value and returns True.
-test_node_querier_set_property_removed_node_returns_false:
-    set_property on a removed node returns False.
+    set_property stores one value.
+test_node_querier_set_property_removed_node_raises_node_not_found:
+    set_property on a removed node raises NodeNotFoundError.
 test_node_querier_set_properties_merges_values:
-    set_properties merges the dictionary and returns True.
-test_node_querier_set_properties_removed_node_returns_false:
-    set_properties on a removed node returns False.
+    set_properties merges the dictionary into the stored one.
+test_node_querier_set_properties_removed_node_raises_node_not_found:
+    set_properties on a removed node raises NodeNotFoundError.
 """
 
 from __future__ import annotations
@@ -66,17 +68,20 @@ def test_node_querier_missing_node_raises_node_not_found(
 def test_node_querier_properties_returns_stored_dict(
     storage: Storage, node: NodeQuerier
 ) -> None:
-    storage.set_node_props("1", {"a": 1})
+    storage.set_node_properties("1", {"a": 1})
 
     assert node.properties == {"a": 1}
 
 
-def test_node_querier_properties_removed_node_returns_none(
+def test_node_querier_properties_removed_node_raises_node_not_found(
     storage: Storage, node: NodeQuerier
 ) -> None:
     storage.remove_node("1")
 
-    assert node.properties is None
+    with pytest.raises(NodeNotFoundError) as excinfo:
+        _ = node.properties
+
+    assert excinfo.value.node_id == "1"
 
 
 @pytest.mark.parametrize(
@@ -95,7 +100,7 @@ def test_node_querier_get_property_returns_first_non_none(
     names: tuple[str, ...],
     expected: str | None,
 ) -> None:
-    storage.set_node_props("1", {"a": "first", "b": "second", "none": None})
+    storage.set_node_properties("1", {"a": "first", "b": "second", "none": None})
 
     assert node.get_property(*names) == expected
 
@@ -111,24 +116,35 @@ def test_node_querier_get_property_returns_first_non_none(
 def test_node_querier_get_property_falsy_value_is_returned(
     storage: Storage, node: NodeQuerier, value: Any
 ) -> None:
-    storage.set_node_props("1", {"a": value, "b": "later"})
+    storage.set_node_properties("1", {"a": value, "b": "later"})
 
     assert node.get_property("a", "b") == value
+
+
+def test_node_querier_get_property_removed_node_raises_node_not_found(
+    storage: Storage, node: NodeQuerier
+) -> None:
+    storage.remove_node("1")
+
+    with pytest.raises(NodeNotFoundError):
+        node.get_property("name")
 
 
 def test_node_querier_set_property_existing_node_sets_value(
     storage: Storage, node: NodeQuerier
 ) -> None:
-    assert node.set_property("name", "main") is True
-    assert storage.get_node_prop("1", "name") == "main"
+    node.set_property("name", "main")
+
+    assert storage.node_property("1", "name") == "main"
 
 
-def test_node_querier_set_property_removed_node_returns_false(
+def test_node_querier_set_property_removed_node_raises_node_not_found(
     storage: Storage, node: NodeQuerier
 ) -> None:
     storage.remove_node("1")
 
-    assert node.set_property("name", "main") is False
+    with pytest.raises(NodeNotFoundError):
+        node.set_property("name", "main")
 
 
 @pytest.mark.parametrize(
@@ -141,15 +157,17 @@ def test_node_querier_set_property_removed_node_returns_false(
 def test_node_querier_set_properties_merges_values(
     storage: Storage, node: NodeQuerier, props: dict[str, Any]
 ) -> None:
-    storage.set_node_prop("1", "kept", True)
+    storage.set_node_property("1", "kept", True)
 
-    assert node.set_properties(props) is True
-    assert storage.get_node_props("1") == {"kept": True, **props}
+    node.set_properties(props)
+
+    assert storage.node_properties("1") == {"kept": True, **props}
 
 
-def test_node_querier_set_properties_removed_node_returns_false(
+def test_node_querier_set_properties_removed_node_raises_node_not_found(
     storage: Storage, node: NodeQuerier
 ) -> None:
     storage.remove_node("1")
 
-    assert node.set_properties({"a": 1}) is False
+    with pytest.raises(NodeNotFoundError):
+        node.set_properties({"a": 1})

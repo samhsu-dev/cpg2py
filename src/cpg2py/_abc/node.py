@@ -14,7 +14,7 @@ class NodeQuerier(abc.ABC):  # noqa: B024
     Attributes:
         node_id: Identifier of the node; the constructor checks that the
             storage contains it.
-        properties: Property dictionary of the node, or None if absent.
+        properties: Property dictionary of the node.
     """
 
     def __init__(self, graph: Storage, nid: str) -> None:
@@ -38,9 +38,13 @@ class NodeQuerier(abc.ABC):  # noqa: B024
         return self.__nid
 
     @property
-    def properties(self) -> dict[str, Any] | None:
-        """Return the node property dictionary, or None if absent."""
-        return self.__graph.get_node_props(self.__nid)
+    def properties(self) -> dict[str, Any]:
+        """Return a copy of the node property dictionary.
+
+        Raises:
+            NodeNotFoundError: If the node was removed.
+        """
+        return self.__graph.node_properties(self.__nid)
 
     def get_property(self, *prop_names: str) -> Any | None:
         """Return the first non-None value of the given property names.
@@ -50,32 +54,34 @@ class NodeQuerier(abc.ABC):  # noqa: B024
 
         Returns:
             First found value, or None if none found.
+
+        Raises:
+            NodeNotFoundError: If the node was removed.
         """
         prop_values = (
-            self.__graph.get_node_prop(self.__nid, p_name) for p_name in prop_names
+            self.__graph.node_property(self.__nid, p_name) for p_name in prop_names
         )
         return next((value for value in prop_values if value is not None), None)
 
-    def set_property(self, key: str, value: Any) -> bool:
+    def set_property(self, key: str, value: Any) -> None:
         """Set single node property value.
 
         Args:
             key: Property key.
             value: Property value.
 
-        Returns:
-            True if property was set, False if node does not exist.
+        Raises:
+            NodeNotFoundError: If the node was removed.
         """
-        return self.__graph.set_node_prop(self.__nid, key, value)
+        self.__graph.set_node_property(self.__nid, key, value)
 
-    def set_properties(self, props: dict[str, Any]) -> bool:
+    def set_properties(self, props: dict[str, Any]) -> None:
         """Update multiple node properties at once.
 
         Args:
             props: Dictionary of property key-value pairs.
 
-        Returns:
-            True if the properties were updated, False if the node
-            does not exist.
+        Raises:
+            NodeNotFoundError: If the node was removed.
         """
-        return self.__graph.set_node_props(self.__nid, props)
+        self.__graph.set_node_properties(self.__nid, props)

@@ -82,9 +82,9 @@ def _reordered() -> Storage:
 def test_save_json_writes_documented_layout(storage: Storage, tmp_path: Path) -> None:
     storage.add_node("1")
     storage.add_node("2")
-    storage.set_node_prop("1", "name", "a")
-    storage.add_edge(("1", "2", "CONNECTS"))
-    storage.set_edge_prop(("1", "2", "CONNECTS"), "w", 1)
+    storage.set_node_property("1", "name", "a")
+    storage.add_edge("1", "2", "CONNECTS")
+    storage.set_edge_property(("1", "2", "CONNECTS"), "w", 1)
     path = tmp_path / "graph.json"
 
     save_json(storage, path)
@@ -107,7 +107,7 @@ def test_save_json_non_ascii_value_written_unescaped(
     storage: Storage, tmp_path: Path
 ) -> None:
     storage.add_node("1")
-    storage.set_node_prop("1", "name", "café")
+    storage.set_node_property("1", "name", "café")
     path = tmp_path / "graph.json"
 
     save_json(storage, str(path))
@@ -121,7 +121,7 @@ def test_save_json_unserializable_value_raises_type_error(
     storage: Storage, tmp_path: Path
 ) -> None:
     storage.add_node("1")
-    storage.set_node_prop("1", "k", object())
+    storage.set_node_property("1", "k", object())
 
     with pytest.raises(TypeError):
         save_json(storage, tmp_path / "graph.json")
@@ -138,7 +138,7 @@ def test_save_json_base_layer_writes_merged_state(
     based_storage: Storage, tmp_path: Path
 ) -> None:
     based_storage.remove_node("3")
-    based_storage.set_node_prop("2", "name", "c")
+    based_storage.set_node_property("2", "name", "c")
     path = tmp_path / "graph.json"
 
     save_json(based_storage, path)
@@ -243,7 +243,7 @@ def test_load_storage_json_edge_key_kept(tmp_path: Path) -> None:
 
     loaded = load_storage(path)
 
-    assert list(loaded.get_edges()) == [("1", "2", "T", 3), ("1", "2", "T", 0)]
+    assert list(loaded.edges()) == [("1", "2", "T", 3), ("1", "2", "T", 0)]
 
 
 def test_load_storage_json_incoming_orders_named_edges_first(
@@ -306,8 +306,8 @@ def test_save_json_then_load_storage_restores_graph(
     graph_snapshot: Snapshot,
     tmp_path: Path,
 ) -> None:
-    storage_with_single_edge.set_node_prop("1", "name", "a")
-    storage_with_single_edge.set_edge_prop(("1", "2", "T"), "w", 1)
+    storage_with_single_edge.set_node_property("1", "name", "a")
+    storage_with_single_edge.set_edge_property(("1", "2", "T"), "w", 1)
     path = tmp_path / "graph.json"
     save_json(storage_with_single_edge, path)
 
@@ -321,19 +321,19 @@ def test_save_json_then_load_storage_keeps_incoming_order(
 ) -> None:
     storage = _reordered()
     storage.add_node("0")
-    storage.new_edge("0", "3", "A")
+    storage.add_edge("0", "3", "A")
     storage.remove_edge(("1", "3", "A", 0))
-    storage.new_edge("1", "3", "A")
-    storage.new_edge("3", "1", "A")
+    storage.add_edge("1", "3", "A")
+    storage.add_edge("3", "1", "A")
     path = tmp_path / "graph.json"
 
     save_json(storage, path)
     restored = load_storage(path)
 
     def sources(s: Storage) -> dict[str, list[tuple[str, str]]]:
-        return {n: [(e[2], e[0]) for e in s.in_edges(n)] for n in s.get_nodes()}
+        return {n: [(e[2], e[0]) for e in s.in_edges(n)] for n in s.nodes()}
 
     assert sources(restored) == sources(storage)
-    assert {e: restored.get_edge_props(e) for e in restored.get_edges()} == {
-        e: storage.get_edge_props(e) for e in storage.get_edges()
+    assert {e: restored.edge_properties(e) for e in restored.edges()} == {
+        e: storage.edge_properties(e) for e in storage.edges()
     }

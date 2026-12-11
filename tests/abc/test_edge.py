@@ -11,20 +11,22 @@ test_edge_querier_missing_edge_raises_edge_not_found:
     A missing edge raises EdgeNotFoundError with its components.
 test_edge_querier_properties_returns_stored_dict:
     properties is the dictionary the storage holds.
-test_edge_querier_properties_removed_edge_returns_none:
-    properties is None once the edge is removed.
+test_edge_querier_properties_removed_edge_raises_edge_not_found:
+    properties raises EdgeNotFoundError once the edge is removed.
 test_edge_querier_get_property_returns_first_non_none:
     The first name with a non-None value wins; else None.
 test_edge_querier_get_property_falsy_value_is_returned:
     A falsy value that is not None counts as found.
+test_edge_querier_get_property_removed_edge_raises_edge_not_found:
+    get_property raises EdgeNotFoundError once the edge is removed.
 test_edge_querier_set_property_existing_edge_sets_value:
-    set_property stores one value and returns True.
-test_edge_querier_set_property_removed_edge_returns_false:
-    set_property on a removed edge returns False.
+    set_property stores one value.
+test_edge_querier_set_property_removed_edge_raises_edge_not_found:
+    set_property on a removed edge raises EdgeNotFoundError.
 test_edge_querier_set_properties_merges_values:
-    set_properties merges the dictionary and returns True.
-test_edge_querier_set_properties_removed_edge_returns_false:
-    set_properties on a removed edge returns False.
+    set_properties merges the dictionary into the stored one.
+test_edge_querier_set_properties_removed_edge_raises_edge_not_found:
+    set_properties on a removed edge raises EdgeNotFoundError.
 """
 
 from __future__ import annotations
@@ -58,7 +60,7 @@ def test_edge_querier_non_string_components_are_converted(
 ) -> None:
     storage.add_node("1")
     storage.add_node("2")
-    storage.add_edge(("1", "2", "3", 1))
+    storage.add_edge("1", "2", "3", 1)
 
     querier = EdgeQuerier(storage, 1, 2, 3, "1")
 
@@ -68,9 +70,8 @@ def test_edge_querier_non_string_components_are_converted(
 def test_edge_querier_parallel_edge_reads_its_own_properties(
     storage_with_single_edge: Storage,
 ) -> None:
-    eid = storage_with_single_edge.new_edge("1", "2", "T")
-    assert eid is not None
-    storage_with_single_edge.set_edge_prop(eid, "w", 2)
+    eid = storage_with_single_edge.add_edge("1", "2", "T")
+    storage_with_single_edge.set_edge_property(eid, "w", 2)
 
     querier = EdgeQuerier(storage_with_single_edge, "1", "2", "T", 1)
 
@@ -100,17 +101,20 @@ def test_edge_querier_missing_edge_raises_edge_not_found(
 def test_edge_querier_properties_returns_stored_dict(
     storage_with_single_edge: Storage, edge: EdgeQuerier
 ) -> None:
-    storage_with_single_edge.set_edge_props(("1", "2", "T"), {"a": 1})
+    storage_with_single_edge.set_edge_properties(("1", "2", "T"), {"a": 1})
 
     assert edge.properties == {"a": 1}
 
 
-def test_edge_querier_properties_removed_edge_returns_none(
+def test_edge_querier_properties_removed_edge_raises_edge_not_found(
     storage_with_single_edge: Storage, edge: EdgeQuerier
 ) -> None:
     storage_with_single_edge.remove_edge(("1", "2", "T"))
 
-    assert edge.properties is None
+    with pytest.raises(EdgeNotFoundError) as excinfo:
+        _ = edge.properties
+
+    assert (excinfo.value.edge_type, excinfo.value.key) == ("T", 0)
 
 
 @pytest.mark.parametrize(
@@ -129,7 +133,7 @@ def test_edge_querier_get_property_returns_first_non_none(
     names: tuple[str, ...],
     expected: str | None,
 ) -> None:
-    storage_with_single_edge.set_edge_props(
+    storage_with_single_edge.set_edge_properties(
         ("1", "2", "T"), {"a": "first", "b": "second", "none": None}
     )
 
@@ -147,24 +151,37 @@ def test_edge_querier_get_property_returns_first_non_none(
 def test_edge_querier_get_property_falsy_value_is_returned(
     storage_with_single_edge: Storage, edge: EdgeQuerier, value: Any
 ) -> None:
-    storage_with_single_edge.set_edge_props(("1", "2", "T"), {"a": value, "b": "later"})
+    storage_with_single_edge.set_edge_properties(
+        ("1", "2", "T"), {"a": value, "b": "later"}
+    )
 
     assert edge.get_property("a", "b") == value
+
+
+def test_edge_querier_get_property_removed_edge_raises_edge_not_found(
+    storage_with_single_edge: Storage, edge: EdgeQuerier
+) -> None:
+    storage_with_single_edge.remove_edge(("1", "2", "T"))
+
+    with pytest.raises(EdgeNotFoundError):
+        edge.get_property("w")
 
 
 def test_edge_querier_set_property_existing_edge_sets_value(
     storage_with_single_edge: Storage, edge: EdgeQuerier
 ) -> None:
-    assert edge.set_property("w", 0.5) is True
-    assert storage_with_single_edge.get_edge_prop(("1", "2", "T"), "w") == 0.5
+    edge.set_property("w", 0.5)
+
+    assert storage_with_single_edge.edge_property(("1", "2", "T"), "w") == 0.5
 
 
-def test_edge_querier_set_property_removed_edge_returns_false(
+def test_edge_querier_set_property_removed_edge_raises_edge_not_found(
     storage_with_single_edge: Storage, edge: EdgeQuerier
 ) -> None:
     storage_with_single_edge.remove_edge(("1", "2", "T"))
 
-    assert edge.set_property("w", 1) is False
+    with pytest.raises(EdgeNotFoundError):
+        edge.set_property("w", 1)
 
 
 @pytest.mark.parametrize(
@@ -179,18 +196,20 @@ def test_edge_querier_set_properties_merges_values(
     edge: EdgeQuerier,
     props: dict[str, Any],
 ) -> None:
-    storage_with_single_edge.set_edge_prop(("1", "2", "T"), "kept", True)
+    storage_with_single_edge.set_edge_property(("1", "2", "T"), "kept", True)
 
-    assert edge.set_properties(props) is True
-    assert storage_with_single_edge.get_edge_props(("1", "2", "T")) == {
+    edge.set_properties(props)
+
+    assert storage_with_single_edge.edge_properties(("1", "2", "T")) == {
         "kept": True,
         **props,
     }
 
 
-def test_edge_querier_set_properties_removed_edge_returns_false(
+def test_edge_querier_set_properties_removed_edge_raises_edge_not_found(
     storage_with_single_edge: Storage, edge: EdgeQuerier
 ) -> None:
     storage_with_single_edge.remove_edge(("1", "2", "T"))
 
-    assert edge.set_properties({"a": 1}) is False
+    with pytest.raises(EdgeNotFoundError):
+        edge.set_properties({"a": 1})

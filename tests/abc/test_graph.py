@@ -116,7 +116,7 @@ def tree_storage(storage: Storage) -> Storage:
         ("3", "4", "T"),
         ("2", "5", "U"),
     ):
-        storage.add_edge(eid)
+        storage.add_edge(*eid)
     return storage
 
 
@@ -131,7 +131,7 @@ def chain_storage(storage: Storage) -> Storage:
     for nid in ("1", "2", "3", "4", "5"):
         storage.add_node(nid)
     for src, dst in (("1", "2"), ("2", "3"), ("3", "4"), ("4", "5")):
-        storage.add_edge((src, dst, "T"))
+        storage.add_edge(src, dst, "T")
     return storage
 
 
@@ -232,9 +232,8 @@ def test_graph_querier_edges_default_yields_all_in_insertion_order(
 def test_graph_querier_parallel_edges_pass_their_edge_keys(
     tree_storage: Storage, tree: _Graph
 ) -> None:
-    eid = tree_storage.new_edge("1", "2", "T")
-    assert eid is not None
-    tree_storage.set_edge_prop(eid, "w", 1)
+    eid = tree_storage.add_edge("1", "2", "T")
+    tree_storage.set_edge_property(eid, "w", 1)
 
     assert [e.edge_key for e in tree.edges(lambda e: e.from_nid == "1")] == [
         0,
@@ -353,7 +352,7 @@ def test_graph_querier_descendants_shared_node_yielded_once(
 def test_graph_querier_descendants_cycle_terminates_without_source(
     tree_storage: Storage,
 ) -> None:
-    tree_storage.add_edge(("4", "1", "T"))
+    tree_storage.add_edge("4", "1", "T")
     graph = _Graph(tree_storage)
 
     found = graph.descendants(graph.node("1"))
@@ -444,7 +443,7 @@ def test_graph_querier_ancestors_max_depth_limits_distance(
 def test_graph_querier_max_depth_counts_the_shortest_path(
     chain_storage: Storage,
 ) -> None:
-    chain_storage.add_edge(("1", "3", "T"))
+    chain_storage.add_edge("1", "3", "T")
     graph = _Graph(chain_storage)
 
     found = graph.descendants(graph.node("1"), max_depth=1)

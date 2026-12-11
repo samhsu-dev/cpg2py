@@ -31,7 +31,7 @@ def make_edge(storage_with_single_edge: Storage) -> Any:
     """Return a function that sets props of edge (1, 2, T)."""
 
     def make(props: dict[str, Any]) -> CpgEdge:
-        storage_with_single_edge.set_edge_props(("1", "2", "T"), props)
+        storage_with_single_edge.set_edge_properties(("1", "2", "T"), props)
         return CpgGraph(storage_with_single_edge).edge("1", "2", "T")
 
     return make
@@ -104,7 +104,7 @@ def test_cpg_edge_end_point_non_numeric_node_id_raises_value_error(
 ) -> None:
     for nid in node_ids:
         storage.add_node(nid)
-    storage.add_edge((node_ids[0], node_ids[1], "T"))
+    storage.add_edge(node_ids[0], node_ids[1], "T")
     edge = CpgGraph(storage).edge(node_ids[0], node_ids[1], "T")
 
     with pytest.raises(ValueError):

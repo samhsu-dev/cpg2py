@@ -116,7 +116,7 @@ def _write_variants(src: Path, out: Path, tag: str) -> _Variants:
         nid = [n.node_id for n in graph.nodes_by_label(label)][1]
         storage.remove_node(nid)
         variants.removed_ids.append(int(nid))
-    variants.kept_ids = sorted(int(n) for n in storage.get_nodes())
+    variants.kept_ids = sorted(int(n) for n in storage.nodes())
     variants.removed_map = graph.save(out / f"{tag}-removed.bin")
     return variants
 

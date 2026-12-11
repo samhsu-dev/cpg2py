@@ -22,7 +22,7 @@ Routing file: [glossary.md](glossary.md).
 
 ### Delta layer
 - **Definition:** The part of a storage that records every change after creation: added nodes and edges, removed nodes and edges, and changed properties, read on top of the base layer.
-- **Example:** `storage.new_edge("1", "2", "CALL")` on a storage read from a file → the delta layer holds that one edge; the base layer is unchanged.
+- **Example:** `storage.add_edge("1", "2", "CALL")` on a storage read from a file → the delta layer holds that one edge; the base layer is unchanged.
 - **Source:** `src/cpg2py/_abc/storage.py` `Storage`
 
 ### Node identifier
@@ -38,7 +38,7 @@ Routing file: [glossary.md](glossary.md).
 ### Edge key
 - **Definition:** The non-negative integer that tells apart the parallel edges with the same source, target and edge type in one storage.
 - **Example:** two `REACHING_DEF` edges from node `"5"` to node `"9"` with variables `$a` and `$b` → edge keys `0` and `1`.
-- **Source:** `src/cpg2py/_abc/storage.py` `new_edge`; `src/cpg2py/_abc/edge.py` `edge_key`
+- **Source:** `src/cpg2py/_abc/storage.py` `add_edge`; `src/cpg2py/_abc/edge.py` `edge_key`
 
 ### Edge identifier
 - **Definition:** The 4-tuple of source node identifier, target node identifier, edge type and edge key that names one edge of a storage; a triple names the edge with edge key `0`.
@@ -53,7 +53,7 @@ Routing file: [glossary.md](glossary.md).
 ### Property
 - **Definition:** A key-value pair with a string key, attached to one node or one edge of a storage.
 - **Example:** node CSV row `2	main	AST_FUNC_DECL` under header `id:int	name	type` → property `name` with value `"main"` on node `"2"`.
-- **Source:** `src/cpg2py/_abc/storage.py` `set_node_prop`; `src/cpg2py/_abc/storage.py` `set_edge_prop`
+- **Source:** `src/cpg2py/_abc/storage.py` `set_node_property`; `src/cpg2py/_abc/storage.py` `set_edge_property`
 
 ## Queriers
 

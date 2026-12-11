@@ -121,8 +121,8 @@ def save_json(storage: Storage, path: Path | str) -> None:
         OSError: If the file cannot be written.
         TypeError: If a property value is not JSON-serializable.
     """
-    nodes = {nid: storage.get_node_props(nid) for nid in storage.get_nodes()}
-    edges = list(storage.get_edges())
+    nodes = {nid: storage.node_properties(nid) for nid in storage.nodes()}
+    edges = list(storage.edges())
     payload: dict[str, Any] = {
         "nodes": nodes,
         "edges": [
@@ -131,7 +131,7 @@ def save_json(storage: Storage, path: Path | str) -> None:
                 "to": edge[1],
                 "type": edge[2],
                 "key": edge[3],
-                "props": storage.get_edge_props(edge),
+                "props": storage.edge_properties(edge),
             }
             for edge in edges
         ],
@@ -162,7 +162,7 @@ def _read_phpjoern_csv(nodes: Path | str, edges: Path | str) -> Storage:
                 continue
             if not storage.add_node(nid):
                 logger.warning("Node %s already exists in the graph", nid)
-            storage.set_node_props(nid, node_props)
+            storage.set_node_properties(nid, node_props)
     with open(edges, encoding="utf-8", newline="") as edge_file:
         for edge_props in DictReader(edge_file, delimiter="\t"):
             source = _edge_column(edge_props, "start")
@@ -177,11 +177,12 @@ def _read_phpjoern_csv(nodes: Path | str, edges: Path | str) -> Storage:
             for endpoint in (source, target):
                 if storage.add_node(endpoint):
                     logger.warning("Node %s does not exist", endpoint)
-            if not storage.add_edge(edge_id):
+            if storage.contains_edge(edge_id):
                 logger.warning(
                     "Edge %s -> %s already exists in the graph", source, target
                 )
-            storage.set_edge_props(edge_id, edge_props)
+            edge_id = storage.add_edge(*edge_id)
+            storage.set_edge_properties(edge_id, edge_props)
     return storage
 
 
@@ -261,16 +262,16 @@ def save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> No
     # Pass 1 checks every value and collects the headers, so that an
     # error leaves both files unopened.
     node_cols: dict[str, None] = {}
-    for nid in storage.get_nodes():
-        props = storage.get_node_props(nid) or {}
+    for nid in storage.nodes():
+        props = storage.node_properties(nid)
         _check_ids(props, {_NODE_ID_COLUMN: nid}, f"node '{nid}'")
         node_cols.update(dict.fromkeys(props))
     node_cols.pop(_NODE_ID_COLUMN, None)
 
     edge_cols: dict[str, None] = {}
     keyed = False
-    for eid in storage.get_edges():
-        props = storage.get_edge_props(eid) or {}
+    for eid in storage.edges():
+        props = storage.edge_properties(eid)
         _check_ids(props, _edge_ids(eid), f"edge {eid}")
         edge_cols.update(dict.fromkeys(props))
         keyed = keyed or eid[3] != 0
@@ -284,8 +285,8 @@ def save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> No
         [_NODE_ID_COLUMN, *node_rest],
         (
             [nid, *(_cell(props.get(k)) for k in node_rest)]
-            for nid in storage.get_nodes()
-            for props in (storage.get_node_props(nid) or {},)
+            for nid in storage.nodes()
+            for props in (storage.node_properties(nid),)
         ),
     )
     edge_rest = list(edge_cols)
@@ -298,8 +299,8 @@ def save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> No
                 *(str(part) for part in eid[:id_count]),
                 *(_cell(props.get(k)) for k in edge_rest),
             ]
-            for eid in storage.get_edges()
-            for props in (storage.get_edge_props(eid) or {},)
+            for eid in storage.edges()
+            for props in (storage.edge_properties(eid),)
         ),
     )
 

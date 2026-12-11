@@ -19,7 +19,7 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
         edge_type: Edge type string.
         edge_key: Edge key that tells parallel edges of one source,
             target and edge type apart.
-        properties: Property dictionary of the edge, or None if absent.
+        properties: Property dictionary of the edge.
     """
 
     def __init__(
@@ -71,9 +71,13 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
         return self.__edge_id[2]
 
     @property
-    def properties(self) -> dict[str, Any] | None:
-        """Return the edge property dictionary, or None if absent."""
-        return self.__graph.get_edge_props(self.__edge_id)
+    def properties(self) -> dict[str, Any]:
+        """Return a copy of the edge property dictionary.
+
+        Raises:
+            EdgeNotFoundError: If the edge was removed.
+        """
+        return self.__graph.edge_properties(self.__edge_id)
 
     def get_property(self, *prop_names: str) -> Any | None:
         """Return the first non-None value of the given property names.
@@ -83,32 +87,34 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
 
         Returns:
             First found value, or None if none found.
+
+        Raises:
+            EdgeNotFoundError: If the edge was removed.
         """
         prop_values = (
-            self.__graph.get_edge_prop(self.__edge_id, p_name) for p_name in prop_names
+            self.__graph.edge_property(self.__edge_id, p_name) for p_name in prop_names
         )
         return next((value for value in prop_values if value is not None), None)
 
-    def set_property(self, key: str, value: Any) -> bool:
+    def set_property(self, key: str, value: Any) -> None:
         """Set single edge property value.
 
         Args:
             key: Property key.
             value: Property value.
 
-        Returns:
-            True if property was set, False if edge does not exist.
+        Raises:
+            EdgeNotFoundError: If the edge was removed.
         """
-        return self.__graph.set_edge_prop(self.__edge_id, key, value)
+        self.__graph.set_edge_property(self.__edge_id, key, value)
 
-    def set_properties(self, props: dict[str, Any]) -> bool:
+    def set_properties(self, props: dict[str, Any]) -> None:
         """Update multiple edge properties at once.
 
         Args:
             props: Dictionary of property key-value pairs.
 
-        Returns:
-            True if the properties were updated, False if the edge
-            does not exist.
+        Raises:
+            EdgeNotFoundError: If the edge was removed.
         """
-        return self.__graph.set_edge_props(self.__edge_id, props)
+        self.__graph.set_edge_properties(self.__edge_id, props)

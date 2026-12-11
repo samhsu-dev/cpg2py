@@ -110,7 +110,7 @@ def _load(directory: Path) -> CpgGraph:
 
 
 def _edge_ids(target: Storage) -> list[list[str | int]]:
-    return [list(eid) for eid in sorted(target.get_edges())]
+    return [list(eid) for eid in sorted(target.edges())]
 
 
 # load_cpg_graph: loading
@@ -164,7 +164,7 @@ def test_load_cpg_graph_skips_rows_without_id_node_is_not_added(
 
     graph = _load(directory)
 
-    assert sorted(graph.storage.get_nodes()) == _expected(directory)["nodes"]
+    assert sorted(graph.storage.nodes()) == _expected(directory)["nodes"]
 
 
 # load_cpg_graph: warnings
@@ -188,7 +188,7 @@ def test_load_cpg_graph_warns_logs_each_anomaly(
     with caplog.at_level(logging.WARNING, logger="cpg2py"):
         graph = _load(directory)
 
-    assert sorted(graph.storage.get_nodes()) == expected["nodes"]
+    assert sorted(graph.storage.nodes()) == expected["nodes"]
     assert _edge_ids(graph.storage) == expected["edges"]
     assert [r.levelno for r in caplog.records] == [logging.WARNING] * len(
         expected["warning_mentions"]
@@ -216,7 +216,7 @@ def test_load_cpg_graph_warns_logger_above_warning_shows_nothing(
         graph = _load(directory)
 
     assert caplog.records == []
-    assert sorted(graph.storage.get_nodes()) == expected["nodes"]
+    assert sorted(graph.storage.nodes()) == expected["nodes"]
     assert _edge_ids(graph.storage) == expected["edges"]
 
 
@@ -288,7 +288,7 @@ def test_load_cpg_graph_key_column_sets_edge_key(tmp_path: Path) -> None:
         ["1", "2", "R", 3],
         ["1", "2", "S", 0],
     ]
-    assert storage.get_edge_props(("1", "2", "R", 3)) == {
+    assert storage.edge_properties(("1", "2", "R", 3)) == {
         "start": "1",
         "end": "2",
         "type": "R",
@@ -314,13 +314,15 @@ def _sample() -> Storage:
     storage.add_node("1")
     storage.add_node("2")
     storage.add_node("3")
-    storage.set_node_props("1", {"id:int": "1", "name": "main", "line": 7})
-    storage.set_node_props("2", {"name": 'a\tb\nc "q" \r', "flags": ["x", "y"]})
-    storage.set_node_props("3", {"done": True, "none": None})
-    storage.add_edge(("1", "2", "PARENT_OF"))
-    storage.set_edge_props(("1", "2", "PARENT_OF"), {"type": "PARENT_OF", "var": "v"})
-    storage.new_edge("1", "2", "PARENT_OF")
-    storage.add_edge(("2", "3", "FLOWS_TO"))
+    storage.set_node_properties("1", {"id:int": "1", "name": "main", "line": 7})
+    storage.set_node_properties("2", {"name": 'a\tb\nc "q" \r', "flags": ["x", "y"]})
+    storage.set_node_properties("3", {"done": True, "none": None})
+    storage.add_edge("1", "2", "PARENT_OF")
+    storage.set_edge_properties(
+        ("1", "2", "PARENT_OF"), {"type": "PARENT_OF", "var": "v"}
+    )
+    storage.add_edge("1", "2", "PARENT_OF")
+    storage.add_edge("2", "3", "FLOWS_TO")
     return storage
 
 
@@ -330,9 +332,9 @@ def test_save_tsv_round_trip_keeps_graph_as_text(tmp_path: Path) -> None:
     save_tsv(source, tmp_path / "n.csv", str(tmp_path / "e.csv"))
     back = load_cpg_graph(tmp_path / "n.csv", tmp_path / "e.csv").storage
 
-    assert list(back.get_nodes()) == ["1", "2", "3"]
-    assert list(back.get_edges()) == list(source.get_edges())
-    assert back.get_node_props("1") == {
+    assert list(back.nodes()) == ["1", "2", "3"]
+    assert list(back.edges()) == list(source.edges())
+    assert back.node_properties("1") == {
         "id:int": "1",
         "name": "main",
         "line": "7",
@@ -340,7 +342,7 @@ def test_save_tsv_round_trip_keeps_graph_as_text(tmp_path: Path) -> None:
         "done": "",
         "none": "",
     }
-    assert back.get_node_props("2") == {
+    assert back.node_properties("2") == {
         "id:int": "2",
         "name": 'a\tb\nc "q" \r',
         "line": "",
@@ -348,15 +350,15 @@ def test_save_tsv_round_trip_keeps_graph_as_text(tmp_path: Path) -> None:
         "done": "",
         "none": "",
     }
-    assert back.get_node_prop("3", "done") == "True"
-    assert back.get_node_prop("3", "none") == ""
-    assert back.get_edge_props(("1", "2", "PARENT_OF", 1)) == {
+    assert back.node_property("3", "done") == "True"
+    assert back.node_property("3", "none") == ""
+    assert back.edge_properties(("1", "2", "PARENT_OF", 1)) == {
         "start": "1",
         "end": "2",
         "type": "PARENT_OF",
         "var": "",
     }
-    assert back.get_edge_prop(("1", "2", "PARENT_OF", 0), "var") == "v"
+    assert back.edge_property(("1", "2", "PARENT_OF", 0), "var") == "v"
 
 
 def test_save_tsv_headers_put_identifier_columns_first(tmp_path: Path) -> None:
@@ -381,15 +383,15 @@ def test_save_tsv_all_keys_zero_omits_key_column(tmp_path: Path) -> None:
 def test_save_tsv_key_property_writes_key_column(tmp_path: Path) -> None:
     storage = _sample()
     storage.remove_edge(("1", "2", "PARENT_OF", 1))
-    storage.set_edge_prop(("2", "3", "FLOWS_TO"), "key:int", 0)
+    storage.set_edge_property(("2", "3", "FLOWS_TO"), "key:int", 0)
 
     save_tsv(storage, tmp_path / "n.csv", tmp_path / "e.csv")
     back = load_cpg_graph(tmp_path / "n.csv", tmp_path / "e.csv").storage
 
     edge_header = (tmp_path / "e.csv").read_text(encoding="utf-8").split("\n")[0]
     assert edge_header == "start\tend\ttype\tkey:int\tvar"
-    assert list(back.get_edges()) == list(storage.get_edges())
-    assert "key:int" not in (back.get_edge_props(("2", "3", "FLOWS_TO")) or {})
+    assert list(back.edges()) == list(storage.edges())
+    assert "key:int" not in (back.edge_properties(("2", "3", "FLOWS_TO")) or {})
 
 
 def test_save_tsv_empty_storage_writes_header_rows(tmp_path: Path) -> None:
@@ -414,9 +416,9 @@ def test_save_tsv_identifier_property_conflict_raises_value_error(
 ) -> None:
     storage = _sample()
     if kind == "node":
-        storage.set_node_prop("1", key, value)
+        storage.set_node_property("1", key, value)
     else:
-        storage.set_edge_prop(("1", "2", "PARENT_OF"), key, value)
+        storage.set_edge_property(("1", "2", "PARENT_OF"), key, value)
 
     with pytest.raises(ValueError):
         save_tsv(storage, tmp_path / "n.csv", tmp_path / "e.csv")
@@ -429,9 +431,9 @@ def test_save_tsv_value_not_json_serializable_raises_type_error(
 ) -> None:
     storage = _sample()
     if kind == "node":
-        storage.set_node_prop("3", "bad", object())
+        storage.set_node_property("3", "bad", object())
     else:
-        storage.set_edge_prop(("2", "3", "FLOWS_TO"), "bad", object())
+        storage.set_edge_property(("2", "3", "FLOWS_TO"), "bad", object())
 
     with pytest.raises(TypeError):
         save_tsv(storage, tmp_path / "n.csv", tmp_path / "e.csv")
@@ -452,8 +454,8 @@ def _tiny_fg(data_dir: Path) -> Path:
 
 def _snapshot(target: Storage) -> tuple[dict[str, Any], dict[Any, Any]]:
     """Return every node and edge of a storage with its properties."""
-    nodes = {nid: target.get_node_props(nid) for nid in target.get_nodes()}
-    edges = {eid: target.get_edge_props(eid) for eid in target.get_edges()}
+    nodes = {nid: target.node_properties(nid) for nid in target.nodes()}
+    edges = {eid: target.edge_properties(eid) for eid in target.edges()}
     return nodes, edges
 
 
@@ -529,8 +531,8 @@ def test_load_storage_passes_schema_to_reader(data_dir: Path) -> None:
     default = load_storage(_tiny_fg(data_dir))
     given = load_storage(_tiny_fg(data_dir), schema=without_reaching_def)
 
-    assert list(default.get_edge_props(eid) or {}) == ["VARIABLE"]
-    assert list(given.get_edge_props(eid) or {}) == ["PROPERTY"]
+    assert list(default.edge_properties(eid) or {}) == ["VARIABLE"]
+    assert list(given.edge_properties(eid) or {}) == ["PROPERTY"]
 
 
 @pytest.mark.parametrize(
@@ -576,13 +578,13 @@ def test_save_flatgraph_new_node_returns_changed_identifier(
 ) -> None:
     loaded = load_storage(_tiny_fg(data_dir))
     loaded.add_node("new")
-    loaded.set_node_prop("new", "label", "FILE")
+    loaded.set_node_property("new", "label", "FILE")
 
     changed = save_flatgraph(loaded, tmp_path / "cpg.bin")
 
     assert list(changed) == ["new"]
     again = load_storage(tmp_path / "cpg.bin")
-    assert again.get_node_prop(changed["new"], "label") == "FILE"
+    assert again.node_property(changed["new"], "label") == "FILE"
 
 
 def test_save_flatgraph_schema_problem_raises_before_writing(

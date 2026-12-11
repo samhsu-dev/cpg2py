@@ -87,8 +87,8 @@ def test_node_and_edge_absent_raise_not_found(tiny: JoernGraph) -> None:
 
 
 def test_nodes_by_label_yields_label_in_storage_order(tiny: JoernGraph) -> None:
-    order = list(tiny.storage.get_nodes())
-    expected = [n for n in order if tiny.storage.get_node_prop(n, "label") == "FILE"]
+    order = list(tiny.storage.nodes())
+    expected = [n for n in order if tiny.storage.node_property(n, "label") == "FILE"]
 
     found = [n.node_id for n in tiny.nodes_by_label(FILE_NODE_LABEL)]
 
@@ -146,7 +146,7 @@ def test_add_call_edge_existing_edge_adds_nothing(tiny: JoernGraph) -> None:
     )
     assert tiny.storage.edge_count() == before
 
-    tiny.storage.add_edge((GREET_CALL, GREET_METHOD, "CALL", 1))
+    tiny.storage.add_edge(GREET_CALL, GREET_METHOD, "CALL", 1)
     tiny.storage.remove_edge((GREET_CALL, GREET_METHOD, "CALL", 0))
     kept = tiny.storage.edge_count()
 

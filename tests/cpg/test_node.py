@@ -34,7 +34,7 @@ def make_node(storage: Storage, graph: CpgGraph) -> Any:
 
     def make(props: dict[str, Any]) -> CpgNode:
         storage.add_node("1")
-        storage.set_node_props("1", props)
+        storage.set_node_properties("1", props)
         return graph.node("1")
 
     return make

@@ -111,7 +111,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             Nodes matching the condition
         """
-        for node_id in self.__graph.get_nodes():
+        for node_id in self.__graph.nodes():
             node = self.node(node_id)
             if where(node):
                 yield node
@@ -142,7 +142,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             Edges matching the condition
         """
-        for source, target, edge_type, key in self.__graph.get_edges():
+        for source, target, edge_type, key in self.__graph.edges():
             edge = self.edge(source, target, edge_type, key)
             if where(edge):
                 yield edge

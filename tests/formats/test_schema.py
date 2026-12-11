@@ -148,44 +148,44 @@ def _storage() -> Storage:
     storage = Storage()
     for nid, label in (("c1", "CALL"), ("c2", "CALL"), ("m1", "METHOD")):
         storage.add_node(nid)
-        storage.set_node_prop(nid, "label", label)
-    storage.add_edge(("c1", "m1", "CALL"))
+        storage.set_node_property(nid, "label", label)
+    storage.add_edge("c1", "m1", "CALL")
     return storage
 
 
 @pytest.mark.parametrize(
     ("change", "words"),
     [
-        (lambda s: s.set_node_prop("c1", "label", "CALLER"), ["c1", "CALLER"]),
+        (lambda s: s.set_node_property("c1", "label", "CALLER"), ["c1", "CALLER"]),
         (lambda s: s.add_node("bare"), ["bare", "label"]),
-        (lambda s: s.set_node_prop("c1", "CODE", 3), ["c1", "CODE", "string"]),
-        (lambda s: s.set_node_prop("c1", "ORDER", "1"), ["c1", "ORDER", "int"]),
-        (lambda s: s.set_node_prop("c1", "ORDER", True), ["c1", "ORDER", "int"]),
-        (lambda s: s.set_node_prop("m1", "IS_EXTERNAL", 1), ["m1", "IS_EXTERNAL"]),
+        (lambda s: s.set_node_property("c1", "CODE", 3), ["c1", "CODE", "string"]),
+        (lambda s: s.set_node_property("c1", "ORDER", "1"), ["c1", "ORDER", "int"]),
+        (lambda s: s.set_node_property("c1", "ORDER", True), ["c1", "ORDER", "int"]),
+        (lambda s: s.set_node_property("m1", "IS_EXTERNAL", 1), ["m1", "IS_EXTERNAL"]),
         (
-            lambda s: s.set_node_prop("c1", "IS_EXTERNAL", False),
+            lambda s: s.set_node_property("c1", "IS_EXTERNAL", False),
             ["c1", "IS_EXTERNAL", "CALL"],
         ),
         (
-            lambda s: s.set_node_prop("c1", "POSSIBLE_TYPES", "int"),
+            lambda s: s.set_node_property("c1", "POSSIBLE_TYPES", "int"),
             ["c1", "POSSIBLE_TYPES", "list"],
         ),
         (
-            lambda s: s.set_node_prop("c1", "POSSIBLE_TYPES", ["int", 2]),
+            lambda s: s.set_node_property("c1", "POSSIBLE_TYPES", ["int", 2]),
             ["c1", "POSSIBLE_TYPES", "string"],
         ),
-        (lambda s: s.set_node_prop("c1", "NAME", ["a"]), ["c1", "NAME", "string"]),
-        (lambda s: s.add_edge(("c1", "c2", "CALLS")), ["c1", "c2", "CALLS"]),
+        (lambda s: s.set_node_property("c1", "NAME", ["a"]), ["c1", "NAME", "string"]),
+        (lambda s: s.add_edge("c1", "c2", "CALLS"), ["c1", "c2", "CALLS"]),
         (
-            lambda s: s.set_edge_prop(("c1", "m1", "CALL"), "VARIABLE", "x"),
+            lambda s: s.set_edge_property(("c1", "m1", "CALL"), "VARIABLE", "x"),
             ["c1", "m1", "VARIABLE"],
         ),
-        (lambda s: s.set_node_prop("c1", "ORDER", 2**31), ["c1", "ORDER", "32"]),
-        (lambda s: s.set_node_prop("c1", "ORDER", -(2**31) - 1), ["ORDER", "32"]),
+        (lambda s: s.set_node_property("c1", "ORDER", 2**31), ["c1", "ORDER", "32"]),
+        (lambda s: s.set_node_property("c1", "ORDER", -(2**31) - 1), ["ORDER", "32"]),
         (
             lambda s: (
-                s.add_edge(("c1", "c2", "REACHING_DEF")),
-                s.set_edge_prop(("c1", "c2", "REACHING_DEF"), "VARIABLE", 3),
+                s.add_edge("c1", "c2", "REACHING_DEF"),
+                s.set_edge_property(("c1", "c2", "REACHING_DEF"), "VARIABLE", 3),
             ),
             ["c1", "c2", "VARIABLE", "string"],
         ),
@@ -210,7 +210,7 @@ def test_schema_check_reference_naming_no_node_is_problem(
 ) -> None:
     storage = _storage()
     storage.add_node("t")
-    storage.set_node_props("t", {"label": "TAG_NODE_PAIR", "node": "nowhere"})
+    storage.set_node_properties("t", {"label": "TAG_NODE_PAIR", "node": "nowhere"})
 
     with pytest.raises(SchemaError, match="nowhere"):
         schema.check(storage)
@@ -218,16 +218,18 @@ def test_schema_check_reference_naming_no_node_is_problem(
 
 def test_schema_check_valid_values_pass(schema: JoernSchema) -> None:
     storage = _storage()
-    storage.set_node_props(
+    storage.set_node_properties(
         "c1",
         {"NAME": "f", "ORDER": 2**31 - 1, "POSSIBLE_TYPES": ["int"], "LINE_NUMBER": 3},
     )
-    storage.set_node_prop("c2", "ORDER", -(2**31))
-    storage.set_node_prop("m1", "IS_EXTERNAL", True)
+    storage.set_node_property("c2", "ORDER", -(2**31))
+    storage.set_node_property("m1", "IS_EXTERNAL", True)
     storage.add_node("t")
-    storage.set_node_props("t", {"label": "TAG_NODE_PAIR", "node": "m1", "tag": "c2"})
-    storage.add_edge(("c1", "c2", "REACHING_DEF"))
-    storage.set_edge_prop(("c1", "c2", "REACHING_DEF"), "VARIABLE", "x")
+    storage.set_node_properties(
+        "t", {"label": "TAG_NODE_PAIR", "node": "m1", "tag": "c2"}
+    )
+    storage.add_edge("c1", "c2", "REACHING_DEF")
+    storage.set_edge_property(("c1", "c2", "REACHING_DEF"), "VARIABLE", "x")
 
     schema.check(storage)
 

@@ -140,11 +140,11 @@ class JoernSchema:
                 each with its node identifier or edge identifier.
         """
         problems: list[str] = []
-        for nid in storage.get_nodes():
+        for nid in storage.nodes():
             problems.extend(self.__node_problems(storage, nid))
             if len(problems) >= limit:
                 raise SchemaError(problems[:limit])
-        for eid in storage.get_edges():
+        for eid in storage.edges():
             problems.extend(self.__edge_problems(storage, eid))
             if len(problems) >= limit:
                 raise SchemaError(problems[:limit])
@@ -152,7 +152,7 @@ class JoernSchema:
             raise SchemaError(problems)
 
     def __node_problems(self, storage: Storage, nid: str) -> list[str]:
-        props = storage.get_node_props(nid) or {}
+        props = storage.node_properties(nid)
         label = props.get("label")
         if label is None:
             return [f"node '{nid}': no label property"]
@@ -182,7 +182,7 @@ class JoernSchema:
         expected = self.__edges[etype]
         allowed = f"'{expected}'" if expected is not None else "none"
         problems = []
-        for name, value in (storage.get_edge_props(eid) or {}).items():
+        for name, value in storage.edge_properties(eid).items():
             if name != expected:
                 problems.append(
                     f"edge {eid}: edge property '{name}' is not the edge"

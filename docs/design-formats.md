@@ -110,7 +110,7 @@ from cpg2py import FormatError, SchemaError, load_storage, save_flatgraph
 
 storage = load_storage("out/cpg.bin")  # flatgraph or OverflowDB, detected
 call, method = "30064784015", "107374182400"
-storage.new_edge(call, method, "CALL")
+storage.add_edge(call, method, "CALL")
 try:
     renamed = save_flatgraph(storage, "out/cpg.bin")
 except SchemaError as error:

@@ -4,6 +4,7 @@ from bisect import bisect_right
 from collections.abc import Iterable, Iterator
 from typing import Any, Tuple, Union
 
+from .._exceptions import EdgeNotFoundError, NodeNotFoundError
 from .._logger import get_logger
 from .base import GraphBase, GraphBuilder
 
@@ -15,10 +16,14 @@ EdgeId = Tuple[str, str, str, int]
 _EdgeArg = Union[EdgeId, Tuple[str, str, str]]
 
 
-def _edge_id(eid: _EdgeArg | tuple[Any, ...]) -> EdgeId:
+def _edge_id(edge_id: _EdgeArg | tuple[Any, ...]) -> EdgeId:
     """Convert an edge identifier; a 3-tuple names edge key 0."""
-    key = int(eid[3]) if len(eid) > 3 else 0
-    return (str(eid[0]), str(eid[1]), str(eid[2]), key)
+    key = int(edge_id[3]) if len(edge_id) > 3 else 0
+    return (str(edge_id[0]), str(edge_id[1]), str(edge_id[2]), key)
+
+
+def _edge_not_found(edge: EdgeId) -> EdgeNotFoundError:
+    return EdgeNotFoundError(edge[0], edge[1], edge[2], key=edge[3])
 
 
 class Storage:
@@ -88,72 +93,75 @@ class Storage:
 
     # Graph structure
 
-    def add_node(self, nid: str) -> bool:
+    def add_node(self, node_id: str) -> bool:
         """Add a node with no properties.
 
         Returns:
             True if the node was added, False if it exists.
         """
-        nid = str(nid)
-        if self.contains_node(nid):
+        node_id = str(node_id)
+        if self.contains_node(node_id):
             return False
-        self.__added_nodes[nid] = {}
+        self.__added_nodes[node_id] = {}
         self.__changes += 1
         return True
 
-    def contains_node(self, nid: str) -> bool:
+    def contains_node(self, node_id: str) -> bool:
         """Return whether the node exists."""
-        nid = str(nid)
-        return nid in self.__added_nodes or self.__base_node(nid) is not None
+        node_id = str(node_id)
+        return node_id in self.__added_nodes or self.__base_node(node_id) is not None
 
-    def add_edge(self, eid: _EdgeArg) -> bool:
+    def add_edge(
+        self, source: str, target: str, edge_type: str, key: int | None = None
+    ) -> EdgeId:
         """Add an edge with no properties.
 
         Args:
-            eid: Edge identifier; a 3-tuple names edge key 0.
+            source: Node identifier of the source.
+            target: Node identifier of the target.
+            edge_type: Edge type.
+            key: Edge key. None takes the smallest edge key that no edge
+                with the same source, target and edge type holds.
 
         Returns:
-            True if the edge was added, False if it exists or its source
-            or target is not a node.
+            The edge identifier of the added edge. When key names an
+            edge the storage holds, nothing is added and the identifier
+            of that edge is returned.
+
+        Raises:
+            NodeNotFoundError: If source or target is not a node; the
+                storage stays unchanged.
         """
-        edge = _edge_id(eid)
+        source, target, edge_type = str(source), str(target), str(edge_type)
+        for node_id in (source, target):
+            if not self.contains_node(node_id):
+                raise NodeNotFoundError(node_id)
+        if key is None:
+            held = {
+                e[3]
+                for e in self.__out_edges(source)
+                if e[1] == target and e[2] == edge_type
+            }
+            key = 0
+            while key in held:
+                key += 1
+        edge = (source, target, edge_type, int(key))
         if self.contains_edge(edge):
-            return False
-        if not self.contains_node(edge[0]) or not self.contains_node(edge[1]):
-            return False
+            return edge
         self.__added_edges[edge] = {}
-        self.__added_out.setdefault(edge[0], []).append(edge)
-        self.__added_in.setdefault(edge[1], []).append(edge)
+        self.__added_out.setdefault(source, []).append(edge)
+        self.__added_in.setdefault(target, []).append(edge)
         self.__changes += 1
-        return True
-
-    def new_edge(self, src: str, dst: str, etype: str) -> EdgeId | None:
-        """Add an edge under the smallest free edge key of its triple.
-
-        Returns:
-            The new edge identifier, or None if the source or target is
-            not a node.
-        """
-        src, dst, etype = str(src), str(dst), str(etype)
-        if not self.contains_node(src) or not self.contains_node(dst):
-            return None
-        held = {e[3] for e in self.out_edges(src) if e[1] == dst and e[2] == etype}
-        key = 0
-        while key in held:
-            key += 1
-        edge = (src, dst, etype, key)
-        self.add_edge(edge)
         return edge
 
-    def contains_edge(self, eid: _EdgeArg) -> bool:
+    def contains_edge(self, edge_id: _EdgeArg) -> bool:
         """Return whether the edge exists."""
-        edge = _edge_id(eid)
+        edge = _edge_id(edge_id)
         return edge in self.__added_edges or self.__base_edge(edge) is not None
 
-    def out_edges(self, nid: str) -> Iterable[EdgeId]:
-        """Yield the edges whose source is nid, base edges first."""
-        nid = str(nid)
-        return self.__out_edges(nid)
+    def out_edges(self, node_id: str) -> Iterable[EdgeId]:
+        """Yield the edges whose source is node_id, base edges first."""
+        return self.__out_edges(str(node_id))
 
     def __out_edges(self, nid: str) -> Iterator[EdgeId]:
         idx = self.__base_node(nid)
@@ -164,10 +172,9 @@ class Storage:
                     yield self.__base_edge_id(nid, e)
         yield from self.__added_out.get(nid, ())
 
-    def in_edges(self, nid: str) -> Iterable[EdgeId]:
-        """Yield the edges whose target is nid, base edges first."""
-        nid = str(nid)
-        return self.__in_edges(nid)
+    def in_edges(self, node_id: str) -> Iterable[EdgeId]:
+        """Yield the edges whose target is node_id, base edges first."""
+        return self.__in_edges(str(node_id))
 
     def __in_edges(self, nid: str) -> Iterator[EdgeId]:
         idx = self.__base_node(nid)
@@ -178,13 +185,13 @@ class Storage:
                     yield self.__base_edge_id(self.__base_source(e), e)
         yield from self.__added_in.get(nid, ())
 
-    def successors(self, nid: str) -> Iterable[str]:
-        """Yield the target of each outgoing edge of nid."""
-        return (eid[1] for eid in self.out_edges(nid))
+    def successors(self, node_id: str) -> Iterable[str]:
+        """Yield the target of each outgoing edge of node_id."""
+        return (edge[1] for edge in self.out_edges(node_id))
 
-    def predecessors(self, nid: str) -> Iterable[str]:
-        """Yield the source of each incoming edge of nid."""
-        return (eid[0] for eid in self.in_edges(nid))
+    def predecessors(self, node_id: str) -> Iterable[str]:
+        """Yield the source of each incoming edge of node_id."""
+        return (edge[0] for edge in self.in_edges(node_id))
 
     def node_count(self) -> int:
         """Return the number of nodes."""
@@ -211,131 +218,135 @@ class Storage:
             return props
         return {key: cols[key][idx] for key in keys[idx]}
 
-    def __writable_node(self, node: str) -> dict[str, Any] | None:
+    def __writable_node(self, node_id: str) -> dict[str, Any]:
         """Return the delta dict of a node, copying base props."""
-        props = self.__added_nodes.get(node)
+        props = self.__added_nodes.get(node_id)
         if props is not None:
             return props
-        idx = self.__base_node(node)
+        idx = self.__base_node(node_id)
         if idx is None:
-            return None
+            raise NodeNotFoundError(node_id)
         base = self.__base
         props = self.__props(idx, self.__node_props, base.node_keys, base.node_cols)
         self.__node_props[idx] = props
         return props
 
-    def __writable_edge(self, edge: EdgeId) -> dict[str, Any] | None:
+    def __writable_edge(self, edge: EdgeId) -> dict[str, Any]:
         """Return the delta dict of an edge, copying base props."""
         props = self.__added_edges.get(edge)
         if props is not None:
             return props
         idx = self.__base_edge(edge)
         if idx is None:
-            return None
+            raise _edge_not_found(edge)
         base = self.__base
         props = self.__props(idx, self.__edge_props, base.edge_keys, base.edge_cols)
         self.__edge_props[idx] = props
         return props
 
-    def set_node_props(self, node: str, props: dict[str, Any]) -> bool:
-        """Merge props into the node's dictionary.
+    def set_node_properties(self, node_id: str, properties: dict[str, Any]) -> None:
+        """Merge properties into the node's dictionary.
 
-        Returns:
-            True if merged, False if the node is absent.
+        Raises:
+            NodeNotFoundError: If the node is absent.
         """
-        target = self.__writable_node(str(node))
-        if target is None:
-            return False
-        target.update({str(k): v for k, v in props.items()})
-        return True
+        target = self.__writable_node(str(node_id))
+        target.update({str(k): v for k, v in properties.items()})
 
-    def get_node_props(self, node: str) -> dict[str, Any] | None:
-        """Return a new dictionary of the node's properties, or None."""
-        node = str(node)
-        props = self.__added_nodes.get(node)
+    def node_properties(self, node_id: str) -> dict[str, Any]:
+        """Return a new dictionary of the node's properties.
+
+        Raises:
+            NodeNotFoundError: If the node is absent.
+        """
+        node_id = str(node_id)
+        props = self.__added_nodes.get(node_id)
         if props is not None:
             return dict(props)
-        idx = self.__base_node(node)
+        idx = self.__base_node(node_id)
         if idx is None:
-            return None
+            raise NodeNotFoundError(node_id)
         base = self.__base
         return dict(
             self.__props(idx, self.__node_props, base.node_keys, base.node_cols)
         )
 
-    def set_node_prop(self, node: str, key: str, value: Any) -> bool:
+    def set_node_property(self, node_id: str, key: str, value: Any) -> None:
         """Set one node property.
 
-        Returns:
-            True if set, False if the node is absent.
+        Raises:
+            NodeNotFoundError: If the node is absent.
         """
-        target = self.__writable_node(str(node))
-        if target is None:
-            return False
-        target[str(key)] = value
-        return True
+        self.__writable_node(str(node_id))[str(key)] = value
 
-    def get_node_prop(self, node: str, key: str) -> Any | None:
-        """Return one node property; None if node or key is absent."""
-        node, key = str(node), str(key)
-        props = self.__added_nodes.get(node)
+    def node_property(self, node_id: str, key: str) -> Any | None:
+        """Return one node property; None if the node lacks the key.
+
+        Raises:
+            NodeNotFoundError: If the node is absent.
+        """
+        node_id, key = str(node_id), str(key)
+        props = self.__added_nodes.get(node_id)
         if props is not None:
             return props.get(key)
-        idx = self.__base_node(node)
+        idx = self.__base_node(node_id)
         if idx is None:
-            return None
+            raise NodeNotFoundError(node_id)
         changed = self.__node_props.get(idx)
         if changed is not None:
             return changed.get(key)
         return self.__base.node_cols.get(key, {}).get(idx)
 
-    def set_edge_props(self, eid: _EdgeArg, props: dict[str, Any]) -> bool:
-        """Merge props into the edge's dictionary.
+    def set_edge_properties(
+        self, edge_id: _EdgeArg, properties: dict[str, Any]
+    ) -> None:
+        """Merge properties into the edge's dictionary.
 
-        Returns:
-            True if merged, False if the edge is absent.
+        Raises:
+            EdgeNotFoundError: If the edge is absent.
         """
-        target = self.__writable_edge(_edge_id(eid))
-        if target is None:
-            return False
-        target.update({str(k): v for k, v in props.items()})
-        return True
+        target = self.__writable_edge(_edge_id(edge_id))
+        target.update({str(k): v for k, v in properties.items()})
 
-    def get_edge_props(self, eid: _EdgeArg) -> dict[str, Any] | None:
-        """Return a new dictionary of the edge's properties, or None."""
-        edge = _edge_id(eid)
+    def edge_properties(self, edge_id: _EdgeArg) -> dict[str, Any]:
+        """Return a new dictionary of the edge's properties.
+
+        Raises:
+            EdgeNotFoundError: If the edge is absent.
+        """
+        edge = _edge_id(edge_id)
         props = self.__added_edges.get(edge)
         if props is not None:
             return dict(props)
         idx = self.__base_edge(edge)
         if idx is None:
-            return None
+            raise _edge_not_found(edge)
         base = self.__base
         return dict(
             self.__props(idx, self.__edge_props, base.edge_keys, base.edge_cols)
         )
 
-    def set_edge_prop(self, eid: _EdgeArg, key: str, value: Any) -> bool:
+    def set_edge_property(self, edge_id: _EdgeArg, key: str, value: Any) -> None:
         """Set one edge property.
 
-        Returns:
-            True if set, False if the edge is absent.
+        Raises:
+            EdgeNotFoundError: If the edge is absent.
         """
-        target = self.__writable_edge(_edge_id(eid))
-        if target is None:
-            return False
-        target[str(key)] = value
-        return True
+        self.__writable_edge(_edge_id(edge_id))[str(key)] = value
 
-    def get_edge_prop(self, eid: _EdgeArg, key: str) -> Any | None:
-        """Return one edge property; None if edge or key is absent."""
-        edge, key = _edge_id(eid), str(key)
+    def edge_property(self, edge_id: _EdgeArg, key: str) -> Any | None:
+        """Return one edge property; None if the edge lacks the key.
+
+        Raises:
+            EdgeNotFoundError: If the edge is absent.
+        """
+        edge, key = _edge_id(edge_id), str(key)
         props = self.__added_edges.get(edge)
         if props is not None:
             return props.get(key)
         idx = self.__base_edge(edge)
         if idx is None:
-            return None
+            raise _edge_not_found(edge)
         changed = self.__edge_props.get(idx)
         if changed is not None:
             return changed.get(key)
@@ -351,7 +362,7 @@ class Storage:
         if self.__changes != started:
             raise RuntimeError("storage changed during iteration")
 
-    def get_nodes(self) -> Iterable[str]:
+    def nodes(self) -> Iterable[str]:
         """Yield the base nodes, then the added nodes.
 
         Raises:
@@ -370,7 +381,7 @@ class Storage:
             self.__check(started)
             yield nid
 
-    def get_edges(self) -> Iterable[EdgeId]:
+    def edges(self) -> Iterable[EdgeId]:
         """Yield the base edges, then the added edges.
 
         Raises:
@@ -391,21 +402,21 @@ class Storage:
             self.__check(started)
             yield edge
 
-    def remove_node(self, nid: str) -> bool:
+    def remove_node(self, node_id: str) -> bool:
         """Remove a node, its properties and every edge incident to it.
 
         Returns:
             True if the node was removed, False if it is absent.
         """
-        nid = str(nid)
-        if self.__added_nodes.pop(nid, None) is None:
-            idx = self.__base_node(nid)
+        node_id = str(node_id)
+        if self.__added_nodes.pop(node_id, None) is None:
+            idx = self.__base_node(node_id)
             if idx is None:
                 return False
             self.__remove_base_node(idx)
-        for edge in list(self.__added_out.get(nid, ())):
+        for edge in list(self.__added_out.get(node_id, ())):
             self.__remove_added_edge(edge)
-        for edge in list(self.__added_in.get(nid, ())):
+        for edge in list(self.__added_in.get(node_id, ())):
             self.__remove_added_edge(edge)
         self.__changes += 1
         return True
@@ -425,13 +436,13 @@ class Storage:
         self.__added_out[edge[0]].remove(edge)
         self.__added_in[edge[1]].remove(edge)
 
-    def remove_edge(self, eid: _EdgeArg) -> bool:
+    def remove_edge(self, edge_id: _EdgeArg) -> bool:
         """Remove an edge; the edge keys of the other edges stay.
 
         Returns:
             True if the edge was removed, False if it is absent.
         """
-        edge = _edge_id(eid)
+        edge = _edge_id(edge_id)
         if edge in self.__added_edges:
             self.__remove_added_edge(edge)
         else:

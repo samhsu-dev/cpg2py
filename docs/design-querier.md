@@ -7,7 +7,7 @@ The generic [graph querier](glossary-graph.md#graph-querier), [node querier](glo
 - **Classes**: `GraphQuerier`, `NodeQuerier`, `EdgeQuerier`
 - **Relationships**: each of the three holds one `Storage`; `GraphQuerier` creates instances of its node and edge type parameters; `CpgGraph` extends `GraphQuerier[CpgNode, CpgEdge]`, `CpgNode` extends `NodeQuerier`, `CpgEdge` extends `EdgeQuerier`.
 - **Abstract**: `GraphQuerier` (implemented by `CpgGraph`); `NodeQuerier` (extended by `CpgNode`) and `EdgeQuerier` (extended by `CpgEdge`) declare no abstract method, so a subclass with no additions is instantiable.
-- **Exceptions**: `CPGError` extends `Exception`; `NodeNotFoundError` extends `CPGError`, raised by `NodeQuerier`; `EdgeNotFoundError` extends `CPGError`, raised by `EdgeQuerier`.
+- **Exceptions**: `CPGError` extends `Exception`; `NodeNotFoundError` extends `CPGError`, raised by `NodeQuerier` and `Storage`; `EdgeNotFoundError` extends `CPGError`, raised by `EdgeQuerier` and `Storage`.
 - **Dependency roles**: Orchestrator: `GraphQuerier`. Data views: `NodeQuerier`, `EdgeQuerier`.
 
 ## Class Specifications
@@ -90,22 +90,26 @@ Methods:
   - **Behavior:** returns the node identifier.
   - **Input:** none.
   - **Output:** the node identifier.
-- **`properties -> dict[str, Any] | None`** (property)
+- **`properties -> dict[str, Any]`** (property)
   - **Behavior:** reads the property dictionary of the node from the storage.
   - **Input:** none.
-  - **Output:** a copy of the property dictionary, or `None` once the node is removed.
+  - **Output:** a copy of the property dictionary.
+  - **Errors:** `NodeNotFoundError` once the node is removed.
 - **`get_property(*prop_names: str) -> Any | None`**
   - **Behavior:** tries the names in order. Several names cover schema variations such as `lineno:int` and `lineno`.
   - **Input:** `prop_names`, the property names to try.
   - **Output:** the first value that is not `None`; `None` when none matches.
-- **`set_property(key: str, value: Any) -> bool`**
+  - **Errors:** `NodeNotFoundError` once the node is removed, when at least one name is given.
+- **`set_property(key: str, value: Any) -> None`**
   - **Behavior:** sets one property.
   - **Input:** `key`, the property key; `value`, the property value.
-  - **Output:** `True` when set, `False` when the node is absent.
-- **`set_properties(props: dict[str, Any]) -> bool`**
+  - **Output:** none.
+  - **Errors:** `NodeNotFoundError` once the node is removed.
+- **`set_properties(props: dict[str, Any]) -> None`**
   - **Behavior:** merges `props` into the properties.
   - **Input:** `props`, the properties to merge.
-  - **Output:** `True` when merged, `False` when the node is absent.
+  - **Output:** none.
+  - **Errors:** `NodeNotFoundError` once the node is removed.
 
 ### EdgeQuerier
 
@@ -128,6 +132,7 @@ Methods:
   - **Behavior:** as in `NodeQuerier`, on the edge.
   - **Input:** as in `NodeQuerier`.
   - **Output:** as in `NodeQuerier`, with "edge" in place of "node".
+  - **Errors:** `EdgeNotFoundError` once the edge is removed.
 
 ## Exception / Error Types
 
@@ -164,9 +169,9 @@ class MyGraph(GraphQuerier[MyNode, MyEdge]):
 storage = Storage()
 for nid in ("1", "2", "3"):
     storage.add_node(nid)
-storage.add_edge(("1", "2", "CONNECTS"))
-storage.add_edge(("2", "3", "CONNECTS"))
-storage.set_node_prop("3", "name:str", "leaf")
+storage.add_edge("1", "2", "CONNECTS")
+storage.add_edge("2", "3", "CONNECTS")
+storage.set_node_property("3", "name:str", "leaf")
 graph = MyGraph(storage)
 print([n.node_id for n in graph.descendants(graph.node("1"))])  # ['2', '3']
 print([n.node_id for n in graph.descendants(graph.node("1"), max_depth=1)])  # ['2']

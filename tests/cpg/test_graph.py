@@ -91,8 +91,8 @@ def add_edge(storage: Storage) -> AddEdge:
         for nid in (source, target):
             if not storage.contains_node(nid):
                 storage.add_node(nid)
-        storage.add_edge((source, target, edge_type))
-        storage.set_edge_props((source, target, edge_type), {"type": edge_type})
+        storage.add_edge(source, target, edge_type)
+        storage.set_edge_properties((source, target, edge_type), {"type": edge_type})
 
     return add
 
@@ -295,8 +295,8 @@ def test_cpg_graph_relation_filters_on_type_property_not_edge_type(
 ) -> None:
     storage.add_node("1")
     storage.add_node("2")
-    storage.add_edge(("1", "2", "A"))
-    storage.set_edge_props(("1", "2", "A"), {"type": "PARENT_OF"})
+    storage.add_edge("1", "2", "A")
+    storage.set_edge_properties(("1", "2", "A"), {"type": "PARENT_OF"})
 
     assert _ids(graph.children(graph.node("1"))) == ["2"]
 
@@ -313,8 +313,8 @@ def test_cpg_graph_relation_edge_without_type_property_is_skipped(
 ) -> None:
     storage.add_node("1")
     storage.add_node("2")
-    storage.add_edge(("1", "2", "PARENT_OF"))
-    storage.set_edge_props(("1", "2", "PARENT_OF"), props)
+    storage.add_edge("1", "2", "PARENT_OF")
+    storage.set_edge_properties(("1", "2", "PARENT_OF"), props)
 
     assert _ids(graph.children(graph.node("1"))) == []
 
@@ -326,7 +326,7 @@ def test_cpg_graph_top_file_node_file_node_returns_itself(
     graph: CpgGraph, storage: Storage
 ) -> None:
     storage.add_node("f")
-    storage.set_node_props("f", {"type": "File"})
+    storage.set_node_properties("f", {"type": "File"})
 
     assert graph.top_file_node(graph.node("f")).id == "f"
 
@@ -342,7 +342,7 @@ def test_cpg_graph_top_file_node_toplevel_flag_returns_itself(
     graph: CpgGraph, storage: Storage, flags: str
 ) -> None:
     storage.add_node("t")
-    storage.set_node_props("t", {"flags": flags})
+    storage.set_node_properties("t", {"flags": flags})
 
     assert graph.top_file_node(graph.node("t")).id == "t"
 
@@ -360,7 +360,7 @@ def test_cpg_graph_top_file_node_follows_ancestor_edges(
 ) -> None:
     add_edge("file", "mid", "PARENT_OF")
     add_edge("mid", "leaf", edge_type)
-    storage.set_node_props("file", {"type": "File"})
+    storage.set_node_properties("file", {"type": "File"})
 
     assert graph.top_file_node(graph.node("leaf")).id == "file"
 
@@ -370,7 +370,7 @@ def test_cpg_graph_top_file_node_skips_dead_end_predecessor(
 ) -> None:
     add_edge("dead", "leaf", "PARENT_OF")  # first in incidence order
     add_edge("file", "leaf", "PARENT_OF")
-    storage.set_node_props("file", {"type": "File"})
+    storage.set_node_properties("file", {"type": "File"})
 
     assert graph.top_file_node(graph.node("leaf")).id == "file"
 
@@ -380,8 +380,8 @@ def test_cpg_graph_top_file_node_returns_first_in_incidence_order(
 ) -> None:
     add_edge("file_b", "leaf", "PARENT_OF")
     add_edge("file_a", "leaf", "PARENT_OF")
-    storage.set_node_props("file_a", {"type": "File"})
-    storage.set_node_props("file_b", {"type": "File"})
+    storage.set_node_properties("file_a", {"type": "File"})
+    storage.set_node_properties("file_b", {"type": "File"})
 
     assert graph.top_file_node(graph.node("leaf")).id == "file_b"
 
@@ -392,8 +392,8 @@ def test_cpg_graph_top_file_node_searches_depth_first(
     add_edge("mid", "leaf", "PARENT_OF")  # first in incidence order
     add_edge("near", "leaf", "PARENT_OF")
     add_edge("far", "mid", "PARENT_OF")
-    storage.set_node_props("near", {"type": "File"})
-    storage.set_node_props("far", {"type": "File"})
+    storage.set_node_properties("near", {"type": "File"})
+    storage.set_node_properties("far", {"type": "File"})
 
     assert graph.top_file_node(graph.node("leaf")).id == "far"
 
@@ -402,7 +402,7 @@ def test_cpg_graph_top_file_node_other_edge_type_is_not_followed(
     graph: CpgGraph, storage: Storage, add_edge: AddEdge
 ) -> None:
     add_edge("file", "leaf", "FLOWS_TO")
-    storage.set_node_props("file", {"type": "File"})
+    storage.set_node_properties("file", {"type": "File"})
 
     with pytest.raises(TopFileNotFoundError):
         graph.top_file_node(graph.node("leaf"))
@@ -438,12 +438,12 @@ def test_cpg_graph_top_file_node_follows_storage_change(
     graph: CpgGraph, storage: Storage, add_edge: AddEdge
 ) -> None:
     add_edge("old", "leaf", "PARENT_OF")
-    storage.set_node_props("old", {"type": "File"})
+    storage.set_node_properties("old", {"type": "File"})
     leaf = graph.node("leaf")
     assert graph.top_file_node(leaf).id == "old"
 
-    storage.set_node_props("old", {"type": "AST"})
+    storage.set_node_properties("old", {"type": "AST"})
     add_edge("new", "old", "PARENT_OF")
-    storage.set_node_props("new", {"type": "File"})
+    storage.set_node_properties("new", {"type": "File"})
 
     assert graph.top_file_node(leaf).id == "new"

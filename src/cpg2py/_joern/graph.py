@@ -103,8 +103,8 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
         for src, dst, etype, key in self.storage.out_edges(call.node_id):
             if dst == method.node_id and etype == _CALL:
                 return self.edge(src, dst, etype, key)
-        self.storage.add_edge((call.node_id, method.node_id, _CALL, 0))
-        return self.edge(call.node_id, method.node_id, _CALL, 0)
+        added = self.storage.add_edge(call.node_id, method.node_id, _CALL, 0)
+        return self.edge(*added)
 
     def save(self, path: Path | str) -> dict[str, str]:
         """Write the storage as a flatgraph file that Joern 4 loads,

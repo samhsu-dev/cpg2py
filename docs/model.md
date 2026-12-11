@@ -32,9 +32,12 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 
 - Every node identifier, every source, target and edge type of an edge identifier, and every property key is a string; every edge key is a non-negative integer.
 - A storage holds at most one node per node identifier.
-- A storage holds at most one edge per edge identifier. The edges with the same source, target and edge type have the edge keys `0`, `1`, … without a gap at the time a reader creates them, ordered as the graph file lists them. An edge added under a named edge key takes that key; an edge added as a parallel edge takes the smallest edge key not held by an edge with the same source, target and edge type. An edge identifier given without an edge key names edge key `0`.
+- A storage holds at most one edge per edge identifier. The edges with the same source, target and edge type have the edge keys `0`, `1`, … without a gap at the time a reader creates them, ordered as the graph file lists them. An edge identifier given without an edge key names edge key `0`.
+- Adding an edge without an edge key gives it the smallest edge key not held by an edge with the same source, target and edge type, so it always adds an edge. Adding an edge under an edge key gives it that key; when the storage holds an edge with that edge identifier, the storage stays unchanged and the addition names the held edge.
 - Removing an edge leaves the edge keys of the other edges unchanged.
-- The source and the target of every edge are nodes of the storage.
+- The source and the target of every edge are nodes of the storage; adding an edge whose source or target is not a node fails and leaves the storage unchanged.
+- Adding a node that the storage holds, and removing a node or an edge that it does not hold, leave the storage unchanged; each of these operations reports whether it changed the storage.
+- Reading or writing a property of a node or an edge that the storage does not hold fails. Reading a property key that the node or edge lacks gives no value.
 - The outgoing edges of a node are edges of the storage whose source is that node; its incoming edges are edges of the storage whose target is that node. A self-loop is one outgoing edge and one incoming edge of its node.
 - A read through the storage interface returns the merged state: the base layer with every change of the delta layer applied in the order the changes were made.
 - A node querier names a node that the storage held when the querier was created; an edge querier names an edge that the storage held when the querier was created.
@@ -105,8 +108,8 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 **Storage → phpjoern CSV pair**
 
 - Both files are UTF-8 and tab-separated, with a header row; a cell that holds a tab, a newline or a double quote is enclosed in double quotes, with each double quote doubled, so that the reader above reads the original text back.
-- The node file has one row per node, in `get_nodes` order. Its first column is `id:int` and holds the node identifier; the other columns are the remaining node property keys, in the order the nodes first hold them.
-- The edge file has one row per edge, in `get_edges` order. Its first columns are `start`, `end` and `type` and hold the source, target and edge type; the column `key:int` follows and holds the edge key only when some edge has an edge key other than `0` or a property `key:int`; the other columns are the remaining edge property keys, in the order the edges first hold them.
+- The node file has one row per node, in `Storage.nodes` order. Its first column is `id:int` and holds the node identifier; the other columns are the remaining node property keys, in the order the nodes first hold them.
+- The edge file has one row per edge, in `Storage.edges` order. Its first columns are `start`, `end` and `type` and hold the source, target and edge type; the column `key:int` follows and holds the edge key only when some edge has an edge key other than `0` or a property `key:int`; the other columns are the remaining edge property keys, in the order the edges first hold them.
 - A `str` value is written as is; an `int`, `float` or `bool` value as its `str()` text; any other value as its JSON text; an absent property or a `None` value as an empty cell.
 - A node property `id:int`, or an edge property `start`, `end`, `type` or `key:int`, whose value is not `None` and whose text differs from the identifier part its column holds raises `ValueError`, and a value that is not JSON-serializable raises `TypeError`; both are raised before either file is opened.
 - Reading the pair back gives the same nodes, edges and edge keys. Every property value comes back as text, an absent property of a node or edge comes back as an empty string when another node or edge of its file holds that key, and each node gains the property `id:int` and each edge the properties `start`, `end` and `type`.
