@@ -2,7 +2,10 @@
 
 It decodes nil, booleans, integers, floats, strings, binary data,
 arrays and maps of the MessagePack specification; extension types do
-not occur in OverflowDB records and are rejected.
+not occur in OverflowDB records and are rejected. Arrays and maps nest
+at most ``MAX_DEPTH`` levels deep, which bounds the recursion of the
+decoder; a property map of an OverflowDB record holding a list of
+arrays nests five levels deep.
 """
 
 from __future__ import annotations
@@ -38,6 +41,8 @@ _SIZED = {
     0xDE: (">H", "map"),
     0xDF: (">I", "map"),
 }
+MAX_DEPTH = 64
+"""The deepest nesting of arrays and maps the decoder accepts."""
 
 
 class Unpacker:
@@ -46,6 +51,7 @@ class Unpacker:
     def __init__(self, data: bytes) -> None:
         self.data = data
         self.at = 0
+        self._depth = 0
         self._kinds: dict[str, Callable[[int], Any]] = {
             "bin": self._bin,
             "str": self._str,
@@ -53,18 +59,15 @@ class Unpacker:
             "map": self._map,
         }
 
-    def done(self) -> bool:
-        """Return whether every byte has been read."""
-        return self.at >= len(self.data)
-
     def value(self) -> Any:
         """Read the next value.
 
         Raises:
             FormatError: If the data ends inside the value, a string is
-                no UTF-8, or the value has an extension or unused type;
-                the path is empty, and callers that know the file raise
-                their own FormatError.
+                no UTF-8, the value has an extension or unused type, or
+                arrays and maps nest deeper than MAX_DEPTH; the path is
+                empty, and callers that know the file raise their own
+                FormatError.
         """
         first = self._take(1)[0]
         if first <= 0x7F:
@@ -111,14 +114,27 @@ class Unpacker:
         except UnicodeDecodeError as error:
             raise FormatError("", f"MessagePack string: {error}") from error
 
+    def _enter(self) -> None:
+        """Count one more level of array or map nesting."""
+        if self._depth >= MAX_DEPTH:
+            raise FormatError(
+                "", f"MessagePack values nest deeper than {MAX_DEPTH} at {self.at}"
+            )
+        self._depth += 1
+
     def _array(self, n: int) -> list[Any]:
-        return [self.value() for _ in range(n)]
+        self._enter()
+        result = [self.value() for _ in range(n)]
+        self._depth -= 1
+        return result
 
     def _map(self, n: int) -> dict[Any, Any]:
+        self._enter()
         result: dict[Any, Any] = {}
         for _ in range(n):
             key = self.value()
             if isinstance(key, (list, dict)):
                 raise FormatError("", f"MessagePack map key is a list at {self.at}")
             result[key] = self.value()
+        self._depth -= 1
         return result

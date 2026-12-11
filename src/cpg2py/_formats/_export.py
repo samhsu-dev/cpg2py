@@ -1,6 +1,6 @@
-"""What the neo4jcsv, GraphML and GraphSON readers share: NodeTable
-with the node property rule, the value decoders, the edge property
-name and the edge check."""
+"""What the neo4jcsv, GraphML, GraphSON and OverflowDB readers share:
+NodeTable with the node property rule, the edge property name and the
+edge check; and the value decoders of the first three."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ UNKNOWN_EDGE_PROPERTY = "PROPERTY"
 
 
 class NodeTable:
-    """Nodes of one export file in file order, each property held as
+    """Nodes of one graph file in read order, each property held as
     the list of its values until every node is read, since whether a
     property the schema lacks becomes a list depends on every node of
     the file (model.md, shared rules for Joern graph file formats)."""

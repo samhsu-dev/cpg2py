@@ -6,13 +6,15 @@ and property key; its map ``nodes`` holds, under each OverflowDB node
 identifier, the MessagePack record of the node:
 
 - the node identifier, the label index and a map from property key
-  index to a typed value;
+  index to the property value;
 - the outgoing edges, then the incoming edges: each a group count,
   then per group the edge label index, the edge count and per edge the
-  adjacent node identifier and a map of typed edge property values.
+  adjacent node identifier and a map from property key index to the
+  edge property value.
 
-A typed value is the pair ``[value type id, value]``; a list value
-holds typed values.
+Every property value is stored as the pair ``[value type id, value]``;
+the items of a list or object array are such pairs, the items of a
+primitive array plain values of its item type.
 """
 
 from __future__ import annotations
@@ -34,8 +36,11 @@ _FLOATING = (6, 7)  # float, double
 _LIST = 8
 _NODE_REF = 9
 _CHARACTER = 11
-_ARRAYS = range(12, 21)  # arrays of byte ... boolean, and of objects
-_ARRAY_CHAR = 18
+_ARRAY_OBJECT = 20
+# ARRAY_BYTE ... ARRAY_BOOL (12 to 19) -> the value type id of their
+# items: byte, short, int, long, float, double, char, boolean.
+_ARRAY_ITEMS = {12: 2, 13: 3, 14: 4, 15: 5, 16: 6, 17: 7, 18: _CHARACTER, 19: _BOOLEAN}
+_CHAR_MAX = 0xFFFF  # a Java char is one UTF-16 code unit
 
 
 class _Names:
@@ -54,24 +59,55 @@ class _Names:
         raise FormatError("", f"node {nid}: no string with index {index!r}")
 
 
-def _value(typed: Any, nid: Any) -> Any:
-    """Decode one typed value ``[value type id, value]``."""
-    if not isinstance(typed, list) or len(typed) != 2:
-        raise FormatError("", f"node {nid}: value {typed!r} is not a typed pair")
-    kind, value = typed
-    if kind in (_LIST, _ARRAYS[-1]):
-        return [_value(item, nid) for item in value]
-    if kind == _ARRAY_CHAR:
-        return [chr(item) for item in value]
-    if kind in _ARRAYS:
-        return list(value)
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _fits(kind: int, value: Any) -> bool:
+    """Whether value is a value of the single-value type kind, as
+    NodeSerializer packs it."""
+    if kind == _BOOLEAN:
+        return isinstance(value, bool)
+    if kind == _STRING:
+        return isinstance(value, str)
+    if kind in _INTEGRAL or kind == _NODE_REF:
+        return _is_int(value)
+    if kind in _FLOATING:
+        return isinstance(value, float)
+    return _is_int(value) and 0 <= value <= _CHAR_MAX  # _CHARACTER
+
+
+def _single(kind: int, value: Any, nid: Any) -> Any:
+    """Decode the value of the single-value type kind."""
+    if not _fits(kind, value):
+        raise FormatError("", f"node {nid}: {value!r} does not fit value type {kind}")
     if kind == _NODE_REF:
         return str(value)
     if kind == _CHARACTER:
         return chr(value)
-    if kind in (_BOOLEAN, _STRING, *_INTEGRAL, *_FLOATING):
-        return value
-    raise FormatError("", f"node {nid}: value type {kind!r}")
+    return value
+
+
+def _value(pair: Any, nid: Any) -> Any:
+    """Decode one property value, stored as the pair
+    ``[value type id, value]``."""
+    if not isinstance(pair, list) or len(pair) != 2:
+        raise FormatError(
+            "", f"node {nid}: {pair!r} is not a [value type id, value] pair"
+        )
+    kind, value = pair
+    single = (_BOOLEAN, _STRING, *_INTEGRAL, *_FLOATING, _NODE_REF, _CHARACTER)
+    if not _is_int(kind) or not (
+        kind in single or kind in _ARRAY_ITEMS or kind in (_LIST, _ARRAY_OBJECT)
+    ):
+        raise FormatError("", f"node {nid}: value type {kind!r}")
+    if kind in single:
+        return _single(kind, value, nid)
+    if not isinstance(value, list):
+        raise FormatError("", f"node {nid}: {value!r} does not fit value type {kind}")
+    if kind in _ARRAY_ITEMS:
+        return [_single(_ARRAY_ITEMS[kind], item, nid) for item in value]
+    return [_value(item, nid) for item in value]
 
 
 def _held(typed: Any, nid: Any) -> list[Any]:

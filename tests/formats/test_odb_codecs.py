@@ -10,12 +10,13 @@ test_lzf_expand_broken_stream_raises_format_error:
     output or expands to another size is rejected.
 test_msgpack_value_decodes_each_type:
     Every MessagePack type that OverflowDB records may hold decodes to
-    its Python value.
+    its Python value, also arrays nested MAX_DEPTH deep.
 test_msgpack_value_reads_values_in_sequence:
-    Successive calls read successive values, and done reports the end.
+    Successive calls read successive values up to the end of the data.
 test_msgpack_value_broken_data_raises_format_error:
-    Truncated data, an extension type, a non-UTF-8 string and a
-    container map key are rejected.
+    Truncated data, an extension type, a non-UTF-8 string, a container
+    map key and arrays or maps nested deeper than MAX_DEPTH are
+    rejected.
 test_mvstore_object_value_decodes_each_tag:
     Every object data type tag OverflowDB maps use decodes to its
     value, strings with one- to three-byte code units.
@@ -32,10 +33,17 @@ test_mvstore_reads_newest_complete_chunk:
     unreadable header is skipped, and pages of older chunks stay
     readable.
 test_mvstore_broken_file_raises_format_error:
-    No file header, no complete chunk, a page failing its check value,
-    a page of another map, a page whose type differs from its position,
-    a position naming no chunk, a page length past the file and a
-    broken Deflate stream are rejected.
+    No file header, no complete chunk (also when every chunk lacks its
+    version), a page failing its check value, a page of another map, a
+    page whose type differs from its position, a position naming no
+    chunk, a page length past the file and a broken Deflate stream are
+    rejected.
+test_mvstore_inner_page_naming_itself_raises_format_error:
+    An inner page that names its own position as a child, first or
+    last, is rejected instead of walked again.
+test_mvstore_deflate_page_expanding_to_another_size_raises_format_error:
+    A Deflate page whose stream expands to more or fewer bytes than its
+    stated growth gives is rejected.
 test_mvstore_reads_joern_sample:
     The meta map of the Joern 2.0.448 sample names its four maps, and
     stringToIntMappings maps each string to its index.
@@ -43,6 +51,7 @@ test_mvstore_reads_joern_sample:
 
 from __future__ import annotations
 
+import itertools
 import struct
 from pathlib import Path
 from typing import Any, Callable
@@ -51,8 +60,16 @@ import pytest
 
 from cpg2py._exceptions import FormatError
 from cpg2py._formats import _lzf
-from cpg2py._formats._msgpack import Unpacker
+from cpg2py._formats._msgpack import MAX_DEPTH, Unpacker
 from cpg2py._formats._mvstore import Buffer, MVStore, object_value, string_value
+
+
+def _nested(depth: int) -> Any:
+    """1 inside depth one-element lists."""
+    value: Any = 1
+    for _ in range(depth):
+        value = [value]
+    return value
 
 
 @pytest.mark.parametrize(
@@ -117,21 +134,21 @@ def test_lzf_expand_broken_stream_raises_format_error(
         (b"\x81\x01\xa1b", {1: "b"}),
         (b"\xde\x00\x01\xa1k\xc0", {"k": None}),
         (b"\xdf\x00\x00\x00\x00", {}),
+        (b"\x91" * MAX_DEPTH + b"\x01", _nested(MAX_DEPTH)),
     ],
 )
 def test_msgpack_value_decodes_each_type(data: bytes, expected: Any) -> None:
     unpacker = Unpacker(data)
 
     assert unpacker.value() == expected
-    assert unpacker.done()
+    assert unpacker.at == len(data)
 
 
 def test_msgpack_value_reads_values_in_sequence() -> None:
     unpacker = Unpacker(b"\x01\xa1x\x90")
 
-    assert not unpacker.done()
     assert [unpacker.value(), unpacker.value(), unpacker.value()] == [1, "x", []]
-    assert unpacker.done()
+    assert unpacker.at == 4
 
 
 @pytest.mark.parametrize(
@@ -144,6 +161,9 @@ def test_msgpack_value_reads_values_in_sequence() -> None:
         (b"\xc1", "type 0xc1"),
         (b"\xa1\xff", "string"),
         (b"\x81\x90\x01", "key is a list"),
+        (b"\x91" * (MAX_DEPTH + 1) + b"\x01", "nest deeper"),
+        (b"\x81\x01" * (MAX_DEPTH + 1) + b"\x01", "nest deeper"),
+        (b"\x91" * 5000 + b"\x01", "nest deeper"),
     ],
 )
 def test_msgpack_value_broken_data_raises_format_error(
@@ -268,11 +288,21 @@ def _meta(chunk: Any) -> int:
     return int(chunk.meta({}))
 
 
+def _without_version(odb: Any) -> bytes:
+    """Two chunks whose header and footer both lack the version."""
+    chunks = []
+    for chunk_id, block in ((1, 2), (2, 3)):
+        chunk = odb.Chunk(chunk_id, block)
+        chunks.append((block, chunk.encode(None, chunk.meta({}))))
+    return bytes(odb.file(chunks))
+
+
 @pytest.mark.parametrize(
     ("make", "message"),
     [
         (lambda odb: b"XYZ", "no MVStore file header"),
         (lambda odb: odb.file([]), "no complete chunk"),
+        (_without_version, "no complete chunk"),
         (lambda odb: _patched(odb, _meta, 4, b"\x00\x00"), "check value"),
         (
             lambda odb: _patched(odb, lambda c: c.page(3, 0, b""), 0, b""),
@@ -303,6 +333,35 @@ def test_mvstore_broken_file_raises_format_error(
 ) -> None:
     with pytest.raises(FormatError, match=message):
         MVStore(make(odb))
+
+
+@pytest.mark.parametrize("own_first", [False, True])
+def test_mvstore_inner_page_naming_itself_raises_format_error(
+    odb: Any, own_first: bool
+) -> None:
+    chunk = odb.Chunk(1, 2)
+    leaf = chunk.page(2, 1, odb.long(1) + odb.string("v"))
+    own = 1 << 38 | len(chunk.body) << 6 | 1
+    children = [own, leaf] if own_first else [leaf, own]
+    assert chunk.page(2, 1, odb.long(1), children) == own
+    store = MVStore(odb.file([(2, chunk.encode(1, chunk.meta({"m": (2, own)})))]))
+
+    with pytest.raises(FormatError, match="occurs twice"):
+        # islice stops a walk without cycle check after 100 entries.
+        list(itertools.islice(store.read_map("m", object_value, object_value), 100))
+
+
+@pytest.mark.parametrize("misstate", [-1, 1])
+def test_mvstore_deflate_page_expanding_to_another_size_raises_format_error(
+    odb: Any, misstate: int
+) -> None:
+    chunk = odb.Chunk(1, 2)
+    body = odb.long(1) + odb.blob(bytes(1000))
+    page = chunk.page(2, 1, body, compress="deflate", misstate=misstate)
+    store = MVStore(odb.file([(2, chunk.encode(1, chunk.meta({"m": (2, page)})))]))
+
+    with pytest.raises(FormatError, match="expands to"):
+        list(store.read_map("m", object_value, object_value))
 
 
 def test_mvstore_reads_joern_sample(tiny_odb_partial: Path) -> None:

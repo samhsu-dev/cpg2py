@@ -180,10 +180,12 @@ class OdbChunk:
         body: bytes,
         children: list[int] | None = None,
         compress: str | None = None,
+        misstate: int = 0,
     ) -> int:
         """Add a page and return its page position. body holds the keys
         and values; children makes it an inner page; compress is "lzf"
-        or "deflate"."""
+        or "deflate", and misstate is added to the growth a Deflate page
+        states."""
         kind = 0
         head = OdbEncoder.var(map_id) + OdbEncoder.var(count)
         tail = b""
@@ -198,7 +200,7 @@ class OdbChunk:
         elif compress == "deflate":
             kind |= 6
             packed = zlib.compress(body)
-            tail += OdbEncoder.var(len(body) - len(packed)) + packed
+            tail += OdbEncoder.var(len(body) - len(packed) + misstate) + packed
         else:
             tail += body
         rest = head + bytes([kind]) + tail
@@ -222,20 +224,23 @@ class OdbChunk:
         body += b"".join(OdbEncoder.text(entries[k]) for k in keys)
         return self.page(0, len(keys), body)
 
-    def encode(self, version: int, root: int, footer_version: int = -1) -> bytes:
+    def encode(self, version: int | None, root: int, footer_version: int = -1) -> bytes:
         """The chunk with header and footer, a whole number of blocks;
-        footer_version, when set, breaks the footer."""
+        footer_version, when set, breaks the footer, and a version of
+        None leaves the version out of both."""
         blocks = (len(self.body) + 128 + 4095) // 4096
+        stamp = version if footer_version < 0 else footer_version
+        head_version = "" if version is None else f",version:{version:x}"
+        foot_version = "" if stamp is None else f",version:{stamp:x}"
         head = (
             f"chunk:{self.chunk_id:x},block:{self.block:x},len:{blocks:x},"
-            f"root:{root:x},version:{version:x}\n"
+            f"root:{root:x}{head_version}\n"
         ).encode()
         data = bytearray(self.body)
         data[: len(head)] = head
         data += bytes(blocks * 4096 - len(data))
-        stamp = version if footer_version < 0 else footer_version
         foot = (
-            f"chunk:{self.chunk_id:x},block:{self.block:x},version:{stamp:x}\n"
+            f"chunk:{self.chunk_id:x},block:{self.block:x}{foot_version}\n"
         ).encode()
         data[-128 : -128 + len(foot)] = foot
         return bytes(data)

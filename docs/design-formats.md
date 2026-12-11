@@ -10,7 +10,7 @@
 - **Exceptions**: `FormatError` extends `CPGError`, raised by `detect_format` and every reader; `SchemaError` extends `CPGError`, raised by `JoernSchema.check` and `save_flatgraph`.
 - **Dependency roles**: Data holders: `PropertySpec`, `GraphFormat`, `PropertyType`, `Quantity`. Schema: `JoernSchema`. Codecs: `cpg2py._formats.zstd`, `_lzf`, `_msgpack`, `_mvstore`. Readers: `flatgraph`, `overflowdb`, `neo4jcsv`, `graphml`, `graphson` modules, and `Storage.load_json`. Writer: `FlatgraphWriter`. Orchestrators: `storage_from_file`, `save_flatgraph`.
 
-Module layout: `src/cpg2py/_formats/` holds `__init__.py` (`GraphFormat`, `detect_format`, `read_graph`), `schema.py` with the bundled `schema-4.0.655.json`, `zstd.py`, `flatgraph.py` (reader and `FlatgraphWriter`), `overflowdb.py` with `_mvstore.py`, `_msgpack.py` and `_lzf.py`, `neo4jcsv.py`, `graphml.py` and `graphson.py` with `_export.py`, which holds what these three readers share.
+Module layout: `src/cpg2py/_formats/` holds `__init__.py` (`GraphFormat`, `detect_format`, `read_graph`), `schema.py` with the bundled `schema-4.0.655.json`, `zstd.py`, `flatgraph.py` (reader and `FlatgraphWriter`), `overflowdb.py` with `_mvstore.py`, `_msgpack.py` and `_lzf.py`, `neo4jcsv.py`, `graphml.py` and `graphson.py`, and `_export.py`, which holds what these three readers and the OverflowDB reader share.
 
 ## Class / Type Specifications
 

@@ -15,12 +15,14 @@ test_overflowdb_read_values_and_edges:
     the edge property of REACHING_DEF becomes VARIABLE whatever its
     key, and that of an unknown edge type PROPERTY.
 test_overflowdb_read_broken_file_raises_format_error:
-    A file without the map nodes, a record that is no byte array, a
-    record of another node, an unknown string index, an unknown value
-    type, a malformed typed value or property map, a non-integer
-    count, an edge with two properties, an edge to no node, a
-    truncated record and a single-valued property with two values
-    raise FormatError naming the file.
+    A file without the map nodes, a meta map entry that is not
+    hexadecimal, a record that is no byte array, a record of another
+    node, a record nested too deep, an unknown string index, an unknown
+    value type, a property value that is no [value type id, value]
+    pair or whose value does not fit its value type, a malformed
+    property map, a non-integer count, an edge with two properties, an
+    edge to no node, a truncated record and a single-valued property
+    with two values raise FormatError naming the file.
 """
 
 from __future__ import annotations
@@ -213,6 +215,21 @@ def _graph(*values: Any) -> Any:
     return lambda odb: odb.graph({1: odb.pack(*values)}, STRINGS)
 
 
+def _meta_text(name_value: str, root_value: str) -> Any:
+    """A file whose meta map gives name_value as the id of the map
+    nodes and root_value as the root of map 2."""
+
+    def make(odb: Any) -> bytes:
+        chunk = odb.Chunk(1, 2)
+        keys = ["name.nodes", "root.2"]
+        body = b"".join(odb.text(k) for k in keys)
+        body += odb.text(name_value) + odb.text(root_value)
+        root = chunk.page(0, 2, body)
+        return bytes(odb.file([(2, chunk.encode(1, root))]))
+
+    return make
+
+
 @pytest.mark.parametrize(
     ("make", "message"),
     [
@@ -221,7 +238,25 @@ def _graph(*values: Any) -> Any:
         (_graph(2, 1, {}, 0, 0), "names node 2"),
         (_graph(1, 99, {}, 0, 0), "no string with index 99"),
         (_graph(1, 1, {2: [10, None]}, 0, 0), "value type 10"),
-        (_graph(1, 1, {2: 5}, 0, 0), "not a typed pair"),
+        (_graph(1, 1, {2: 5}, 0, 0), "not a \\[value type id, value\\] pair"),
+        (_graph(1, 1, {2: [[1], "x"]}, 0, 0), "value type \\[1\\]"),
+        (_graph(1, 1, {2: [5, "x"]}, 0, 0), "does not fit value type 5"),
+        (_graph(1, 1, {2: [7, 1]}, 0, 0), "does not fit value type 7"),
+        (_graph(1, 1, {2: [0, 1]}, 0, 0), "does not fit value type 0"),
+        (_graph(1, 1, {2: [1, 1]}, 0, 0), "does not fit value type 1"),
+        (_graph(1, 1, {2: [9, "x"]}, 0, 0), "does not fit value type 9"),
+        (_graph(1, 1, {2: [8, 5]}, 0, 0), "does not fit value type 8"),
+        (_graph(1, 1, {2: [20, 5]}, 0, 0), "does not fit value type 20"),
+        (_graph(1, 1, {2: [18, "x"]}, 0, 0), "does not fit value type 18"),
+        (_graph(1, 1, {2: [18, ["x"]]}, 0, 0), "does not fit value type 11"),
+        (_graph(1, 1, {2: [11, -1]}, 0, 0), "does not fit value type 11"),
+        (_graph(1, 1, {2: [11, 0x10000]}, 0, 0), "does not fit value type 11"),
+        (_graph(1, 1, {2: [12, None]}, 0, 0), "does not fit value type 12"),
+        (_graph(1, 1, {2: [12, [True]]}, 0, 0), "does not fit value type 2"),
+        (_graph(1, 1, {2: [19, [1]]}, 0, 0), "does not fit value type 0"),
+        (lambda odb: odb.graph({1: b"\x91" * 5000 + b"\x01"}, STRINGS), "nest"),
+        (_meta_text("zz", "0"), "'zz' is not hexadecimal"),
+        (_meta_text("2", "zz"), "'zz' is not hexadecimal"),
         (_graph(1, 1, [1], 0, 0), "not a property map"),
         (_graph(1, 1, {}, "x"), "not an integer"),
         (_graph(1, 1, {}, 1, 13, 1, 1, {1: [1, "a"], 2: [1, "b"]}, 0), "edge with"),
