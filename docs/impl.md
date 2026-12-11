@@ -45,6 +45,12 @@ Paired designs: [design-storage.md](design-storage.md), [design-formats.md](desi
 - Flatgraph count arrays have node count + 1 entries with a trailing `0`; the values of position `seq` start at the sum of the counts before it.
 - Joern 4.0.655 writes most value arrays with exactly the counted values; some string arrays of `CALL` carry trailing `-1` entries past the counted values, which readers ignore.
 - An edge property value array of a flatgraph edge entry has one value per counted neighbor, in both directions.
+- A flatgraph edge entry has `inout` `0` for incoming and `1` for outgoing. Array type names in Joern 4.0.655 files are `int` (int32; counts, integer values and string pool lengths), `string` (int32 index into the string pool, `-1` for no value), `bool` (1 byte), `ref` (int64 `kind << 32 | seq`; neighbors and reference values) and `byte` (the string pool bytes). The reader also accepts `long`, `short`, `float` and `double`.
+- The string pool lengths are UTF-8 byte lengths: Joern 4.0.655 loads a written file whose method name holds non-ASCII characters with the name intact.
+- Joern 4.0.655 lists `deletions` as `null` when a node kind has no deleted position, and accepts a list of positions from the writer.
+- The schema dump reads property types and quantities from `GraphSchema.getNodePropertyFormalType` and `getNodePropertyFormalQuantity` per node kind and property kind; `*TypeWithDefault` is never returned, so the defaults come from the zero-argument methods of `PropertyDefaults`, with names converted from camel case to upper snake case.
+- The Joern 4.0.655 launch scripts call `greadlink`; on macOS without GNU coreutils a script on `PATH` named `greadlink` that runs `readlink "$@"` suffices. `tools/make_test_data.sh` creates one when it is missing.
+- `JOERN=<joern-cli folder> tools/make_test_data.sh` regenerates `tests/data/tiny-fg.bin` and `tests/data/tiny-exp/` from `tests/data/tiny-src/`; it parses a copy in `/tmp/cpg2py-tiny` so that the `ROOT` of the `META_DATA` node names no developer folder.
 - The edge property is named `VARIABLE` in the schema and neo4jcsv, `property` in GraphML and `EdgeProperty` in GraphSON.
 - An OverflowDB file starts with the MVStore text header `H:2,block:…`; its chunks hold pages compressed with LZF.
 - A neo4jcsv folder holds `nodes_<label>_header.csv`, `nodes_<label>_data.csv`, `nodes_<label>_cypher.csv` and the same three per edge label with prefix `edges_`; the cypher files are import scripts and are not read.

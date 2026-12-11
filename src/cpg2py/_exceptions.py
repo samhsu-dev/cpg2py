@@ -51,6 +51,34 @@ class EdgeNotFoundError(CPGError):
         super().__init__(message)
 
 
+class FormatError(CPGError):
+    """Raised when a path matches no graph file format, or a file breaks
+    the layout of its format.
+
+    Attributes:
+        path: The file or folder.
+        message: What is wrong, naming the broken element.
+    """
+
+    def __init__(self, path: str, message: str) -> None:
+        self.path = path
+        self.message = message
+        super().__init__(f"{path}: {message}")
+
+
+class SchemaError(CPGError):
+    """Raised when a storage fails the Joern schema check, or a schema
+    file is malformed.
+
+    Attributes:
+        problems: One line per problem, naming its node or edge.
+    """
+
+    def __init__(self, problems: list[str]) -> None:
+        self.problems = problems
+        super().__init__("; ".join(problems))
+
+
 class TopFileNotFoundError(CPGError):
     """Raised when no file node is found above a node.
 

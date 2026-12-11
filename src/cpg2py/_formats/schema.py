@@ -1,0 +1,235 @@
+"""The Joern schema: node labels, properties, edge types, defaults."""
+
+from __future__ import annotations
+
+import enum
+import json
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Mapping
+
+from .._abc.storage import Storage
+from .._exceptions import SchemaError
+
+_BUNDLED = "schema-4.0.655.json"
+
+
+class PropertyType(str, enum.Enum):
+    """The value type of a Joern node property."""
+
+    INT = "int"
+    STRING = "string"
+    BOOL = "bool"
+    REF = "ref"
+
+
+class Quantity(str, enum.Enum):
+    """How many values a Joern node property holds."""
+
+    ONE = "one"
+    OPTION = "option"
+    MULTI = "multi"
+
+
+@dataclass(frozen=True)
+class PropertySpec:
+    """The type and quantity of one property of one node label."""
+
+    type: PropertyType
+    quantity: Quantity
+
+
+class JoernSchema:
+    """The node labels, properties, edge types, edge properties and
+    property defaults of one Joern version."""
+
+    def __init__(
+        self,
+        version: str,
+        nodes: Mapping[str, Mapping[str, PropertySpec]],
+        edges: Mapping[str, str | None],
+        defaults: Mapping[str, Any],
+    ) -> None:
+        """Initialize from node labels in Joern node kind order, with
+        the PropertySpec of each of their properties, from edge types
+        with their edge property name, and from property defaults."""
+        self.version = version
+        self.node_labels: tuple[str, ...] = tuple(nodes)
+        self.edge_types: tuple[str, ...] = tuple(edges)
+        self.__kinds = {label: i for i, label in enumerate(self.node_labels)}
+        self.__nodes: dict[str, dict[str, PropertySpec]] = {
+            label: dict(props) for label, props in nodes.items()
+        }
+        self.__edges = dict(edges)
+        self.__defaults = dict(defaults)
+
+    @classmethod
+    def bundled(cls) -> JoernSchema:
+        """Return the schema of Joern 4.0.655 shipped in the package."""
+        return _bundled()
+
+    @classmethod
+    def from_json(cls, path: Path) -> JoernSchema:
+        """Load a schema file written by tools/dump_schema.sc.
+
+        Raises:
+            SchemaError: If the file is not JSON, a key is missing, or a
+                type or quantity name is unknown.
+        """
+        try:
+            text = Path(path).read_text(encoding="utf-8")
+            return cls._from_dict(json.loads(text))
+        except json.JSONDecodeError as error:
+            raise SchemaError([f"{path}: not JSON: {error}"]) from error
+        except SchemaError as error:
+            raise SchemaError([f"{path}: {p}" for p in error.problems]) from None
+
+    @classmethod
+    def _from_dict(cls, data: Any) -> JoernSchema:
+        try:
+            nodes = {
+                label: {
+                    name: PropertySpec(
+                        PropertyType(spec["type"]), Quantity(spec["quantity"])
+                    )
+                    for name, spec in props.items()
+                }
+                for label, props in data["nodes"].items()
+            }
+            edges = {etype: entry["property"] for etype, entry in data["edges"].items()}
+            return cls(str(data["version"]), nodes, edges, data["defaults"])
+        except KeyError as error:
+            raise SchemaError([f"missing key {error}"]) from error
+        except (ValueError, TypeError, AttributeError) as error:
+            raise SchemaError([f"malformed entry: {error}"]) from error
+
+    def kind(self, label: str) -> int:
+        """Return the Joern node kind, the position of label in
+        node_labels.
+
+        Raises:
+            SchemaError: If the schema lacks label.
+        """
+        kind = self.__kinds.get(label)
+        if kind is None:
+            raise SchemaError([f"unknown node label '{label}'"])
+        return kind
+
+    def property(self, label: str, name: str) -> PropertySpec | None:
+        """Return the spec of property name of label, or None."""
+        return self.__nodes.get(label, {}).get(name)
+
+    def properties(self, label: str) -> Mapping[str, PropertySpec]:
+        """Return the specs of every property of label."""
+        return self.__nodes.get(label, {})
+
+    def edge_property(self, etype: str) -> str | None:
+        """Return the edge property name of etype, or None."""
+        return self.__edges.get(etype)
+
+    def default(self, name: str) -> Any:
+        """Return the default of property name, or None."""
+        return self.__defaults.get(name)
+
+    def check(self, storage: Storage, limit: int = 20) -> None:
+        """Check every node and edge of storage against the schema.
+
+        Raises:
+            SchemaError: Whose problems name at most limit problems,
+                each with its node identifier or edge identifier.
+        """
+        problems: list[str] = []
+        for nid in storage.get_nodes():
+            problems.extend(self.__node_problems(storage, nid))
+            if len(problems) >= limit:
+                raise SchemaError(problems[:limit])
+        for eid in storage.get_edges():
+            problems.extend(self.__edge_problems(storage, eid))
+            if len(problems) >= limit:
+                raise SchemaError(problems[:limit])
+        if problems:
+            raise SchemaError(problems)
+
+    def __node_problems(self, storage: Storage, nid: str) -> list[str]:
+        props = storage.get_node_props(nid) or {}
+        label = props.get("label")
+        if label is None:
+            return [f"node '{nid}': no label property"]
+        if label not in self.__kinds:
+            return [f"node '{nid}': unknown node label '{label}'"]
+        problems = []
+        for name, value in props.items():
+            if name == "label":
+                continue
+            spec = self.property(label, name)
+            if spec is None:
+                problems.append(
+                    f"node '{nid}': property '{name}' is not a property of {label}"
+                )
+                continue
+            wrong = _value_problem(storage, spec, value)
+            if wrong is not None:
+                problems.append(f"node '{nid}': property '{name}' {wrong}")
+        return problems
+
+    def __edge_problems(
+        self, storage: Storage, eid: tuple[str, str, str, int]
+    ) -> list[str]:
+        etype = eid[2]
+        if etype not in self.__edges:
+            return [f"edge {eid}: unknown edge type '{etype}'"]
+        expected = self.__edges[etype]
+        allowed = f"'{expected}'" if expected is not None else "none"
+        return [
+            f"edge {eid}: edge property '{name}' is not the edge property"
+            f" of {etype}, which is {allowed}"
+            for name in storage.get_edge_props(eid) or {}
+            if name != expected
+        ]
+
+
+def _type_ok(storage: Storage, ptype: PropertyType, value: Any) -> bool:
+    if ptype is PropertyType.INT:
+        return isinstance(value, int) and not isinstance(value, bool)
+    if ptype is PropertyType.BOOL:
+        return isinstance(value, bool)
+    if ptype is PropertyType.STRING:
+        return isinstance(value, str)
+    return isinstance(value, str) and storage.contains_node(value)
+
+
+def _value_problem(storage: Storage, spec: PropertySpec, value: Any) -> str | None:
+    """Return why value breaks spec, or None."""
+    expected = spec.type.value
+    if spec.type is PropertyType.REF:
+        expected = "node identifier of the storage"
+    if spec.quantity is Quantity.MULTI:
+        if not isinstance(value, list):
+            return f"must be a list of {expected}, got {value!r}"
+        for item in value:
+            if not _type_ok(storage, spec.type, item):
+                return f"must hold {expected} values, got {item!r}"
+        return None
+    if not _type_ok(storage, spec.type, value):
+        return f"must be {expected}, got {value!r}"
+    return None
+
+
+_cache: dict[str, JoernSchema] = {}
+
+
+def _bundled() -> JoernSchema:
+    """Load the bundled schema once."""
+    schema = _cache.get(_BUNDLED)
+    if schema is None:
+        if sys.version_info >= (3, 9):
+            from importlib.resources import files
+
+            text = files(__package__).joinpath(_BUNDLED).read_text(encoding="utf-8")
+        else:  # pragma: no cover
+            from importlib.resources import read_text
+
+            text = read_text(__package__, _BUNDLED, encoding="utf-8")
+        schema = _cache[_BUNDLED] = JoernSchema._from_dict(json.loads(text))
+    return schema

@@ -1,0 +1,1727 @@
+{
+ "version": "4.0.655",
+ "nodes": {
+  "ANNOTATION": {
+   "ARGUMENT_INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "ARGUMENT_LABEL": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "ARGUMENT_NAME": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "ANNOTATION_LITERAL": {
+   "ARGUMENT_INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "ARGUMENT_LABEL": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "ARGUMENT_NAME": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "ANNOTATION_PARAMETER": {
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "ANNOTATION_PARAMETER_ASSIGN": {
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "ARRAY_INITIALIZER": {
+   "ARGUMENT_INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "ARGUMENT_LABEL": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "ARGUMENT_NAME": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "BINDING": {
+   "METHOD_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "SIGNATURE": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "BLOCK": {
+   "ARGUMENT_INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "ARGUMENT_LABEL": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "ARGUMENT_NAME": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "DYNAMIC_TYPE_HINT_FULL_NAME": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "POSSIBLE_TYPES": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "TYPE_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "CALL": {
+   "ARGUMENT_INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "ARGUMENT_LABEL": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "ARGUMENT_NAME": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "DISPATCH_TYPE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "DYNAMIC_TYPE_HINT_FULL_NAME": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "METHOD_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "POSSIBLE_TYPES": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "SIGNATURE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "STATIC_RECEIVER": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "TYPE_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "CLOSURE_BINDING": {
+   "CLOSURE_BINDING_ID": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "EVALUATION_STRATEGY": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "COMMENT": {
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "FILENAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "CONFIG_FILE": {
+   "CONTENT": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "CONTROL_STRUCTURE": {
+   "ARGUMENT_INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "ARGUMENT_LABEL": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "ARGUMENT_NAME": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "CONTROL_STRUCTURE_TYPE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "PARSER_TYPE_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "DEPENDENCY": {
+   "DEPENDENCY_GROUP_ID": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "VERSION": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "FIELD_IDENTIFIER": {
+   "ARGUMENT_INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "ARGUMENT_LABEL": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "ARGUMENT_NAME": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CANONICAL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "FILE": {
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "CONTENT": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "HASH": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "FINDING": {
+   "EVIDENCE_DESCRIPTION": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "evidence": {
+    "type": "ref",
+    "quantity": "multi"
+   },
+   "keyValuePairs": {
+    "type": "ref",
+    "quantity": "multi"
+   }
+  },
+  "IDENTIFIER": {
+   "ARGUMENT_INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "ARGUMENT_LABEL": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "ARGUMENT_NAME": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "DYNAMIC_TYPE_HINT_FULL_NAME": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "POSSIBLE_TYPES": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "TYPE_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "IMPORT": {
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "EXPLICIT_AS": {
+    "type": "bool",
+    "quantity": "option"
+   },
+   "IMPORTED_AS": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "IMPORTED_ENTITY": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "IS_EXPLICIT": {
+    "type": "bool",
+    "quantity": "option"
+   },
+   "IS_MODULE_IMPORT": {
+    "type": "bool",
+    "quantity": "option"
+   },
+   "IS_WILDCARD": {
+    "type": "bool",
+    "quantity": "option"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "JUMP_LABEL": {
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "PARSER_TYPE_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "JUMP_TARGET": {
+   "ARGUMENT_INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "PARSER_TYPE_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "KEY_VALUE_PAIR": {
+   "KEY": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "VALUE": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "LITERAL": {
+   "ARGUMENT_INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "ARGUMENT_LABEL": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "ARGUMENT_NAME": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "DYNAMIC_TYPE_HINT_FULL_NAME": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "POSSIBLE_TYPES": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "TYPE_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "LOCAL": {
+   "CLOSURE_BINDING_ID": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "DYNAMIC_TYPE_HINT_FULL_NAME": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "GENERIC_SIGNATURE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "POSSIBLE_TYPES": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "TYPE_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "MEMBER": {
+   "AST_PARENT_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "AST_PARENT_TYPE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "DYNAMIC_TYPE_HINT_FULL_NAME": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "GENERIC_SIGNATURE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "POSSIBLE_TYPES": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "TYPE_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "META_DATA": {
+   "HASH": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "LANGUAGE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OVERLAYS": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "ROOT": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "VERSION": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "METHOD": {
+   "AST_PARENT_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "AST_PARENT_TYPE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "COLUMN_NUMBER_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "FILENAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "GENERIC_SIGNATURE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "HASH": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "IS_EXTERNAL": {
+    "type": "bool",
+    "quantity": "one"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "LINE_NUMBER_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "SIGNATURE": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "METHOD_PARAMETER_IN": {
+   "CLOSURE_BINDING_ID": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "DYNAMIC_TYPE_HINT_FULL_NAME": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "EVALUATION_STRATEGY": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "IS_VARIADIC": {
+    "type": "bool",
+    "quantity": "one"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "POSSIBLE_TYPES": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "TYPE_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "METHOD_PARAMETER_OUT": {
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "EVALUATION_STRATEGY": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "IS_VARIADIC": {
+    "type": "bool",
+    "quantity": "one"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "TYPE_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "METHOD_REF": {
+   "ARGUMENT_INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "ARGUMENT_LABEL": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "ARGUMENT_NAME": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "DYNAMIC_TYPE_HINT_FULL_NAME": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "METHOD_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "POSSIBLE_TYPES": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "TYPE_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "METHOD_RETURN": {
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "DYNAMIC_TYPE_HINT_FULL_NAME": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "EVALUATION_STRATEGY": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "POSSIBLE_TYPES": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "TYPE_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "MODIFIER": {
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "MODIFIER_TYPE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "NAMESPACE": {
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "NAMESPACE_BLOCK": {
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "FILENAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "RETURN": {
+   "ARGUMENT_INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "ARGUMENT_LABEL": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "ARGUMENT_NAME": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "TAG": {
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "VALUE": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "TAG_NODE_PAIR": {
+   "node": {
+    "type": "ref",
+    "quantity": "one"
+   },
+   "tag": {
+    "type": "ref",
+    "quantity": "one"
+   }
+  },
+  "TEMPLATE_DOM": {
+   "ARGUMENT_INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "ARGUMENT_LABEL": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "ARGUMENT_NAME": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "TYPE": {
+   "FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "TYPE_DECL_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "TYPE_ARGUMENT": {
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "TYPE_DECL": {
+   "ALIAS_TYPE_FULL_NAME": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "AST_PARENT_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "AST_PARENT_TYPE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "FILENAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "GENERIC_SIGNATURE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "INHERITS_FROM_TYPE_FULL_NAME": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "IS_EXTERNAL": {
+    "type": "bool",
+    "quantity": "one"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "TYPE_PARAMETER": {
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   }
+  },
+  "TYPE_REF": {
+   "ARGUMENT_INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "ARGUMENT_LABEL": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "ARGUMENT_NAME": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "DYNAMIC_TYPE_HINT_FULL_NAME": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "POSSIBLE_TYPES": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "TYPE_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  },
+  "UNKNOWN": {
+   "ARGUMENT_INDEX": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "ARGUMENT_LABEL": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "ARGUMENT_NAME": {
+    "type": "string",
+    "quantity": "option"
+   },
+   "CODE": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "COLUMN_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "CONTAINED_REF": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "DYNAMIC_TYPE_HINT_FULL_NAME": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "LINE_NUMBER": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "OFFSET_END": {
+    "type": "int",
+    "quantity": "option"
+   },
+   "ORDER": {
+    "type": "int",
+    "quantity": "one"
+   },
+   "PARSER_TYPE_NAME": {
+    "type": "string",
+    "quantity": "one"
+   },
+   "POSSIBLE_TYPES": {
+    "type": "string",
+    "quantity": "multi"
+   },
+   "TYPE_FULL_NAME": {
+    "type": "string",
+    "quantity": "one"
+   }
+  }
+ },
+ "edges": {
+  "ALIAS_OF": {
+   "property": null
+  },
+  "ARGUMENT": {
+   "property": null
+  },
+  "AST": {
+   "property": null
+  },
+  "BINDS": {
+   "property": null
+  },
+  "BINDS_TO": {
+   "property": null
+  },
+  "CALL": {
+   "property": null
+  },
+  "CAPTURE": {
+   "property": null
+  },
+  "CAPTURED_BY": {
+   "property": null
+  },
+  "CATCH_BODY": {
+   "property": null
+  },
+  "CDG": {
+   "property": null
+  },
+  "CFG": {
+   "property": null
+  },
+  "CONDITION": {
+   "property": null
+  },
+  "CONTAINS": {
+   "property": null
+  },
+  "DOMINATE": {
+   "property": null
+  },
+  "DO_BODY": {
+   "property": null
+  },
+  "EVAL_TYPE": {
+   "property": null
+  },
+  "FALSE_BODY": {
+   "property": null
+  },
+  "FINALLY_BODY": {
+   "property": null
+  },
+  "FOR_BODY": {
+   "property": null
+  },
+  "FOR_INIT": {
+   "property": null
+  },
+  "FOR_UPDATE": {
+   "property": null
+  },
+  "IMPORTS": {
+   "property": null
+  },
+  "INHERITS_FROM": {
+   "property": null
+  },
+  "IS_CALL_FOR_IMPORT": {
+   "property": null
+  },
+  "JUMP_ARGUMENT": {
+   "property": null
+  },
+  "PARAMETER_LINK": {
+   "property": null
+  },
+  "POST_DOMINATE": {
+   "property": null
+  },
+  "REACHING_DEF": {
+   "property": "VARIABLE"
+  },
+  "RECEIVER": {
+   "property": null
+  },
+  "REF": {
+   "property": null
+  },
+  "SOURCE_FILE": {
+   "property": null
+  },
+  "TAGGED_BY": {
+   "property": null
+  },
+  "TRUE_BODY": {
+   "property": null
+  },
+  "TRY_BODY": {
+   "property": null
+  }
+ },
+ "defaults": {
+  "ARGUMENT_INDEX": -1,
+  "AST_PARENT_FULL_NAME": "<empty>",
+  "AST_PARENT_TYPE": "<empty>",
+  "CANONICAL_NAME": "<empty>",
+  "CODE": "<empty>",
+  "CONTAINED_REF": "<empty>",
+  "CONTENT": "<empty>",
+  "CONTROL_STRUCTURE_TYPE": "<empty>",
+  "DISPATCH_TYPE": "<empty>",
+  "EVALUATION_STRATEGY": "<empty>",
+  "FILENAME": "<empty>",
+  "FULL_NAME": "<empty>",
+  "GENERIC_SIGNATURE": "<empty>",
+  "INDEX": -2,
+  "IS_EXTERNAL": false,
+  "IS_VARIADIC": false,
+  "KEY": "<empty>",
+  "LANGUAGE": "<empty>",
+  "METHOD_FULL_NAME": "<empty>",
+  "MODIFIER_TYPE": "<empty>",
+  "NAME": "<empty>",
+  "ORDER": -1,
+  "PARSER_TYPE_NAME": "<empty>",
+  "ROOT": "<empty>",
+  "SIGNATURE": "",
+  "TYPE_DECL_FULL_NAME": "<empty>",
+  "TYPE_FULL_NAME": "<empty>",
+  "VALUE": "",
+  "VARIABLE": "<empty>",
+  "VERSION": "<empty>"
+ }
+}

@@ -37,7 +37,7 @@ Module layout: `src/cpg2py/_formats/` holds `__init__.py` (`GraphFormat`, `detec
   - **Behavior:** loads the schema file shipped in the package, read with `importlib.resources`; the result is cached.
   - **Output:** the schema of Joern 4.0.655.
 - **`from_json(path: Path) -> JoernSchema`** (class method)
-  - **Behavior:** loads a schema file written by the schema dump script in the layout `{"nodes": {LABEL: {PROP: {"type", "quantity"}}}, "edges": {LABEL: {"property": name | null}}, "defaults": {PROP: value}}`.
+  - **Behavior:** loads a schema file written by the schema dump script in the layout `{"version": str, "nodes": {LABEL: {PROP: {"type", "quantity"}}}, "edges": {LABEL: {"property": name | null}}, "defaults": {PROP: value}}`.
   - **Errors:** `SchemaError` when a key is missing or a type or quantity name is unknown.
 - **`kind(label: str) -> int`**
   - **Output:** the position of `label` in `node_labels`.
@@ -59,8 +59,8 @@ Module layout: `src/cpg2py/_formats/` holds `__init__.py` (`GraphFormat`, `detec
 - **`write(path: Path) -> dict[str, str]`**
   - **Behavior:**
     1. Assigns positions: groups nodes by the kind of their `label`; a node whose identifier parses as `kind << 32 | seq` with that kind keeps `seq`; the other nodes of the kind take the positions after the largest kept one, in storage order. The node count of a kind is its largest position plus one; positions without a node are its deleted positions.
-    2. Writes one property entry per (node label, property) that at least one node holds: a count array of node count + 1 entries (the last `0`), and a value array of exactly the counted values in position order. A string value goes through the string pool, a reference value becomes the 64-bit identifier of its target. A `Quantity.ONE` property a node lacks is written as the schema default.
-    3. Writes, per (node label, edge type, direction) that at least one edge uses, a count array and a neighbor array: the outgoing entry of each source lists its edges in storage order, the incoming entry of each target lists the edges whose target it is, ordered by source position and then by storage order. An edge type with an edge property writes its value array in the same order, `"<empty>"` for an edge without the property.
+    2. Writes one property entry per (node label, property) that at least one node holds with at least one value, and per `Quantity.ONE` property with a schema default of each node label that has a node: a count array of node count + 1 entries (the last `0`), and a value array of exactly the counted values in position order. A string value goes through the string pool, a reference value becomes the 64-bit identifier of its target. A `Quantity.ONE` property a node lacks is written as the schema default.
+    3. Writes, per (node label, edge type, direction) that at least one edge uses, a count array and a neighbor array: the outgoing entry of each source lists its edges in storage order, the incoming entry of each target lists the edges whose target it is, ordered by the 64-bit identifier `kind << 32 | seq` of the source and then by storage order. An edge type with an edge property writes its value array in the same order, `"<empty>"` for an edge without the property.
     4. Writes the string pool, then the manifest with `version` `0`, the 8-byte offset of the manifest after `FLT GRPH`, into a temporary file in the target directory, and renames it onto `path`.
   - **Input:** `path`, the target file.
   - **Output:** the map from each node identifier that changed to its new identifier.
@@ -69,7 +69,7 @@ Module layout: `src/cpg2py/_formats/` holds `__init__.py` (`GraphFormat`, `detec
 ## Function Specifications
 
 - **`detect_format(path: Path) -> GraphFormat`** (`cpg2py._formats`) — Responsibility: names the graph file format of a path.
-  - **Behavior:** for a folder: `PHPJOERN_CSV` when it holds `nodes.csv` and `rels.csv`; `NEO4JCSV` when it holds a file named `nodes_<label>_header.csv`; otherwise the format of its only file named `export.xml` or `export.json`. For a file, by its first bytes: `FLT GRPH` → `FLATGRAPH`; `H:2,` → `OVERFLOWDB`; `<` after optional whitespace and a `<graphml` element within the first 4096 bytes → `GRAPHML`; `{` after optional whitespace with `"tinker:graph"` within the first 4096 bytes → `GRAPHSON`, otherwise `JSON`.
+  - **Behavior:** for a folder: `PHPJOERN_CSV` when it holds `nodes.csv` and `rels.csv`; `NEO4JCSV` when it holds a file named `nodes_<label>_header.csv`; otherwise the format of its only file named `export.xml` or `export.json`. For a file, by its first bytes: `FLT GRPH` → `FLATGRAPH`; `H:2,` → `OVERFLOWDB`; `<` after optional whitespace and a `<graphml` element within the first 4096 bytes → `GRAPHML`; `{` after optional whitespace with `"tinker:graph"` within the first or the last 4096 bytes → `GRAPHSON`, otherwise `JSON`; Joern writes the `"@type": "tinker:graph"` member after the `"@value"` member, at the end of the file.
   - **Input:** `path`, a file or folder.
   - **Output:** the format.
   - **Errors:** `FormatError` when no rule matches; `OSError` when the path cannot be read.
@@ -119,4 +119,6 @@ except FormatError as error:
 
 - Which source and target node labels does Joern allow for each edge type? The schema dump holds no such list, so `JoernSchema.check` accepts every pair and Joern decides at load time.
 - Does Joern load a file whose deleted positions hold no value for a `Quantity.ONE` property? The writer gives absent positions no count, which the round-trip test with removed nodes checks.
+- A flatgraph count of `0` cannot tell an empty list from a missing property. The reader gives every node of a property entry of a `Quantity.MULTI` property a list, so a node that lacks such a property while another node of its label holds it reads back from a written file with an empty list, and an empty list that no node of its label extends reads back as a missing property.
+- A flatgraph file holds no edge keys: the reader numbers parallel edges from `0` in neighbor order, so an edge whose edge key exceeds the number of earlier parallel edges, as after removing the edge with key `0`, reads back from a written file with a smaller edge key, and `write` reports no edge key change.
 - Performance risk: every reader holds the whole file in memory while it decodes; the advocate-management `cpg.bin` (44 432 nodes, 392 981 edges) is the measured case.

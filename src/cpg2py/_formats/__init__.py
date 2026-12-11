@@ -1,0 +1,103 @@
+"""Graph file formats: detection, readers, the Joern schema and the
+flatgraph writer."""
+
+from __future__ import annotations
+
+import enum
+from pathlib import Path
+from typing import Callable
+
+from .._abc.base import GraphBase
+from .._exceptions import FormatError
+from . import flatgraph
+from .schema import JoernSchema, PropertySpec, PropertyType, Quantity
+
+_PROBE = 4096
+
+
+class GraphFormat(str, enum.Enum):
+    """One graph file format."""
+
+    FLATGRAPH = "flatgraph"
+    OVERFLOWDB = "overflowdb"
+    NEO4JCSV = "neo4jcsv"
+    GRAPHML = "graphml"
+    GRAPHSON = "graphson"
+    JSON = "json"
+    PHPJOERN_CSV = "csv"
+
+
+_Reader = Callable[[Path, JoernSchema], GraphBase]
+
+_READERS: dict[GraphFormat, _Reader] = {
+    GraphFormat.FLATGRAPH: flatgraph.read,
+}
+
+
+def detect_format(path: Path) -> GraphFormat:
+    """Name the graph file format of a file or folder.
+
+    Raises:
+        FormatError: If no rule matches.
+        OSError: If the path cannot be read.
+    """
+    path = Path(path)
+    if path.is_dir():
+        return _detect_folder(path)
+    with open(path, "rb") as file:
+        head = file.read(_PROBE)
+        file.seek(0, 2)
+        size = file.tell()
+        file.seek(max(size - _PROBE, 0))
+        tail = file.read()
+    if head.startswith(flatgraph.MAGIC):
+        return GraphFormat.FLATGRAPH
+    if head.startswith(b"H:2,"):
+        return GraphFormat.OVERFLOWDB
+    text = head.lstrip()
+    if text.startswith(b"<") and b"<graphml" in head:
+        return GraphFormat.GRAPHML
+    if text.startswith(b"{"):
+        tinker = b'"tinker:graph"'
+        if tinker in head or tinker in tail:
+            return GraphFormat.GRAPHSON
+        return GraphFormat.JSON
+    raise FormatError(str(path), "matches no graph file format")
+
+
+def _detect_folder(path: Path) -> GraphFormat:
+    if (path / "nodes.csv").is_file() and (path / "rels.csv").is_file():
+        return GraphFormat.PHPJOERN_CSV
+    if any(path.glob("nodes_*_header.csv")):
+        return GraphFormat.NEO4JCSV
+    found = [p for p in (path / "export.xml", path / "export.json") if p.is_file()]
+    if len(found) == 1:
+        return detect_format(found[0])
+    raise FormatError(str(path), "folder matches no graph file format")
+
+
+def read_graph(path: Path, fmt: GraphFormat, schema: JoernSchema) -> GraphBase:
+    """Run the reader of fmt on path.
+
+    Raises:
+        FormatError: If fmt has no reader here (JSON and phpjoern CSV go
+            through Storage.load_json and cpg_graph), or the file breaks
+            the layout of its format.
+        OSError: If the file cannot be read.
+    """
+    reader = _READERS.get(GraphFormat(fmt))
+    if reader is None:
+        raise FormatError(str(path), f"no reader for format '{fmt.value}'")
+    return reader(Path(path), schema)
+
+
+__all__ = [
+    "FormatError",
+    "GraphFormat",
+    "JoernSchema",
+    "PropertySpec",
+    "PropertyType",
+    "Quantity",
+    "detect_format",
+    "read_graph",
+]
