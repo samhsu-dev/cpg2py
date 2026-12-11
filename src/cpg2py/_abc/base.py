@@ -6,6 +6,7 @@ from array import array
 from collections import deque
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from itertools import repeat
 from typing import Any
 
 _NO_KEY = -1
@@ -53,16 +54,17 @@ def _key_tuples(
     count: int, cols: Mapping[str, Mapping[int, Any]]
 ) -> list[tuple[str, ...]]:
     """Return the property key tuple of each index, shared if equal."""
-    held: dict[int, list[str]] = {}
-    for key, col in cols.items():
+    # Bit b of the mask of an index marks the b-th key of cols.
+    mask = [0] * count
+    for bit, col in enumerate(cols.values()):
+        flag = 1 << bit
         for idx in col:
-            held.setdefault(idx, []).append(key)
-    shared: dict[tuple[str, ...], tuple[str, ...]] = {}
-    result: list[tuple[str, ...]] = [()] * count
-    for idx, keys in held.items():
-        tup = tuple(keys)
-        result[idx] = shared.setdefault(tup, tup)
-    return result
+            mask[idx] |= flag
+    names = list(cols)
+    shared = {
+        m: tuple(name for b, name in enumerate(names) if m >> b & 1) for m in set(mask)
+    }
+    return list(map(shared.__getitem__, mask))
 
 
 def _prefix_sums(counts: list[int]) -> array[int]:
@@ -86,17 +88,18 @@ class GraphBuilder:
         self.__src = array("q")
         self.__dst = array("q")
         self.__typ = array("H")
-        self.__key = array("q")
+        # Edge key of each edge add_edge was given a key for.
+        self.__key: dict[int, int] = {}
         self.__types: list[str] = []
         self.__type_index: dict[str, int] = {}
         self.__edge_cols: dict[str, dict[int, Any]] = {}
         self.__has_keys = False
-        # Supplied incoming orders: the source node index of each named
-        # edge, and the target, end in __in_src and edge type of each
-        # add_in_edges call.
-        self.__in_src = array("q")
-        self.__in_runs = array("q")
-        self.__in_types: list[str] = []
+        # Supplied incoming orders, per named edge type: the source node
+        # indices, target node indices and positions of its named edges,
+        # where the position counts named edges in call and source
+        # order.
+        self.__in: dict[str, tuple[array[int], array[int], array[int]]] = {}
+        self.__in_count = 0
 
     def add_node(self, nid: str, props: Mapping[str, Any]) -> int:
         """Add a node, or merge props into the node with that id.
@@ -139,16 +142,15 @@ class GraphBuilder:
         self.__src.append(sidx)
         self.__dst.append(didx)
         self.__typ.append(tidx)
-        if key is None:
-            self.__key.append(_NO_KEY)
-        else:
-            self.__key.append(key)
+        if key is not None:
+            self.__key[eidx] = key
             self.__has_keys = True
-        for name, value in props.items():
-            col = self.__edge_cols.get(name)
-            if col is None:
-                col = self.__edge_cols[name] = {}
-            col[eidx] = value
+        if props:
+            for name, value in props.items():
+                col = self.__edge_cols.get(name)
+                if col is None:
+                    col = self.__edge_cols[name] = {}
+                col[eidx] = value
 
     def add_in_edges(self, dst: str, etype: str, srcs: Iterable[str]) -> None:
         """Record that the next incoming edges of dst are edges of
@@ -159,12 +161,19 @@ class GraphBuilder:
                 is recorded then.
         """
         didx = self.__index[dst]
-        sources = [self.__index[s] for s in srcs]
+        index = self.__index
+        sources = [index[s] for s in srcs]
         if not sources:
             return
-        self.__in_src.extend(sources)
-        self.__in_runs.extend((didx, len(self.__in_src)))
-        self.__in_types.append(etype)
+        named = self.__in.get(etype)
+        if named is None:
+            named = self.__in[etype] = (array("q"), array("q"), array("q"))
+        in_src, in_dst, in_pos = named
+        count, start = len(sources), self.__in_count
+        stop = self.__in_count = start + count
+        in_src.extend(sources)
+        in_dst.extend(repeat(didx, count))
+        in_pos.extend(range(start, stop))
 
     def freeze(self) -> GraphBase:
         """Create the GraphBase; the builder is not used afterwards.
@@ -176,11 +185,12 @@ class GraphBuilder:
                 type than the target has.
         """
         nodes, edges = len(self.__ids), len(self.__src)
+        src, dst, typ = self.__src, self.__dst, self.__typ
         out_counts = [0] * nodes
         in_counts = [0] * nodes
-        for s in self.__src:
+        for s in src:
             out_counts[s] += 1
-        for d in self.__dst:
+        for d in dst:
             in_counts[d] += 1
         out_off = _prefix_sums(out_counts)
         in_off = _prefix_sums(in_counts)
@@ -188,29 +198,36 @@ class GraphBuilder:
         # Stable counting sort by source: new edge index of each edge.
         new_of = array("q", [0]) * edges
         fill = list(out_off[:nodes])
-        for old, s in enumerate(self.__src):
+        for old, s in enumerate(src):
             new_of[old] = fill[s]
             fill[s] += 1
         old_of = array("q", [0]) * edges
         for old, new in enumerate(new_of):
             old_of[new] = old
 
-        out_dst = array("q", (self.__dst[o] for o in old_of))
-        out_typ = array("H", (self.__typ[o] for o in old_of))
+        out_dst = array("q", map(dst.__getitem__, old_of))
+        out_typ = array("H", map(typ.__getitem__, old_of))
         out_key = array("I", [0]) * edges
-        for node in range(nodes):
-            self.__assign_keys(
-                out_off[node], out_off[node + 1], old_of, out_dst, out_typ, out_key
-            )
+        if self.__has_keys:
+            for node in range(nodes):
+                self.__assign_keys(
+                    out_off[node], out_off[node + 1], old_of, out_dst, out_typ, out_key
+                )
+        order: Iterable[int] = range(edges)
+        if self.__in or not self.__has_keys:
+            out_src = array("q", map(src.__getitem__, old_of))
+            order = self.__match(out_src, out_dst, out_typ, out_key)
+            del out_src
 
-        # Stable counting sort by target over the new edge order.
+        # Stable counting sort by target, over the edges add_in_edges
+        # names followed by the others in edge index order.
         in_edge = array("q", [0]) * edges
         fill = list(in_off[:nodes])
-        for new, d in enumerate(out_dst):
+        for new in order:
+            d = out_dst[new]
             in_edge[fill[d]] = new
             fill[d] += 1
-        if self.__in_runs:
-            self.__order_in_edges(in_off, in_edge, old_of, out_typ)
+        del order
 
         edge_cols = {
             name: {new_of[old]: value for old, value in col.items()}
@@ -232,62 +249,91 @@ class GraphBuilder:
             edge_cols=edge_cols,
         )
 
-    def __order_in_edges(
+    def __match(
         self,
-        in_off: array[int],
-        in_edge: array[int],
-        old_of: array[int],
+        out_src: array[int],
+        out_dst: array[int],
         out_typ: array[int],
-    ) -> None:
-        """Put the edges add_in_edges named first in each incoming
-        slice, in call and source order; the others keep edge index
-        order after them."""
-        runs, src, in_src = self.__in_runs, self.__src, self.__in_src
-        # A source index and an edge type index form the key
-        # source * ntypes + edge type; edge type -1 is a type no edge
-        # has.
-        ntypes = len(self.__types)
-        by_node: dict[int, list[tuple[int, int, int]]] = {}
-        start = 0
-        for r, etype in enumerate(self.__in_types):
-            node, end = runs[2 * r], runs[2 * r + 1]
-            typ = self.__type_index.get(etype, -1)
-            by_node.setdefault(node, []).append((typ, start, end))
-            start = end
-        for node, node_runs in by_node.items():
-            lo, hi = in_off[node], in_off[node + 1]
-            edges = in_edge[lo:hi]
-            # Key -> its edges, in edge index order.
-            queues: dict[int, deque[int]] = {}
-            for e in edges:
-                key = src[old_of[e]] * ntypes + out_typ[e]
-                queue = queues.get(key)
-                if queue is None:
-                    queues[key] = deque((e,))
-                else:
-                    queue.append(e)
-            named: set[int] = set()
-            at = lo
-            for typ, first, end in node_runs:
-                for i in range(first, end):
-                    queue = queues.get(in_src[i] * ntypes + typ) if typ >= 0 else None
-                    if not queue:
-                        raise ValueError(
-                            f"add_in_edges names more edges from"
-                            f" '{self.__ids[in_src[i]]}' to"
-                            f" '{self.__ids[node]}' of the named edge type"
-                            " than the base layer holds"
-                        )
-                    e = queue.popleft()
-                    named.add(e)
-                    in_edge[at] = e
-                    at += 1
-            if at == hi:
-                continue
-            for e in edges:
-                if e not in named:
-                    in_edge[at] = e
-                    at += 1
+        out_key: array[int],
+    ) -> list[int]:
+        """Return the edge indices add_in_edges names, in call and
+        source order, followed by the other edge indices in edge index
+        order; the k-th naming of a source, target and edge type takes
+        the k-th such edge in edge index order.
+
+        Without recorded edge keys, also give the k-th edge of each
+        source, target and edge type, from 0, the edge key k. Works one
+        edge type at a time, so the lookup tables hold the edges of one
+        edge type.
+        """
+        nodes = len(self.__ids)
+        # Edge indices of each edge type, in edge index order.
+        by_type: list[array[int]] = [array("q") for _ in self.__types]
+        appends = [group.append for group in by_type]
+        for e, t in enumerate(out_typ):
+            appends[t](e)
+        named = [0] * self.__in_count
+        rest: list[int] = []
+        # Position, source and target of the first named edge with no
+        # matching edge.
+        missing = (self.__in_count, 0, 0)
+        for etype, group in zip(self.__types, by_type):
+            # Source and target form the key source * nodes + target.
+            keys = [out_src[e] * nodes + out_dst[e] for e in group]
+            # Edges of one key share their source, so the counting sort
+            # by source keeps their addition order.
+            first = dict(zip(reversed(keys), reversed(group)))
+            # Key of parallel edges -> its other edges, in edge index
+            # order.
+            later: dict[int, deque[int]] = {}
+            if len(first) < len(keys):
+                for key, e in zip(keys, group):
+                    if first[key] != e:
+                        queue = later.get(key)
+                        if queue is None:
+                            later[key] = queue = deque()
+                        queue.append(e)
+                if not self.__has_keys:
+                    for queue in later.values():
+                        for k, e in enumerate(queue, 1):
+                            out_key[e] = k
+            del keys
+            named_edges = self.__in.get(etype)
+            if named_edges is not None:
+                in_src, in_dst, in_pos = named_edges
+                found = list(
+                    map(
+                        first.pop,
+                        [s * nodes + d for s, d in zip(in_src, in_dst)],
+                        repeat(-1, len(in_src)),
+                    )
+                )
+                if -1 in found:
+                    for i, e in enumerate(found):
+                        if e >= 0:
+                            continue
+                        queue = later.get(in_src[i] * nodes + in_dst[i])
+                        if queue:
+                            found[i] = queue.popleft()
+                        elif in_pos[i] < missing[0]:
+                            missing = (in_pos[i], in_src[i], in_dst[i])
+                deque(map(named.__setitem__, in_pos, found), maxlen=0)
+            rest.extend(first.values())
+            for queue in later.values():
+                rest.extend(queue)
+        for etype, (in_src, in_dst, in_pos) in self.__in.items():
+            if etype not in self.__type_index and in_pos[0] < missing[0]:
+                missing = (in_pos[0], in_src[0], in_dst[0])
+        if missing[0] < self.__in_count:
+            raise ValueError(
+                f"add_in_edges names more edges from"
+                f" '{self.__ids[missing[1]]}' to"
+                f" '{self.__ids[missing[2]]}' of the named"
+                " edge type than the base layer holds"
+            )
+        rest.sort()
+        named.extend(rest)
+        return named
 
     def __assign_keys(
         self,
@@ -298,18 +344,12 @@ class GraphBuilder:
         out_typ: array[int],
         out_key: array[int],
     ) -> None:
-        """Give the edges of one outgoing slice their edge keys."""
-        if not self.__has_keys:
-            counts: dict[tuple[int, int], int] = {}
-            for e in range(start, stop):
-                pair = (out_dst[e], out_typ[e])
-                out_key[e] = counts.get(pair, 0)
-                counts[pair] = out_key[e] + 1
-            return
+        """Give the edges of one outgoing slice their edge keys, some
+        of which add_edge recorded."""
         held: dict[tuple[int, int], set[int]] = {}
         for e in range(start, stop):
             used = held.setdefault((out_dst[e], out_typ[e]), set())
-            key = self.__key[old_of[e]]
+            key = self.__key.get(old_of[e], _NO_KEY)
             if key == _NO_KEY:
                 key = 0
                 while key in used:
