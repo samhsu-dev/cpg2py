@@ -1,6 +1,6 @@
 # Graph File Format Design
 
-[Format detection](glossary-formats.md#format-detection), the readers of every [graph file format](glossary-formats.md#graph-file-format), the [Joern schema](glossary-formats.md#joern-schema) and the flatgraph writer. File layouts and their mapping to a storage: [model.md](model.md) Cross-Structure Contracts. The storage they fill and read: [design-storage.md](design-storage.md).
+[Format detection](glossary-formats.md#format-detection), the readers of every [graph file format](glossary-formats.md#graph-file-format), the [Joern schema](glossary-formats.md#joern-schema) and the flatgraph writer. File layouts and their mapping to a storage: [model.md](model.md) Cross-Structure Contracts. The storage they fill and read: [design-storage.md](design-storage.md); the `GraphBuilder` the readers fill: [design-storage-base-layer.md](design-storage-base-layer.md).
 
 ## Design Overview
 

@@ -1,6 +1,6 @@
 # cpg2py Implementation Notes
 
-Paired designs: [design-storage.md](design-storage.md), [design-formats.md](design-formats.md), [design-querier.md](design-querier.md), [design-cpg.md](design-cpg.md), [design-joern.md](design-joern.md).
+Paired designs: [design-storage.md](design-storage.md), [design-storage-base-layer.md](design-storage-base-layer.md), [design-formats.md](design-formats.md), [design-querier.md](design-querier.md), [design-cpg.md](design-cpg.md), [design-joern.md](design-joern.md).
 
 ## APIs
 
