@@ -1,5 +1,5 @@
-"""Tests of the codecs of OverflowDB files (cpg2py._formats._lzf and
-_msgpack).
+"""Tests of the codecs of OverflowDB files (cpg2py._formats._lzf,
+_msgpack and _mvstore).
 
 test_lzf_expand_literal_and_back_reference:
     A literal run copies bytes; a back reference copies earlier
@@ -16,18 +16,43 @@ test_msgpack_value_reads_values_in_sequence:
 test_msgpack_value_broken_data_raises_format_error:
     Truncated data, an extension type, a non-UTF-8 string and a
     container map key are rejected.
+test_mvstore_object_value_decodes_each_tag:
+    Every object data type tag OverflowDB maps use decodes to its
+    value, strings with one- to three-byte code units.
+test_mvstore_object_value_broken_data_raises_format_error:
+    An unused tag, an array of another class and truncated data are
+    rejected.
+test_mvstore_read_map_walks_inner_and_compressed_pages:
+    A map whose root is an inner page yields the entries of its plain,
+    LZF and Deflate leaf pages in key order; a missing or empty map
+    yields nothing.
+test_mvstore_reads_newest_complete_chunk:
+    The meta map comes from the complete chunk with the highest
+    version; a chunk with another footer, a misplaced header or an
+    unreadable header is skipped, and pages of older chunks stay
+    readable.
+test_mvstore_broken_file_raises_format_error:
+    No file header, no complete chunk, a page failing its check value,
+    a page of another map, a page whose type differs from its position,
+    a position naming no chunk, a page length past the file and a
+    broken Deflate stream are rejected.
+test_mvstore_reads_joern_sample:
+    The meta map of the Joern 2.0.448 sample names its four maps, and
+    stringToIntMappings maps each string to its index.
 """
 
 from __future__ import annotations
 
 import struct
-from typing import Any
+from pathlib import Path
+from typing import Any, Callable
 
 import pytest
 
 from cpg2py._exceptions import FormatError
 from cpg2py._formats import _lzf
 from cpg2py._formats._msgpack import Unpacker
+from cpg2py._formats._mvstore import Buffer, MVStore, object_value, string_value
 
 
 @pytest.mark.parametrize(
@@ -126,3 +151,173 @@ def test_msgpack_value_broken_data_raises_format_error(
 ) -> None:
     with pytest.raises(FormatError, match=message):
         Unpacker(data).value()
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        (b"\x40", 0),
+        (b"\x4f", 15),
+        (b"\x50", 0),
+        (b"\x57", 7),
+        (b"\x04\x90\x01", 144),
+        (b"\x05\x2a", 42),
+        (b"\x21\x05", -5),
+        (b"\x23\x05", -5),
+        (b"\x22" + struct.pack(">i", -7), -7),
+        (b"\x24" + struct.pack(">q", 1 << 40), 1 << 40),
+        (b"\x5bxyz", "xyz"),
+        (b"\x0b\x02ab", "ab"),
+        (b"\x5a\xc3\xa9\xe2\x82\xac", "é€"),
+        (b"\x6a\x01\x02", b"\x01\x02"),
+        (b"\x0e\x01\x02\x01\x02", b"\x01\x02"),
+        (b"\x00", None),
+        (b"\x01", False),
+        (b"\x20", True),
+    ],
+)
+def test_mvstore_object_value_decodes_each_tag(data: bytes, expected: Any) -> None:
+    buf = Buffer(data)
+
+    assert object_value(buf) == expected
+    assert buf.at == len(data)
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        (b"\x07", "type tag 7"),
+        (b"\x0e\x02", "class id 2"),
+        (b"\x5bx", "ends inside"),
+        (b"\x04\x80", "ends inside"),
+    ],
+)
+def test_mvstore_object_value_broken_data_raises_format_error(
+    data: bytes, message: str
+) -> None:
+    with pytest.raises(FormatError, match=message):
+        object_value(Buffer(data))
+
+
+def _leaf(odb: Any, keys: range, value: str) -> bytes:
+    body = b"".join(odb.long(k) for k in keys)
+    return body + b"".join(odb.string(value) for _ in keys)
+
+
+def test_mvstore_read_map_walks_inner_and_compressed_pages(odb: Any) -> None:
+    chunk = odb.Chunk(1, 2)
+    plain = chunk.page(5, 3, _leaf(odb, range(3), "plain"))
+    lzf = chunk.page(5, 3, _leaf(odb, range(3, 6), "a" * 15), compress="lzf")
+    deflate = chunk.page(5, 2, _leaf(odb, range(6, 8), "d" * 15), compress="deflate")
+    inner = chunk.page(5, 2, odb.long(3) + odb.long(6), [plain, lzf, deflate])
+    empty = chunk.page(6, 0, b"")
+    root = chunk.meta({"m": (5, inner), "e": (6, empty), "z": (7, 0)})
+    store = MVStore(odb.file([(2, chunk.encode(1, root))]))
+
+    found = list(store.read_map("m", object_value, object_value))
+
+    assert [k for k, _ in found] == list(range(8))
+    assert [v for _, v in found] == ["plain"] * 3 + ["a" * 15] * 3 + ["d" * 15] * 2
+    assert list(store.read_map("e", object_value, object_value)) == []
+    assert list(store.read_map("z", object_value, object_value)) == []
+    assert list(store.read_map("absent", object_value, object_value)) == []
+
+
+def test_mvstore_reads_newest_complete_chunk(odb: Any) -> None:
+    old = odb.Chunk(1, 2)
+    kept = old.page(4, 1, odb.long(1) + odb.string("kept"))
+    replaced = old.page(5, 1, odb.long(1) + odb.string("old"))
+    old_root = old.meta({"k": (4, kept), "m": (5, replaced)})
+    new = odb.Chunk(2, 3)
+    newer = new.page(5, 1, odb.long(1) + odb.string("new"))
+    new_root = new.meta({"k": (4, kept), "m": (5, newer)})
+    broken = odb.Chunk(3, 4)
+    broken_root = broken.meta({})
+    misplaced = odb.Chunk(4, 9)
+    misplaced_root = misplaced.meta({})
+    garbage = b"chunk:1,block:zz\n" + bytes(4096 - 17)
+    data = odb.file(
+        [
+            (2, old.encode(1, old_root)),
+            (3, new.encode(2, new_root)),
+            (4, broken.encode(3, broken_root, footer_version=9)),
+            (5, misplaced.encode(4, misplaced_root)),
+            (6, garbage),
+        ]
+    )
+
+    store = MVStore(data)
+
+    assert set(store.chunks) == {1, 2}
+    assert list(store.read_map("m", object_value, object_value)) == [(1, "new")]
+    assert list(store.read_map("k", object_value, object_value)) == [(1, "kept")]
+
+
+def _patched(odb: Any, change: Callable[[Any], int], at: int, raw: bytes) -> bytes:
+    """A file whose meta root is change(chunk), with raw written at
+    offset at of the page area."""
+    chunk = odb.Chunk(1, 2)
+    root = change(chunk)
+    data = bytearray(odb.file([(2, chunk.encode(1, root))]))
+    start = 2 * 4096 + 256 + at
+    data[start : start + len(raw)] = raw
+    return bytes(data)
+
+
+def _meta(chunk: Any) -> int:
+    return int(chunk.meta({}))
+
+
+@pytest.mark.parametrize(
+    ("make", "message"),
+    [
+        (lambda odb: b"XYZ", "no MVStore file header"),
+        (lambda odb: odb.file([]), "no complete chunk"),
+        (lambda odb: _patched(odb, _meta, 4, b"\x00\x00"), "check value"),
+        (
+            lambda odb: _patched(odb, lambda c: c.page(3, 0, b""), 0, b""),
+            "another map",
+        ),
+        (
+            lambda odb: _patched(odb, lambda c: _meta(c) | 1, 0, b""),
+            "type differs",
+        ),
+        (
+            lambda odb: _patched(odb, lambda c: 9 << 38 | 256 << 6, 0, b""),
+            "names no chunk",
+        ),
+        (
+            lambda odb: _patched(odb, _meta, 0, struct.pack(">i", 1 << 20)),
+            "has length",
+        ),
+        (
+            lambda odb: _patched(
+                odb, lambda c: c.page(0, 0, b"a" * 100, compress="deflate"), 10, b"xx"
+            ),
+            "header",
+        ),
+    ],
+)
+def test_mvstore_broken_file_raises_format_error(
+    odb: Any, make: Callable[[Any], bytes], message: str
+) -> None:
+    with pytest.raises(FormatError, match=message):
+        MVStore(make(odb))
+
+
+def test_mvstore_reads_joern_sample(tiny_odb_partial: Path) -> None:
+    store = MVStore(tiny_odb_partial.read_bytes())
+
+    names = {k: v for k, v in store.meta.items() if k.startswith("name.")}
+    strings = dict(store.read_map("stringToIntMappings", object_value, object_value))
+
+    assert names == {
+        "name.metadata": "1",
+        "name.nodes": "2",
+        "name.stringToIntMappings": "3",
+        "name.index_FULL_NAME": "4",
+    }
+    assert strings["META_DATA"] == 1
+    assert strings["NAMESPACE_BLOCK"] == 5
+    assert sorted(strings.values()) == list(range(1, 15))
+    assert string_value(Buffer(b"\x02hi")) == "hi"

@@ -1,28 +1,33 @@
-"""A read-only decoder of H2 MVStore files, as OverflowDB writes them.
+"""A read-only decoder of H2 MVStore files (file format 1, as H2
+1.4.200 writes them for OverflowDB).
 
-Layout (H2 MVStore file format 1):
+Layout:
 
-- Two file header blocks of ``BLOCK`` bytes, each a text line
-  ``H:2,block:<hex>,blockSize:1000,chunk:<hex>,...,version:<hex>``
-  naming the block of the newest chunk.
-- Chunks, each starting with a text chunk header
-  ``chunk:<hex>,block:<hex>,len:<hex>,...,root:<hex>,version:<hex>``
-  whose ``root`` is the page position of the root page of the meta map.
-- Pages inside a chunk. A page position packs the chunk id (bits 38
-  and up), the byte offset in the chunk (bits 6 to 37), a length code
-  (bits 1 to 5) and the page type (bit 0: 1 for an inner page).
-- A page holds: an int32 length, an int16 check value, the map id and
-  the key count as variable-length ints, a type byte (bit 0 inner
-  page, bit 1 compressed, bits 1 and 2 compressed with Deflate), then
-  for an inner page key count + 1 int64 child positions and key count
-  + 1 variable-length descendant counts, then for a compressed page
-  the variable-length growth of the compressed bytes, then the keys
-  and, for a leaf page, the values.
-- The meta map (strings to strings) names each map: ``name.<name>``
-  holds the hexadecimal map id, ``root.<hex id>`` the hexadecimal
-  position of its root page.
+- The file is a sequence of ``BLOCK``-byte blocks. Blocks 0 and 1 are
+  file headers, each a text line ``H:2,block:<hex>,...``.
+- A chunk starts at a block boundary with a text chunk header
+  ``chunk:<hex id>,block:<hex>,len:<hex blocks>,...,root:<hex>,
+  version:<hex>`` and ends with a chunk footer ``chunk:<hex id>,
+  block:<hex>,version:<hex>,fletcher:<hex>`` in its last 128 bytes.
+  ``root`` of the newest chunk is the page position of the meta map.
+- A page position packs the chunk id (bits 38 and up), the byte offset
+  of the page in its chunk (bits 6 to 37), a length code (bits 1 to 5)
+  and the page type (bit 0: 1 for an inner page).
+- A page holds an int32 length, an int16 check value, the map id and
+  the key count as variable-length ints and a type byte (bit 0 inner
+  page, bit 1 compressed with LZF, bits 1 and 2 compressed with
+  Deflate in a zlib stream). An inner page follows with key count + 1
+  int64 child positions and key count + 1 variable-length descendant
+  counts. A
+  compressed page follows with the variable-length int by which the
+  bytes grow, then the compressed rest. The rest holds the keys and,
+  for a leaf page, the values.
+- The meta map holds strings: ``name.<name>`` gives the hexadecimal
+  map id of a map, ``root.<hex id>`` the hexadecimal page position of
+  its root page.
 
-A key or value decoder reads one key or value from a ``Buffer``.
+Every integer is big-endian; a variable-length int holds 7 bits per
+byte, low bits first, with the high bit set when another byte follows.
 """
 
 from __future__ import annotations
@@ -35,20 +40,42 @@ from .._exceptions import FormatError
 from . import _lzf
 
 BLOCK = 4096
-"""The block size of the file and the size of each file header."""
+"""The block size, also the size of each file header."""
 MAGIC = b"H:2,"
+"""The first bytes of an MVStore file."""
 
+_FOOTER = 128
 _PAGE_INNER = 1
 _PAGE_COMPRESSED = 2
 _PAGE_DEFLATE = 6
 _CHUNK_SHIFT = 38
 _OFFSET_SHIFT = 6
 _OFFSET_MASK = 0xFFFFFFFF
+_PAGE_HEAD = 7  # int32 length, int16 check, at least 1 byte map id
+
+# ObjectDataType type tags of H2 1.4.200.
+_NULL = 0
+_FALSE = 1
+_INT = 4
+_LONG = 5
+_STRING = 11
+_ARRAY = 14
+_TRUE = 32
+_INT_NEGATIVE = 33
+_INT_FIXED = 34
+_LONG_NEGATIVE = 35
+_LONG_FIXED = 36
+_INT_0_15 = 64
+_LONG_0_7 = 80
+_STRING_0_15 = 88
+_BYTES_0_15 = 104
+_BYTE_CLASS = 1  # common class id of byte in an ObjectDataType array
 
 
 class Buffer:
     """A read position in a byte string, with the MVStore primitive
-    decoders."""
+    decoders. Every decoder raises FormatError with an empty path when
+    the data ends inside the value."""
 
     def __init__(self, data: bytes, at: int = 0) -> None:
         self.data = data
@@ -57,7 +84,7 @@ class Buffer:
     def take(self, n: int) -> bytes:
         """Return the next n bytes."""
         end = self.at + n
-        if n < 0 or end > len(self.data):
+        if end > len(self.data):
             raise FormatError("", f"MVStore data ends inside a value at {self.at}")
         chunk = self.data[self.at : end]
         self.at = end
@@ -68,12 +95,11 @@ class Buffer:
         return self.take(1)[0]
 
     def unpack(self, fmt: str) -> Any:
-        """Return the next big-endian value of the struct format fmt."""
+        """Return the next value of the big-endian struct format fmt."""
         return struct.unpack(fmt, self.take(struct.calcsize(fmt)))[0]
 
     def var_int(self) -> int:
-        """Return the next variable-length unsigned integer: 7 bits per
-        byte, low bits first, high bit set when another byte follows."""
+        """Return the next variable-length unsigned integer."""
         value = shift = 0
         while True:
             b = self.byte()
@@ -82,12 +108,11 @@ class Buffer:
                 return value
             shift += 7
 
-    def string(self) -> str:
-        """Return the next string: its length in UTF-16 code units as a
-        variable-length int, then each code unit in one to three bytes
-        as in UTF-8."""
+    def chars(self, count: int) -> str:
+        """Return the next count UTF-16 code units, each stored in one
+        to three bytes as in UTF-8."""
         units: list[int] = []
-        for _ in range(self.var_int()):
+        for _ in range(count):
             x = self.byte()
             if x >= 0xE0:
                 x = ((x & 0x0F) << 12) | ((self.byte() & 0x3F) << 6)
@@ -100,115 +125,169 @@ class Buffer:
 
 
 Decoder = Callable[[Buffer], Any]
+"""Reads one key or value of a map from a Buffer."""
+
+
+def string_value(buf: Buffer) -> str:
+    """Decode one key or value of the string data type: the length in
+    UTF-16 code units, then the code units."""
+    return buf.chars(buf.var_int())
+
+
+def object_value(buf: Buffer) -> Any:
+    """Decode one key or value of the object data type: a type tag,
+    then the value. Covers null, booleans, int and long values, strings
+    and byte arrays, the types OverflowDB stores.
+
+    Raises:
+        FormatError: For any other type tag, with an empty path.
+    """
+    tag = buf.byte()
+    if _INT_0_15 <= tag < _LONG_0_7:
+        return tag - _INT_0_15
+    if _LONG_0_7 <= tag < _STRING_0_15:
+        return tag - _LONG_0_7
+    if _STRING_0_15 <= tag < _BYTES_0_15:
+        return buf.chars(tag - _STRING_0_15)
+    if _BYTES_0_15 <= tag < _BYTES_0_15 + 16:
+        return buf.take(tag - _BYTES_0_15)
+    if tag in (_INT, _LONG):
+        return buf.var_int()
+    if tag in (_INT_NEGATIVE, _LONG_NEGATIVE):
+        return -buf.var_int()
+    if tag == _INT_FIXED:
+        return buf.unpack(">i")
+    if tag == _LONG_FIXED:
+        return buf.unpack(">q")
+    if tag == _STRING:
+        return buf.chars(buf.var_int())
+    if tag == _ARRAY:
+        kind = buf.byte()
+        if kind != _BYTE_CLASS:
+            raise FormatError("", f"MVStore array of class id {kind}")
+        return buf.take(buf.var_int())
+    if tag in (_NULL, _FALSE, _TRUE):
+        return None if tag == _NULL else tag == _TRUE
+    raise FormatError("", f"MVStore object type tag {tag} at {buf.at - 1}")
 
 
 def _fields(text: bytes) -> dict[str, str]:
     """Parse a header line ``key:value,key:value`` up to its end."""
-    line = text.split(b"\n", 1)[0].rstrip(b"\x00 ").decode("ascii", "replace")
+    line = text.split(b"\n", 1)[0].rstrip(b"\x00 ")
     result: dict[str, str] = {}
-    for part in line.split(","):
+    for part in line.decode("ascii", "replace").split(","):
         key, sep, value = part.partition(":")
         if sep:
             result[key] = value
     return result
 
 
-def string_decoder(buf: Buffer) -> str:
-    """Decode one key or value of a map with the string data type."""
-    return buf.string()
+def _check_value(x: int) -> int:
+    return ((x >> 16) ^ x) & 0xFFFF
 
 
 class MVStore:
-    """The maps of one MVStore file."""
+    """The maps of one MVStore file held in memory.
+
+    Raises:
+        FormatError: With an empty path, when the data has no MVStore
+            file header, holds no complete chunk, or a page breaks the
+            layout.
+    """
 
     def __init__(self, data: bytes) -> None:
         if not data.startswith(MAGIC):
             raise FormatError("", "no MVStore file header H:2,")
         self.data = data
+        # Chunk id -> file offset of the chunk.
         self.chunks: dict[int, int] = {}
-        chunk = self._newest_chunk()
-        try:
-            root = int(chunk["root"], 16)
-        except (KeyError, ValueError) as error:
-            raise FormatError("", f"chunk header without root: {chunk}") from error
+        newest: dict[str, str] | None = None
+        for at in range(2 * BLOCK, len(data), BLOCK):
+            chunk = self._chunk_at(at)
+            if chunk is None:
+                continue
+            self.chunks[int(chunk["chunk"], 16)] = at
+            if newest is None or int(chunk["version"], 16) > int(newest["version"], 16):
+                newest = chunk
+        if newest is None:
+            raise FormatError("", "MVStore file holds no complete chunk")
+        meta_id = 0
         self.meta: dict[str, str] = dict(
-            self.entries(root, string_decoder, string_decoder)
+            self.entries(int(newest["root"], 16), meta_id, string_value, string_value)
         )
 
-    def _newest_chunk(self) -> dict[str, str]:
-        best: dict[str, str] | None = None
-        for header_at in (0, BLOCK):
-            header = _fields(self.data[header_at : header_at + BLOCK])
-            if "block" not in header:
-                continue
-            chunk = self._chunk_at(int(header["block"], 16) * BLOCK)
-            if chunk is not None and (
-                best is None or int(chunk["version"], 16) > int(best["version"], 16)
-            ):
-                best = chunk
-        if best is None:
-            raise FormatError("", "no chunk header at the block the header names")
-        return best
-
     def _chunk_at(self, at: int) -> dict[str, str] | None:
-        fields = _fields(self.data[at : at + BLOCK])
-        if not {"chunk", "block", "version", "root"} <= fields.keys():
+        """Return the chunk header fields of a complete chunk at offset
+        at: a header whose block is at, and a footer with the same id
+        and version at the end of its blocks."""
+        if not self.data.startswith(b"chunk:", at):
             return None
-        self.chunks[int(fields["chunk"], 16)] = at
-        return fields
+        head = _fields(self.data[at : at + BLOCK])
+        try:
+            if int(head["block"], 16) * BLOCK != at:
+                return None
+            end = at + int(head["len"], 16) * BLOCK
+            int(head["root"], 16)
+            foot = _fields(self.data[end - _FOOTER : end])
+        except (KeyError, ValueError):
+            return None
+        if foot.get("chunk") != head.get("chunk") or foot.get("version") != head.get(
+            "version"
+        ):
+            return None
+        return head
 
-    def chunk_start(self, chunk_id: int) -> int:
-        """Return the file offset of the chunk chunk_id."""
-        at = self.chunks.get(chunk_id)
-        if at is None:
-            info = self.meta.get(f"chunk.{chunk_id:x}") if hasattr(self, "meta") else None
-            if info is None:
-                raise FormatError("", f"page position names unknown chunk {chunk_id}")
-            at = int(_fields(info.encode("ascii"))["block"], 16) * BLOCK
-            self.chunks[chunk_id] = at
-        return at
+    def map_id(self, name: str) -> int | None:
+        """Return the id of the map name, or None when the file has no
+        such map."""
+        found = self.meta.get(f"name.{name}")
+        return None if found is None else int(found, 16)
 
-    def map_root(self, name: str) -> int | None:
-        """Return the root page position of the map name, or None when
-        the file has no such map or the map is empty."""
-        map_id = self.meta.get(f"name.{name}")
+    def read_map(
+        self, name: str, keys: Decoder, values: Decoder
+    ) -> Iterator[tuple[Any, Any]]:
+        """Yield every (key, value) of the map name in key order; none
+        when the file has no such map or the map is empty."""
+        map_id = self.map_id(name)
         if map_id is None:
-            return None
-        root = self.meta.get(f"root.{map_id}")
-        if root is None:
-            return None
-        pos = int(root, 16)
-        return pos or None
+            return
+        root = int(self.meta.get(f"root.{map_id:x}", "0"), 16)
+        if root:
+            yield from self.entries(root, map_id, keys, values)
 
-    def read_map(self, name: str, keys: Decoder, values: Decoder) -> Iterator[tuple[Any, Any]]:
-        """Yield every (key, value) of the map name in key order."""
-        root = self.map_root(name)
-        if root is not None:
-            yield from self.entries(root, keys, values)
-
-    def entries(self, pos: int, keys: Decoder, values: Decoder) -> Iterator[tuple[Any, Any]]:
-        """Yield every (key, value) below the page at position pos."""
+    def entries(
+        self, pos: int, map_id: int, keys: Decoder, values: Decoder
+    ) -> Iterator[tuple[Any, Any]]:
+        """Yield every (key, value) below the page at position pos of
+        the map map_id, in key order."""
         stack = [pos]
         while stack:
-            children, page = self._page(stack.pop(), keys, values)
+            children, page = self._page(stack.pop(), map_id, keys, values)
             stack.extend(reversed(children))
             yield from page
 
     def _page(
-        self, pos: int, keys: Decoder, values: Decoder
+        self, pos: int, map_id: int, keys: Decoder, values: Decoder
     ) -> tuple[list[int], list[tuple[Any, Any]]]:
         """Return the child positions of an inner page, or the entries
         of a leaf page."""
         chunk_id = pos >> _CHUNK_SHIFT
         offset = (pos >> _OFFSET_SHIFT) & _OFFSET_MASK
-        start = self.chunk_start(chunk_id) + offset
+        base = self.chunks.get(chunk_id)
+        if base is None:
+            raise FormatError("", f"page position {pos:x} names no chunk")
+        start = base + offset
         buf = Buffer(self.data, start)
         length = buf.unpack(">i")
         end = start + length
-        if length < 7 or end > len(self.data):
+        if length < _PAGE_HEAD or end > len(self.data):
             raise FormatError("", f"page at {start} has length {length}")
-        buf.take(2)
-        buf.var_int()
+        check = buf.unpack(">H")
+        expected = _check_value(chunk_id) ^ _check_value(offset)
+        if check != expected ^ _check_value(length):
+            raise FormatError("", f"page at {start} fails its check value")
+        if buf.var_int() != map_id:
+            raise FormatError("", f"page at {start} belongs to another map")
         count = buf.var_int()
         kind = buf.byte()
         inner = bool(kind & _PAGE_INNER)
@@ -222,12 +301,16 @@ class MVStore:
         if kind & _PAGE_COMPRESSED:
             grow = buf.var_int()
             packed = self.data[buf.at : end]
-            size = len(packed) + grow
             if kind & _PAGE_DEFLATE == _PAGE_DEFLATE:
-                body = zlib.decompress(packed, -15)
+                try:
+                    body = zlib.decompress(packed)
+                except zlib.error as error:
+                    raise FormatError("", f"page at {start}: {error}") from None
             else:
-                body = _lzf.expand(packed, size)
+                body = _lzf.expand(packed, len(packed) + grow)
             buf = Buffer(body)
+        else:
+            buf = Buffer(self.data[:end], buf.at)
         if inner:
             return children, []
         page_keys = [keys(buf) for _ in range(count)]
