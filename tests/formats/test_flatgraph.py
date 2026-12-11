@@ -14,8 +14,12 @@ test_flatgraph_read_edges_from_outgoing_side_with_keys:
     Edges come from outgoing entries, parallel edges get edge keys
     0, 1, and the edge property is named as the schema names it.
 test_flatgraph_read_property_unknown_to_schema:
-    A property the schema lacks is a list only when a node holds more
-    than one value.
+    A property the schema lacks is a list only when a node of the
+    whole file holds more than one value, also on node labels whose
+    nodes hold at most one.
+test_flatgraph_read_incoming_edges_follow_incoming_entries:
+    The incoming edges of each node follow its incoming entries in
+    manifest order, each in neighbor array order.
 test_flatgraph_read_broken_file_raises_format_error:
     A broken header, manifest or array raises FormatError naming the
     file.
@@ -51,9 +55,12 @@ test_flatgraph_write_edge_keys_with_gap_renumbered_in_key_order:
 test_flatgraph_write_identifier_of_other_kind_moves_node:
     A node whose identifier holds another kind's kind << 32 | seq gets
     a position of its own kind, and its old position is deleted.
-test_flatgraph_write_incoming_entry_orders_sources_by_identifier:
-    An incoming entry lists its sources by source identifier, not by
-    storage order.
+test_flatgraph_write_incoming_entry_follows_storage_order:
+    An incoming entry lists its sources in the order of
+    Storage.in_edges, not by source identifier.
+test_flatgraph_write_keeps_incoming_entries_of_read_file:
+    read -> write gives the qty and neighbor arrays of every incoming
+    entry of the sample unchanged.
 test_flatgraph_write_non_ascii_string_round_trips:
     The string pool stores UTF-8 bytes.
 test_flatgraph_write_multi_valued_count_zero_reads_as_list:
@@ -210,6 +217,40 @@ def test_flatgraph_read_property_unknown_to_schema(
         storage.get_edge_props(e) for e in storage.get_edges() if e[2] == "REACHING_DEF"
     ]
     assert {"PROPERTY"} == {k for props in reaching for k in props or {}}
+    # MEMBER nodes hold two values, CALL nodes at most one.
+    call = _by_prop(storage, "CALL", "NAME", "greet")
+    assert storage.get_node_prop(call, "DYNAMIC_TYPE_HINT_FULL_NAME") == ["greet"]
+
+
+def _file_in_order(path: Path) -> dict[str, list[tuple[str, str]]]:
+    """(edge type, source) of each incoming edge of each node, entry
+    after entry in manifest order."""
+    file = flatgraph._File(path)
+    kinds = {n["nodeLabel"]: k for k, n in enumerate(file.manifest["nodes"])}
+    order: dict[str, list[tuple[str, str]]] = {}
+    for entry in file.manifest["edges"]:
+        if entry["inout"] != flatgraph.INCOMING:
+            continue
+        neighbors = file.array(entry["neighbors"])
+        at = 0
+        for seq, count in enumerate(file.array(entry["qty"])[:-1]):
+            own = str(kinds[entry["nodeLabel"]] << 32 | seq)
+            for other in neighbors[at : at + count]:
+                order.setdefault(own, []).append((entry["edgeLabel"], str(other)))
+            at += count
+    return order
+
+
+def test_flatgraph_read_incoming_edges_follow_incoming_entries(
+    tiny: Storage, tiny_fg: Path
+) -> None:
+    read = {
+        n: [(e[2], e[0]) for e in tiny.in_edges(n)]
+        for n in tiny.get_nodes()
+        if any(True for _ in tiny.in_edges(n))
+    }
+
+    assert read == _file_in_order(tiny_fg)
 
 
 def _break_manifest(raw: bytes, change: Any) -> bytes:
@@ -243,6 +284,9 @@ def _break_manifest(raw: bytes, change: Any) -> bytes:
             raw, lambda m: m["stringPoolLength"].update(type="long")
         ),  # byte size is no multiple of the value width
         lambda raw: _break_manifest(raw, lambda m: m["nodes"][5].update(nnodes=1)),
+        lambda raw: _break_manifest(
+            raw, lambda m: m["edges"][2].update(edgeLabel="CFG")
+        ),  # an incoming entry naming edges no outgoing entry holds
     ],
 )
 def test_flatgraph_read_broken_file_raises_format_error(
@@ -462,7 +506,7 @@ def test_flatgraph_write_identifier_of_other_kind_moves_node(
     assert back.get_node_prop(call1, "NAME") == "f"
 
 
-def test_flatgraph_write_incoming_entry_orders_sources_by_identifier(
+def test_flatgraph_write_incoming_entry_follows_storage_order(
     tmp_path: Path, schema: JoernSchema
 ) -> None:
     storage = Storage()
@@ -483,7 +527,26 @@ def test_flatgraph_write_incoming_entry_orders_sources_by_identifier(
         if (e["nodeLabel"], e["edgeLabel"], e["inout"])
         == ("METHOD", "CALL", flatgraph.INCOMING)
     ]
-    assert [str(n) for n in file.array(entry["neighbors"])] == calls
+    assert [str(n) for n in file.array(entry["neighbors"])] == calls[::-1]
+
+
+def test_flatgraph_write_keeps_incoming_entries_of_read_file(
+    tiny: Storage, tiny_fg: Path, tmp_path: Path, schema: JoernSchema
+) -> None:
+    _write(tiny, tmp_path / "cpg.bin", schema)
+
+    def incoming(path: Path) -> dict[tuple[str, str], tuple[list[int], list[int]]]:
+        file = flatgraph._File(path)
+        return {
+            (e["nodeLabel"], e["edgeLabel"]): (
+                list(file.array(e["qty"])),
+                list(file.array(e["neighbors"])),
+            )
+            for e in file.manifest["edges"]
+            if e["inout"] == flatgraph.INCOMING
+        }
+
+    assert incoming(tmp_path / "cpg.bin") == incoming(tiny_fg)
 
 
 def test_flatgraph_write_non_ascii_string_round_trips(

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from array import array
-from collections.abc import Mapping
+from collections import deque
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -27,8 +28,8 @@ class GraphBase:
         out_key: Edge key of each edge index.
         types: Edge types.
         in_off: Start of the incoming slice of each node.
-        in_edge: Edge indices whose target is each node, in edge index
-            order.
+        in_edge: Edge indices whose target is each node, in the order
+            GraphBuilder.freeze gives them.
         edge_keys: Property keys of each edge index.
         edge_cols: Edge property values by property key and edge index.
     """
@@ -90,6 +91,12 @@ class GraphBuilder:
         self.__type_index: dict[str, int] = {}
         self.__edge_cols: dict[str, dict[int, Any]] = {}
         self.__has_keys = False
+        # Supplied incoming orders: the source node index of each named
+        # edge, and the target, end in __in_src and edge type of each
+        # add_in_edges call.
+        self.__in_src = array("q")
+        self.__in_runs = array("q")
+        self.__in_types: list[str] = []
 
     def add_node(self, nid: str, props: Mapping[str, Any]) -> int:
         """Add a node, or merge props into the node with that id.
@@ -143,12 +150,30 @@ class GraphBuilder:
                 col = self.__edge_cols[name] = {}
             col[eidx] = value
 
+    def add_in_edges(self, dst: str, etype: str, srcs: Iterable[str]) -> None:
+        """Record that the next incoming edges of dst are edges of
+        etype from srcs, in that order.
+
+        Raises:
+            KeyError: If dst or a source names no added node; nothing
+                is recorded then.
+        """
+        didx = self.__index[dst]
+        sources = [self.__index[s] for s in srcs]
+        if not sources:
+            return
+        self.__in_src.extend(sources)
+        self.__in_runs.extend((didx, len(self.__in_src)))
+        self.__in_types.append(etype)
+
     def freeze(self) -> GraphBase:
         """Create the GraphBase; the builder is not used afterwards.
 
         Raises:
             ValueError: If a recorded edge key is held by an earlier
-                edge with the same source, target and edge type.
+                edge with the same source, target and edge type, or
+                add_in_edges names more edges from a source of an edge
+                type than the target has.
         """
         nodes, edges = len(self.__ids), len(self.__src)
         out_counts = [0] * nodes
@@ -184,6 +209,8 @@ class GraphBuilder:
         for new, d in enumerate(out_dst):
             in_edge[fill[d]] = new
             fill[d] += 1
+        if self.__in_runs:
+            self.__order_in_edges(in_off, in_edge, old_of, out_typ)
 
         edge_cols = {
             name: {new_of[old]: value for old, value in col.items()}
@@ -204,6 +231,63 @@ class GraphBuilder:
             edge_keys=_key_tuples(edges, edge_cols),
             edge_cols=edge_cols,
         )
+
+    def __order_in_edges(
+        self,
+        in_off: array[int],
+        in_edge: array[int],
+        old_of: array[int],
+        out_typ: array[int],
+    ) -> None:
+        """Put the edges add_in_edges named first in each incoming
+        slice, in call and source order; the others keep edge index
+        order after them."""
+        runs, src, in_src = self.__in_runs, self.__src, self.__in_src
+        # A source index and an edge type index form the key
+        # source * ntypes + edge type; edge type -1 is a type no edge
+        # has.
+        ntypes = len(self.__types)
+        by_node: dict[int, list[tuple[int, int, int]]] = {}
+        start = 0
+        for r, etype in enumerate(self.__in_types):
+            node, end = runs[2 * r], runs[2 * r + 1]
+            typ = self.__type_index.get(etype, -1)
+            by_node.setdefault(node, []).append((typ, start, end))
+            start = end
+        for node, node_runs in by_node.items():
+            lo, hi = in_off[node], in_off[node + 1]
+            edges = in_edge[lo:hi]
+            # Key -> its edges, in edge index order.
+            queues: dict[int, deque[int]] = {}
+            for e in edges:
+                key = src[old_of[e]] * ntypes + out_typ[e]
+                queue = queues.get(key)
+                if queue is None:
+                    queues[key] = deque((e,))
+                else:
+                    queue.append(e)
+            named: set[int] = set()
+            at = lo
+            for typ, first, end in node_runs:
+                for i in range(first, end):
+                    queue = queues.get(in_src[i] * ntypes + typ) if typ >= 0 else None
+                    if not queue:
+                        raise ValueError(
+                            f"add_in_edges names an edge from"
+                            f" '{self.__ids[in_src[i]]}' to"
+                            f" '{self.__ids[node]}' that the base layer"
+                            " lacks"
+                        )
+                    e = queue.popleft()
+                    named.add(e)
+                    in_edge[at] = e
+                    at += 1
+            if at == hi:
+                continue
+            for e in edges:
+                if e not in named:
+                    in_edge[at] = e
+                    at += 1
 
     def __assign_keys(
         self,
