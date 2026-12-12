@@ -38,6 +38,10 @@ test_overflowdb_read_broken_file_raises_format_error:
 test_overflowdb_read_codec_error_is_cause_of_format_error:
     The FormatError of a record a codec rejects carries the message of
     the codec's DecodeError and that error as its cause.
+test_overflowdb_read_negative_count_or_trailing_value_raises_format_error:
+    Disabled reproduction: a record with a negative count of outgoing
+    edge types, of edges or of incoming edge types, or with a value
+    after its incoming edges, raises FormatError naming the file.
 """
 
 from __future__ import annotations
@@ -463,3 +467,28 @@ def test_overflowdb_read_codec_error_is_cause_of_format_error(
 
     assert caught.value.message.startswith("MessagePack data ends inside a value")
     assert isinstance(caught.value.__cause__, DecodeError)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="the OverflowDB reader reads a negative count as 0 and ignores "
+    "the values after the incoming edges of a record",
+)
+@pytest.mark.parametrize(
+    "make",
+    [
+        _graph(1, 1, {}, -1, 0),  # count of outgoing edge types
+        _graph(1, 1, {}, 1, 14, -1, 0),  # count of AST edges
+        _graph(1, 1, {}, 0, -1),  # count of incoming edge types
+        _graph(1, 1, {}, 0, 0, 7),  # a value after the incoming edges
+    ],
+)
+def test_overflowdb_read_negative_count_or_trailing_value_raises_format_error(
+    odb: Any, tmp_path: Path, schema: JoernSchema, make: Any
+) -> None:
+    path = _write(tmp_path, make(odb))
+
+    with pytest.raises(FormatError) as caught:
+        overflowdb.read(path, schema)
+
+    assert caught.value.path == str(path)
