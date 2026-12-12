@@ -116,4 +116,5 @@ def test_schema_from_json_value_of_other_type_raises_schema_error(
     with pytest.raises(SchemaError) as excinfo:
         JoernSchema.from_json(_write(tmp_path / "s.json", data))
 
-    assert excinfo.value.problems
+    # Each row holds one fault, so the error lists one problem.
+    assert len(excinfo.value.problems) == 1

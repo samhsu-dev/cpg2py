@@ -175,5 +175,7 @@ def test_storage_change_after_last_item_raises_on_next_item(
 
     change(three_edge_storage)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError) as excinfo:
         next(items)
+
+    assert _CHANGED in str(excinfo.value)
