@@ -53,3 +53,19 @@ Module layout: `src/cpg2py/_abc/base.py` holds `GraphBase` and `GraphBuilder`.
 
 - `KeyError` — `GraphBuilder.add_edge` or `add_in_edges` names a node it does not hold.
 - `ValueError` — `GraphBuilder.freeze` meets a recorded edge key held by an earlier edge of the same source, target and edge type, or an `add_in_edges` source with no edge left to name.
+
+## Caller Examples
+
+```python
+from cpg2py import Storage
+from cpg2py._abc.base import GraphBuilder
+
+builder = GraphBuilder()
+builder.add_node("1", {"name": "main"})
+builder.add_node("2", {})
+builder.add_edge("1", "2", "CALL", {})
+builder.add_edge("1", "2", "CALL", {"VARIABLE": "x"})
+storage = Storage(builder.freeze())
+print(list(storage.edges()))  # [('1', '2', 'CALL', 0), ('1', '2', 'CALL', 1)]
+print(storage.node_property("1", "name"))  # main
+```
