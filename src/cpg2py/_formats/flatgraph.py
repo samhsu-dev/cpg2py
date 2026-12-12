@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from array import array
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from itertools import repeat
 from pathlib import Path
 from typing import Any
 
@@ -200,49 +199,39 @@ class _Reader:
         etype = str(entry["edgeLabel"])
         what = f"edges {entry['nodeLabel']}.{etype}"
         kind, qty, neighbors = self.neighbors_of(entry, what)
-        props = self.edge_props(entry, what, len(neighbors))
+        # The property values are decoded in the loop below: an
+        # iterator over them adds to the time of every edge read.
+        prop = entry.get("property")
+        values = None
+        ptype = ""
+        if prop is not None:
+            ptype = prop["type"]
+            values = self.file.array(prop, f"{what} property")
+            if len(values) < len(neighbors):
+                raise self.fail(f"{what}: fewer property values than neighbors")
+        pname = edge_property_name(self.schema, etype)
         targets = self.names_of(neighbors)
         ids = self.ids
         add_edge = self.builder.add_edge
+        # add_edge copies the props it is given, so edges without a
+        # property value share one empty mapping.
+        empty: dict[str, Any] = {}
         at = 0
         for ref, count in enumerate(qty[:-1], node_ref(kind, 0)):
             if not count:
                 continue
             src = ids.get(ref) or str(ref)
-            for target, edge_props in zip(targets[at : at + count], props):
+            for i in range(at, at + count):
+                props = empty
+                if values is not None:
+                    value = self.decode(ptype, values[i])
+                    if value is not None:
+                        props = {pname: value}
                 try:
-                    add_edge(src, target, etype, edge_props)
+                    add_edge(src, targets[i], etype, props)
                 except KeyError as error:
                     raise self.fail(f"{what}: edge to no node {error}") from error
             at += count
-
-    def edge_props(
-        self, entry: Mapping[str, Any], what: str, count: int
-    ) -> Iterator[dict[str, Any]]:
-        """Return an iterator over the properties of each of the count
-        edges of an outgoing edge entry; it decodes each value when
-        that edge is reached."""
-        prop = entry.get("property")
-        if prop is None:
-            # add_edge copies the props it is given, so edges without
-            # a property value share one empty mapping.
-            return repeat({})
-        ptype = prop["type"]
-        values = self.file.array(prop, f"{what} property")
-        if len(values) < count:
-            raise self.fail(f"{what}: fewer property values than neighbors")
-        pname = edge_property_name(self.schema, str(entry["edgeLabel"]))
-        return self.decoded_props(pname, ptype, values)
-
-    def decoded_props(
-        self, pname: str, ptype: str, values: array[Any]
-    ) -> Iterator[dict[str, Any]]:
-        """Yield the properties of the edge of each value."""
-        empty: dict[str, Any] = {}
-        decode = self.decode
-        for raw in values:
-            value = decode(ptype, raw)
-            yield empty if value is None else {pname: value}
 
     def neighbors_of(
         self, entry: Mapping[str, Any], what: str
