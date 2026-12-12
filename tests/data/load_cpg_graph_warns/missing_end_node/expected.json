@@ -1,5 +1,10 @@
 {
   "nodes": ["1", "2"],
   "edges": [["1", "2", "T", 0]],
-  "warning_mentions": [["2"]]
+  "warnings": [
+    [
+      "edges.csv",
+      "nodes created for a source or target without a node row: 1 (first: '2')"
+    ]
+  ]
 }

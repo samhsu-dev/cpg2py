@@ -9,11 +9,8 @@ from typing import Callable
 from .._abc import GraphQuerier
 from .._abc.graph import always_true
 from .._exceptions import TopFileNotFoundError
-from .._logger import get_logger
 from .edge import CpgEdge
 from .node import CpgNode
-
-logger = get_logger()
 
 _PARENT_OF = "PARENT_OF"
 _FLOWS_TO = "FLOWS_TO"
@@ -99,7 +96,6 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
             above = list(self.predecessors(current, _leads_to_top_file))
             # Reversed, so the first predecessor is searched first.
             stack.extend(reversed(above))
-        logger.error("Cannot find top file node from node %s", node.node_id)
         raise TopFileNotFoundError(node.node_id)
 
     def children(

@@ -15,8 +15,9 @@ test_cpg_graph_top_file_node_searches_depth_first:
     the second predecessor.
 test_cpg_graph_top_file_node_other_edge_type_is_not_followed:
     An edge of another type does not lead to a file.
-test_cpg_graph_top_file_node_without_file_raises_and_logs_error:
-    No file above raises TopFileNotFoundError, logged once at ERROR.
+test_cpg_graph_top_file_node_without_file_raises_and_logs_nothing:
+    No file above raises TopFileNotFoundError and writes no log
+    record.
 test_cpg_graph_top_file_node_cycle_without_file_raises:
     A cycle of PARENT_OF edges with no file ends in
     TopFileNotFoundError.
@@ -133,18 +134,17 @@ def test_cpg_graph_top_file_node_other_edge_type_is_not_followed(
         graph.top_file_node(graph.node("leaf"))
 
 
-def test_cpg_graph_top_file_node_without_file_raises_and_logs_error(
+def test_cpg_graph_top_file_node_without_file_raises_and_logs_nothing(
     graph: CpgGraph, add_edge: AddEdge, caplog: pytest.LogCaptureFixture
 ) -> None:
     add_edge("n0", "n1", "PARENT_OF")
 
-    at_error = caplog.at_level(logging.ERROR, logger="cpg2py")
-    with at_error, pytest.raises(TopFileNotFoundError) as excinfo:
+    at_debug = caplog.at_level(logging.DEBUG, logger="cpg2py")
+    with at_debug, pytest.raises(TopFileNotFoundError) as excinfo:
         graph.top_file_node(graph.node("n1"))
 
     assert excinfo.value.node_id == "n1"
-    assert [r.levelno for r in caplog.records] == [logging.ERROR]
-    assert "n1" in caplog.records[0].getMessage()
+    assert caplog.records == []
 
 
 def test_cpg_graph_top_file_node_cycle_without_file_raises(

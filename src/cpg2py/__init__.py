@@ -30,6 +30,8 @@ __all__ = [
     "TopFileNotFoundError",
     "FormatError",
     "SchemaError",
+    "get_logger",
+    "set_log_level",
 ]
 
 from ._abc import EdgeQuerier, GraphQuerier, NodeQuerier, Storage
@@ -57,3 +59,4 @@ from ._loaders import (
     save_json,
     save_tsv,
 )
+from ._logger import get_logger, set_log_level

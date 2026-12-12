@@ -96,6 +96,7 @@ All names are imported from `cpg2py`.
 | `load_cpg_graph` | `load_cpg_graph(nodes: Path \| str, edges: Path \| str) -> CpgGraph` — loads a phpjoern CSV pair |
 | `save_tsv` | `save_tsv(storage: Storage, nodes: Path \| str, edges: Path \| str) -> None` — writes a phpjoern CSV pair |
 | `save_json` | `save_json(storage: Storage, path: Path \| str) -> None` — writes a JSON file that `load_storage` reads back |
+| `get_logger`, `set_log_level` | `get_logger(name: str \| None = None) -> logging.Logger` — the logger `cpg2py` or a child of it, to which the package attaches only a `logging.NullHandler`; `set_log_level(level: int) -> None` — sets its level |
 | `CpgGraph` | `CpgGraph(storage: Storage)` — `node`, `edge`, `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `children`, `parents`, `flows_to`, `flows_from`, `descendants`, `ancestors`, `top_file_node` |
 | `CpgNode` | node view — `code`, `label`, `flags`, `line_number`, `child_index`, `func_id`, `class_name`, `namespace`, `name`, `end_line_number`, `comment`, `type`, and the members of `NodeQuerier` |
 | `CpgEdge` | edge view — `start`, `end`, `type`, `variable`, and the members of `EdgeQuerier` |

@@ -92,23 +92,55 @@ def read_storage(nodes: Path | str, edges: Path | str) -> Storage:
         OSError: If a file cannot be read.
     """
     storage = Storage()
-    _read_rows(nodes, _NODE_COLUMNS, partial(_add_node_row, storage))
-    _read_rows(edges, _EDGE_COLUMNS, partial(_add_edge_row, storage))
+    repeated = _Cases("rows that repeat a node identifier")
+    _read_rows(nodes, _NODE_COLUMNS, partial(_add_node_row, storage, repeated))
+    _warn(nodes, (repeated,))
+    counts = (
+        _Cases("rows that repeat an edge"),
+        _Cases("nodes created for a source or target without a node row"),
+    )
+    _read_rows(edges, _EDGE_COLUMNS, partial(_add_edge_row, storage, counts))
+    _warn(edges, counts)
     return storage
 
 
-def _add_node_row(storage: Storage, row: dict[str, Any]) -> None:
+class _Cases:
+    """Number of the cases of one kind in a file, and the first one."""
+
+    def __init__(self, kind: str) -> None:
+        self.kind = kind
+        self.count = 0
+        self.first: object = None
+
+    def add(self, case: object) -> None:
+        """Count one case."""
+        if not self.count:
+            self.first = case
+        self.count += 1
+
+
+def _warn(path: Path | str, kinds: Iterable[_Cases]) -> None:
+    """Log one warning for a file, when a kind counted a case."""
+    parts = [f"{k.kind}: {k.count} (first: {k.first!r})" for k in kinds if k.count]
+    if parts:
+        logger.warning("%s: %s", path, "; ".join(parts))
+
+
+def _add_node_row(storage: Storage, repeated: _Cases, row: dict[str, Any]) -> None:
     """Add the node of one node row."""
     nid = row.get(_NODE_ID_COLUMN)
     if nid is None:
         nid = row["id"]
     if not storage.add_node(nid):
-        logger.warning("Node %s already exists in the graph", nid)
+        repeated.add(nid)
     storage.set_node_properties(nid, row)
 
 
-def _add_edge_row(storage: Storage, row: dict[str, Any]) -> None:
-    """Add the edge of one edge row and each node it lacks."""
+def _add_edge_row(
+    storage: Storage, counts: tuple[_Cases, _Cases], row: dict[str, Any]
+) -> None:
+    """Add the edge of one edge row and each node it lacks; counts
+    holds the repeated edges, then the created nodes."""
     source = _edge_column(row, "start")
     target = _edge_column(row, "end")
     key_cell = row.pop(_KEY_COLUMN, None)
@@ -120,9 +152,9 @@ def _add_edge_row(storage: Storage, row: dict[str, Any]) -> None:
     )
     for node_id in (source, target):
         if storage.add_node(node_id):
-            logger.warning("Node %s does not exist", node_id)
+            counts[1].add(node_id)
     if storage.contains_edge(edge_id):
-        logger.warning("Edge %s -> %s already exists in the graph", source, target)
+        counts[0].add(edge_id)
     edge_id = storage.add_edge(*edge_id)
     storage.set_edge_properties(edge_id, row)
 

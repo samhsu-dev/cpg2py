@@ -37,8 +37,10 @@ def save_json(storage: Storage, path: Path | str) -> None:
 def load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph:
     """Load a phpjoern CSV pair into a CpgGraph.
 
-    Each duplicate node row, duplicate edge row and source or target
-    that no node row named logs one warning to the logger "cpg2py".
+    Each file logs at most one warning to the logger "cpg2py": the
+    node file for rows that repeat a node identifier, the edge file
+    for rows that repeat an edge and for nodes created for a source
+    or target without a node row.
 
     Args:
         nodes: The node file.
