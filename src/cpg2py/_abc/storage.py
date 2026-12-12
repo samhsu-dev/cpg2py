@@ -22,10 +22,6 @@ def _edge_id(edge_id: _EdgeArg | tuple[Any, ...]) -> EdgeId:
     return (str(edge_id[0]), str(edge_id[1]), str(edge_id[2]), key)
 
 
-def _edge_not_found(edge: EdgeId) -> EdgeNotFoundError:
-    return EdgeNotFoundError(*edge)
-
-
 class Storage:
     """Directed multigraph of a base layer and a delta layer.
 
@@ -238,7 +234,7 @@ class Storage:
             return props
         idx = self.__base_edge(edge)
         if idx is None:
-            raise _edge_not_found(edge)
+            raise EdgeNotFoundError(*edge)
         base = self.__base
         props = self.__props(idx, self.__edge_props, base.edge_keys, base.edge_cols)
         self.__edge_props[idx] = props
@@ -321,7 +317,7 @@ class Storage:
             return dict(props)
         idx = self.__base_edge(edge)
         if idx is None:
-            raise _edge_not_found(edge)
+            raise EdgeNotFoundError(*edge)
         base = self.__base
         return dict(
             self.__props(idx, self.__edge_props, base.edge_keys, base.edge_cols)
@@ -348,7 +344,7 @@ class Storage:
             return props.get(key)
         idx = self.__base_edge(edge)
         if idx is None:
-            raise _edge_not_found(edge)
+            raise EdgeNotFoundError(*edge)
         changed = self.__edge_props.get(idx)
         if changed is not None:
             return changed.get(key)
