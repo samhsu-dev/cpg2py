@@ -4,11 +4,11 @@
 
 **Problem Statement**
 
-A [code property graph (CPG)](glossary-graph.md#code-property-graph-cpg) that [Joern](https://joern.io/) produces holds abstract syntax tree, control flow, call and data flow relations between code elements. Joern writes it in several [graph file formats](glossary-formats.md#graph-file-format), and its binary format changed between Joern versions. A developer needs to read any of these files from Python, traverse and change the graph without depending on one storage implementation, and write the changed graph back to a file that Joern loads and queries. The interface stays extensible to new query patterns and keeps the node and edge types of each graph visible to the type checker.
+A [code property graph (CPG)](glossary-graph.md#code-property-graph-cpg) that [Joern](https://joern.io/) produces holds abstract syntax tree, control flow, call and data flow relations between code elements; Joern writes it in several [graph file formats](glossary-formats.md#graph-file-format), and its binary format changed between Joern versions. A developer needs to read any of these files from Python, traverse and change the graph without depending on one storage implementation, and write the changed graph back to a file that Joern loads and queries. The interface stays extensible to new query patterns and keeps the node and edge types of each graph visible to the type checker.
 
 **System Role**
 
-cpg2py is the layer between a CPG on disk and the application code that queries and changes it. It reads every graph file format below and writes the [flatgraph file](glossary-formats.md#flatgraph-file) format that Joern 4 loads, the [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) and the [JSON file](glossary-formats.md#json-file).
+cpg2py is the layer between a CPG on disk and the application code that queries and changes it: it reads every graph file format below and writes the [flatgraph file](glossary-formats.md#flatgraph-file) format that Joern 4 loads, the [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) and the [JSON file](glossary-formats.md#json-file).
 
 **Data Flow**
 
@@ -49,7 +49,7 @@ JSON file ─────────┘                          │ provides d
 
 - **Name:** [Storage](glossary-graph.md#storage)
   - **Role:** holds the graph so that queriers, readers and writers never touch its internal structure.
-  - **Scope:** includes nodes, edges, their [properties](glossary-graph.md#property), changes to them and JSON persistence; excludes query semantics, querier types and every graph file format other than JSON.
+  - **Scope:** includes nodes, edges, their [properties](glossary-graph.md#property) and changes to them; excludes query semantics, querier types and every graph file format.
   - **Relationships:** a reader fills its [base layer](glossary-graph.md#base-layer); changes go to its [delta layer](glossary-graph.md#delta-layer); a graph querier, node querier and edge querier each hold one storage; the flatgraph writer reads it.
 - **Name:** [Graph file format](glossary-formats.md#graph-file-format)
   - **Role:** names one layout of a CPG on disk and the reader for it.
@@ -71,9 +71,13 @@ JSON file ─────────┘                          │ provides d
   - **Role:** represents one edge and gives access to its properties.
   - **Scope:** includes the edge identifier with the node identifiers of its [source](glossary-graph.md#source) and [target](glossary-graph.md#target), its [edge type](glossary-graph.md#edge-type) and [edge key](glossary-graph.md#edge-key), an existence check at creation, and property reads and writes.
   - **Relationships:** created by a graph querier; edge conditions receive it during traversal.
-- **Name:** [Node condition](glossary-graph.md#node-condition) and [edge condition](glossary-graph.md#edge-condition)
-  - **Role:** select which nodes a query yields and which edges a traversal follows.
-  - **Scope:** a predicate over a node querier or an edge querier; the default accepts every node or edge.
+- **Name:** [Node condition](glossary-graph.md#node-condition)
+  - **Role:** selects which nodes a query yields.
+  - **Scope:** a predicate over a node querier; the default accepts every node.
+  - **Relationships:** passed by application code to graph querier operations.
+- **Name:** [Edge condition](glossary-graph.md#edge-condition)
+  - **Role:** selects which edges a query yields and which edges a traversal follows.
+  - **Scope:** a predicate over an edge querier; the default accepts every edge.
   - **Relationships:** passed by application code to graph querier operations.
 - **Name:** [Joern graph querier](glossary-formats.md#joern-graph-querier)
   - **Role:** queries a Joern CPG by node label, follows its call edges and adds call edges that the flatgraph writer then writes back.
@@ -88,7 +92,7 @@ JSON file ─────────┘                          │ provides d
 
 **Data Contracts**
 
-- **With storage:** the graph querier asks for node and edge existence, outgoing and incoming edges, and property values. Storage returns node identifiers, edge identifiers and property dictionaries, and has no knowledge of querier types, query semantics or graph file formats other than JSON.
+- **With storage:** the graph querier asks for node and edge existence, outgoing and incoming edges, and property values. Storage returns node identifiers, edge identifiers and property dictionaries, and has no knowledge of querier types, query semantics or graph file formats.
 - **With node queriers:** the graph querier creates a node querier from a node identifier. The node querier reads properties from storage and exposes its node identifier for traversal.
 - **With edge queriers:** the graph querier creates an edge querier from an edge identifier. The edge querier reads properties from storage and exposes the identifier components to edge conditions.
 - **With Joern, reading:** each graph file format maps to a storage under [model.md](model.md) Cross-Structure Contracts; the node label of a Joern node becomes the `label` property and the label of a Joern edge becomes the edge type.
@@ -96,7 +100,11 @@ JSON file ─────────┘                          │ provides d
 
 **Internal Processing Flow**
 
-Format detection reads the start of the file or the folder layout and selects a reader; the reader builds the base layer of a new storage. The graph querier receives the storage, then creates node queriers and edge queriers on request; a node querier or edge querier raises an error when its node or edge is missing. Traversals ask storage for incident edges, evaluate the edge condition on each edge querier and create a node querier for the source or target each accepted edge leads to. Changes go to the delta layer, and every read merges both layers. The flatgraph writer checks the merged graph against the Joern schema, writes a new file next to the target path and then replaces the target path with it. Types, methods and traversal order: [design-querier.md](design-querier.md); the CPG graph querier and the CSV loader: [design-cpg.md](design-cpg.md); storage and JSON persistence: [design-storage.md](design-storage.md); format detection, readers, the writer and the schema: [design-formats.md](design-formats.md); the Joern graph querier: [design-joern.md](design-joern.md).
+Format detection reads the start of the file or the folder layout and selects a reader; the reader builds the base layer of a new storage. The graph querier receives the storage, then creates node queriers and edge queriers on request; a node querier or edge querier raises an error when its node or edge is missing. Traversals ask storage for incident edges, evaluate the edge condition on each edge querier and create a node querier for the source or target each accepted edge leads to.
+
+Changes go to the delta layer, and every read merges both layers. The flatgraph writer checks the merged graph against the Joern schema and writes the flatgraph file only when the check passes.
+
+Types, methods and traversal order: [design-querier.md](design-querier.md); the CPG graph querier and the CSV loader: [design-cpg.md](design-cpg.md); storage: [design-storage.md](design-storage.md); format detection, readers, writers, the JSON file and the schema: [design-formats.md](design-formats.md); the Joern graph querier: [design-joern.md](design-joern.md).
 
 ## 4. Scenarios
 
