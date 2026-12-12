@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
+from .._decimal import decimal_int
 from .._exceptions import FormatError
 from . import _zstd
 from ._export import Malformed
@@ -53,9 +54,12 @@ def node_ref(kind: int, seq: int) -> int:
 
 def seq_of(nid: str, kind: int) -> int | None:
     """Return seq when nid is the decimal str(node_ref(kind, seq))."""
-    if not (nid.isascii() and nid.isdigit()) or str(int(nid)) != nid:
+    if not (nid.isascii() and nid.isdigit()):
         return None
-    value = int(nid)
+    # The decimal text of an int has no leading zero.
+    if nid.startswith("0") and nid != "0":
+        return None
+    value = decimal_int(nid)
     if value >> _SEQ_BITS != kind:
         return None
     return value & _SEQ_MASK

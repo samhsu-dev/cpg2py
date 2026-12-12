@@ -18,8 +18,7 @@ test_cpg_node_flags_absent_column_returns_empty_list:
 test_cpg_node_accessor_removed_node_raises_node_not_found:
     Each accessor raises NodeNotFoundError once the node is removed.
 test_cpg_node_int_accessor_converts_decimal_text_of_4301_digits:
-    Disabled reproduction: an integer accessor converts a text of
-    4301 digits to int.
+    An integer accessor converts a text of 4301 digits to int.
 """
 
 from __future__ import annotations
@@ -208,11 +207,6 @@ def test_cpg_node_accessor_removed_node_raises_node_not_found(
     assert excinfo.value.node_id == "1"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the integer accessors raise the ValueError of Python's limit "
-    "of 4300 digits on the conversion of decimal text",
-)
 @pytest.mark.parametrize(
     "accessor,column",
     [

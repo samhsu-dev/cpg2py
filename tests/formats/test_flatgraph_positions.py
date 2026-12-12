@@ -21,16 +21,18 @@ test_flatgraph_write_empty_storage_reads_back_empty:
     An empty storage writes a file that reads back with no node and
     no edge, and no identifier changes.
 test_flatgraph_write_node_identifier_of_4301_digits_takes_position:
-    Disabled reproduction: a node whose identifier is a decimal text of
-    4301 digits is written and takes a position of its node kind.
+    A node whose identifier is a decimal text of 4301 digits is written
+    and takes a position of its node kind.
+test_flatgraph_write_identifier_with_leading_zero_takes_free_position:
+    A node whose identifier is kind << 32 | seq of its label behind a
+    leading zero does not keep that seq and appears in the returned
+    map.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any, Callable
-
-import pytest
 
 from cpg2py._abc import Storage
 from cpg2py._formats._flatgraph_file import read_file
@@ -184,11 +186,6 @@ def test_flatgraph_write_empty_storage_reads_back_empty(
     assert storage_snapshot(back) == {"nodes": {}, "edges": {}}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the flatgraph writer raises the ValueError of Python's limit of "
-    "4300 digits when it parses a node identifier of more digits",
-)
 def test_flatgraph_write_node_identifier_of_4301_digits_takes_position(
     tmp_path: Path,
     schema: JoernSchema,
@@ -205,3 +202,19 @@ def test_flatgraph_write_node_identifier_of_4301_digits_takes_position(
     assert list(read_flatgraph(tmp_path / "cpg.bin", schema).nodes()) == [
         flatgraph_id(schema, "CALL", 0)
     ]
+
+
+def test_flatgraph_write_identifier_with_leading_zero_takes_free_position(
+    tmp_path: Path,
+    schema: JoernSchema,
+    write_flatgraph: _Write,
+    flatgraph_id: _NodeId,
+) -> None:
+    padded = "0" + flatgraph_id(schema, "CALL", 5)
+    storage = Storage()
+    storage.add_node(padded)
+    storage.set_node_property(padded, "label", "CALL")
+
+    renamed = write_flatgraph(storage, tmp_path / "cpg.bin", schema)
+
+    assert renamed == {padded: flatgraph_id(schema, "CALL", 0)}
