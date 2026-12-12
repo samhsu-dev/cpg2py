@@ -40,6 +40,28 @@ class PropertySpec:
     quantity: PropertyQuantity
 
 
+class _Reading:
+    """Context manager that raises a missing key or a malformed entry
+    that its block meets in a schema file as a SchemaError.
+
+    Attributes:
+        element: Set by the block to the element it reads, which the
+            error names.
+    """
+
+    def __init__(self) -> None:
+        self.element = "schema"
+
+    def __enter__(self) -> _Reading:
+        return self
+
+    def __exit__(self, kind: object, error: object, traceback: object) -> None:
+        if isinstance(error, KeyError):
+            raise SchemaError([f"{self.element}: missing key {error}"]) from error
+        if isinstance(error, (ValueError, TypeError, AttributeError)):
+            raise SchemaError([f"{self.element}: malformed entry: {error}"]) from error
+
+
 class JoernSchema:
     """The node labels, properties, edge types, edge properties and
     property defaults of one Joern version."""
@@ -88,28 +110,22 @@ class JoernSchema:
 
     @classmethod
     def _from_dict(cls, data: Any) -> JoernSchema:
-        # The element being read, which an error names.
-        element = "schema"
-        try:
+        with _Reading() as reading:
             nodes: dict[str, dict[str, PropertySpec]] = {}
             for label, props in data["nodes"].items():
-                element = f"node label {label}"
+                reading.element = f"node label {label}"
                 nodes[label] = {}
                 for name, spec in props.items():
-                    element = f"property {label}.{name}"
+                    reading.element = f"property {label}.{name}"
                     nodes[label][name] = PropertySpec(
                         PropertyType(spec["type"]), PropertyQuantity(spec["quantity"])
                     )
             edges: dict[str, str | None] = {}
             for etype, entry in data["edges"].items():
-                element = f"edge type {etype}"
+                reading.element = f"edge type {etype}"
                 edges[etype] = entry["property"]
-            element = "schema"
+            reading.element = "schema"
             return cls(str(data["version"]), nodes, edges, data["defaults"])
-        except KeyError as error:
-            raise SchemaError([f"{element}: missing key {error}"]) from error
-        except (ValueError, TypeError, AttributeError) as error:
-            raise SchemaError([f"{element}: malformed entry: {error}"]) from error
 
     def kind(self, label: str) -> int:
         """Return the node kind of label, its position in node_labels.
