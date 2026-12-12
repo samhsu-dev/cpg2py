@@ -202,21 +202,21 @@ class JoernSchema:
         return problems
 
     def __edge_problems(self, storage: Storage, eid: EdgeId) -> list[str]:
-        etype = eid[2]
+        etype, edge = eid[2], _shown(eid)
         if etype not in self.__edges:
-            return [f"edge {eid}: unknown edge type '{etype}'"]
+            return [f"edge {edge}: unknown edge type '{etype}'"]
         expected = self.__edges[etype]
         allowed = f"'{expected}'" if expected is not None else "none"
         problems = []
         for name, value in storage.edge_properties(eid).items():
             if name != expected:
                 problems.append(
-                    f"edge {eid}: edge property '{name}' is not the edge"
+                    f"edge {edge}: edge property '{name}' is not the edge"
                     f" property of {etype}, which is {allowed}"
                 )
             elif not isinstance(value, str):
                 problems.append(
-                    f"edge {eid}: edge property '{name}' must be string,"
+                    f"edge {edge}: edge property '{name}' must be string,"
                     f" got {_shown(value)}"
                 )
         return problems
@@ -261,10 +261,13 @@ def _value_problem(storage: Storage, spec: PropertySpec, value: Any) -> str | No
 def _shown(value: Any) -> str:
     """The text of value in a problem. Python refuses the decimal text
     of an int of more digits than sys.get_int_max_str_digits, alone or
-    inside a list; such a value is named by its type."""
+    inside a list; such a value is named by its type, and an edge
+    identifier with such an edge key keeps its other components."""
     try:
         return repr(value)
     except ValueError:
+        if isinstance(value, tuple):
+            return f"({', '.join(_shown(part) for part in value)})"
         return f"a {type(value).__name__} too long to write"
 
 

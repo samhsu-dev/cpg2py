@@ -21,6 +21,9 @@ test_schema_check_limit_keeps_first_problems_nodes_before_edges:
 test_schema_check_unhashable_label_or_long_int_raises_schema_error:
     A label that is a list or a dictionary, or an int value of 4301
     digits, alone or in a list, raises SchemaError naming the node.
+test_schema_check_edge_key_of_4301_digits_raises_schema_error:
+    Each edge rule reports an edge whose edge key has 4301 digits by
+    its source, target and edge type.
 """
 
 from __future__ import annotations
@@ -202,3 +205,29 @@ def test_schema_check_unhashable_label_or_long_int_raises_schema_error(
         schema.check(storage)
 
     assert "c1" in excinfo.value.problems[0]
+
+
+@pytest.mark.parametrize(
+    ("edge_type", "properties", "word"),
+    [
+        # an edge type the schema lacks
+        ("CALLS", {}, "unknown edge type"),
+        # an edge property that is not the one of the edge type
+        ("CALL", {"VARIABLE": "x"}, "VARIABLE"),
+        # an edge property value that is not a string
+        ("REACHING_DEF", {"VARIABLE": 3}, "must be string"),
+    ],
+)
+def test_schema_check_edge_key_of_4301_digits_raises_schema_error(
+    schema: JoernSchema, edge_type: str, properties: dict[str, Any], word: str
+) -> None:
+    storage = _storage()
+    eid = storage.add_edge("c1", "c2", edge_type, 10**4300)
+    storage.set_edge_properties(eid, properties)
+
+    with pytest.raises(SchemaError) as excinfo:
+        schema.check(storage)
+
+    (problem,) = excinfo.value.problems
+    assert problem.startswith(f"edge ('c1', 'c2', '{edge_type}', a int too long")
+    assert word in problem
