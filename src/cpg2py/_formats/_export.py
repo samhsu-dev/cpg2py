@@ -12,6 +12,7 @@ from typing import Any
 
 from .._abc.base import GraphBase, GraphBuilder
 from .._exceptions import FormatError
+from ._conversion import ErrorConversion
 from .schema import JoernSchema, PropertyQuantity, PropertyType
 
 # Key of the edge property of an edge type for which the schema names
@@ -19,7 +20,7 @@ from .schema import JoernSchema, PropertyQuantity, PropertyType
 UNKNOWN_EDGE_PROPERTY = "PROPERTY"
 
 
-class Malformed:
+class Malformed(ErrorConversion):
     """Context manager that raises a missing key or a value of the
     wrong type that its block meets while it reads element as a
     FormatError naming path and element. A FormatError its block
@@ -36,17 +37,15 @@ class Malformed:
         self._element = element
         self.index: int | None = None
 
-    def __enter__(self) -> Malformed:
-        return self
-
-    def __exit__(self, kind: object, error: object, traceback: object) -> None:
+    def converted(self, error: Exception) -> Exception | None:
+        """Return the FormatError for error, or None for a
+        FormatError."""
         if isinstance(error, FormatError):
-            return
-        if isinstance(error, (KeyError, TypeError, ValueError, AttributeError)):
-            element = self._element
-            if self.index is not None:
-                element = f"{element} {self.index}"
-            raise FormatError(self._path, f"malformed {element}: {error!r}") from error
+            return None
+        element = self._element
+        if self.index is not None:
+            element = f"{element} {self.index}"
+        return FormatError(self._path, f"malformed {element}: {error!r}")
 
 
 class NodeTable:
