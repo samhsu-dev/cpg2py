@@ -179,10 +179,10 @@ def test_flatgraph_read_node_ids_and_labels(tiny: Storage, schema: JoernSchema) 
 def test_flatgraph_read_property_values_follow_schema(
     tiny: Storage, schema: JoernSchema
 ) -> None:
-    meta = tiny.node_properties(_nid(schema, "META_DATA", 0)) or {}
+    meta = tiny.node_properties(_nid(schema, "META_DATA", 0))
     greet = _by_prop(tiny, "METHOD", "NAME", "greet")
     echo = _by_prop(tiny, "METHOD", "NAME", "echo")
-    block = tiny.node_properties(_nid(schema, "BLOCK", 16)) or {}
+    block = tiny.node_properties(_nid(schema, "BLOCK", 16))
     call = _by_prop(tiny, "CALL", "NAME", "greet")
     assign = _by_prop(tiny, "CALL", "CODE", '$text = "Hello, " . $name')
 
@@ -224,7 +224,7 @@ def test_flatgraph_read_property_unknown_to_schema(
         encoding="utf-8",
     )
     storage = _read(tiny_fg, JoernSchema.from_json(small))
-    meta = storage.node_properties(_nid(schema, "META_DATA", 0)) or {}
+    meta = storage.node_properties(_nid(schema, "META_DATA", 0))
 
     assert meta["label"] == "META_DATA"
     assert meta["LANGUAGE"] == "PHP"
@@ -232,7 +232,7 @@ def test_flatgraph_read_property_unknown_to_schema(
     reaching = [
         storage.edge_properties(e) for e in storage.edges() if e[2] == "REACHING_DEF"
     ]
-    assert {"PROPERTY"} == {k for props in reaching for k in props or {}}
+    assert {"PROPERTY"} == {k for props in reaching for k in props}
     # MEMBER nodes hold two values, CALL nodes at most one.
     call = _by_prop(storage, "CALL", "NAME", "greet")
     assert storage.node_property(call, "DYNAMIC_TYPE_HINT_FULL_NAME") == ["greet"]
@@ -396,7 +396,7 @@ def test_flatgraph_write_new_nodes_take_free_positions(
     }
     back = _read(tmp_path / "cpg.bin", schema)
     assert (new_call, greet, "CALL", 0) in set(back.out_edges(new_call))
-    props = back.node_properties(new_call) or {}
+    props = back.node_properties(new_call)
     assert props["NAME"] == "greet"
     assert (props["CODE"], props["ORDER"], props["ARGUMENT_INDEX"]) == (
         "<empty>",
@@ -438,7 +438,7 @@ def test_flatgraph_write_reference_values_follow_renamed_nodes(
     renamed = _write(tiny, tmp_path / "cpg.bin", schema)
 
     back = _read(tmp_path / "cpg.bin", schema)
-    pair = back.node_properties(renamed["pair"]) or {}
+    pair = back.node_properties(renamed["pair"])
     assert (pair["node"], pair["tag"]) == (greet, renamed["tag"])
     assert back.node_property(renamed["finding"], "evidence") == [
         greet,
@@ -749,7 +749,7 @@ def test_flatgraph_write_multi_valued_count_zero_reads_as_list(
     back = _read(tmp_path / "cpg.bin", schema)
     assert back.node_property(renamed["a"], "POSSIBLE_TYPES") == ["int"]
     assert back.node_property(renamed["b"], "POSSIBLE_TYPES") == []
-    assert "POSSIBLE_TYPES" not in (back.node_properties(renamed["c"]) or {})
+    assert "POSSIBLE_TYPES" not in back.node_properties(renamed["c"])
 
 
 def test_flatgraph_read_several_values_of_single_property_raises(

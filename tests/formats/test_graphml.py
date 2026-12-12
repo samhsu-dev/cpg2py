@@ -57,7 +57,7 @@ def _snapshot(storage: Storage) -> dict[str, Any]:
     nodes = {
         n: {
             k: v
-            for k, v in (storage.node_properties(n) or {}).items()
+            for k, v in storage.node_properties(n).items()
             if not isinstance(v, list)
         }
         for n in storage.nodes()
@@ -110,10 +110,10 @@ def test_graphml_read_matches_flatgraph_sample(
 
 
 def test_graphml_read_values_follow_key_types(tiny: Storage) -> None:
-    meta = tiny.node_properties(_by_prop(tiny, "META_DATA", "LANGUAGE", "PHP")) or {}
-    greet = tiny.node_properties(_by_prop(tiny, "METHOD", "NAME", "greet")) or {}
+    meta = tiny.node_properties(_by_prop(tiny, "META_DATA", "LANGUAGE", "PHP"))
+    greet = tiny.node_properties(_by_prop(tiny, "METHOD", "NAME", "greet"))
     echo = _by_prop(tiny, "METHOD", "NAME", "echo")
-    call = tiny.node_properties(_by_prop(tiny, "CALL", "NAME", "greet")) or {}
+    call = tiny.node_properties(_by_prop(tiny, "CALL", "NAME", "greet"))
 
     assert greet["LINE_NUMBER"] == 3
     assert greet["IS_EXTERNAL"] is False

@@ -2,7 +2,7 @@
 
 test_graph_querier_instantiation_raises_type_error:
     The class is abstract: node and edge have no implementation.
-test_graph_querier_storage_returns_target:
+test_graph_querier_storage_returns_constructor_storage:
     storage returns the storage given to the constructor.
 test_graph_querier_nodes_default_yields_all_in_insertion_order:
     Without a condition nodes yields every node in order.
@@ -142,7 +142,7 @@ def test_graph_querier_instantiation_raises_type_error(
         GraphQuerier(storage)
 
 
-def test_graph_querier_storage_returns_target(storage: Storage) -> None:
+def test_graph_querier_storage_returns_constructor_storage(storage: Storage) -> None:
     assert _Graph(storage).storage is storage
 
 

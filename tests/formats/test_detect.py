@@ -6,7 +6,7 @@ test_detect_format_storage_json_files_are_json:
     The JSON files of the load_storage tests are JSON.
 test_graph_format_values_name_formats:
     "phpjoern-csv" and "neo4jcsv" name PHPJOERN_CSV and NEO4J_CSV, and
-    the retired value "csv" names no format.
+    "csv" names no format.
 test_detect_format_phpjoern_folder_is_phpjoern_csv:
     A folder holding nodes.csv and rels.csv is a phpjoern CSV pair.
 test_detect_format_first_bytes_name_format:

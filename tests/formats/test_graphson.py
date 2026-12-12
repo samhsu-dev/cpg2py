@@ -45,7 +45,7 @@ def _snapshot(storage: Storage) -> dict[str, Any]:
     """Node properties without empty lists, which GraphSON leaves out,
     and edges with edge keys and edge properties."""
     nodes = {
-        n: {k: v for k, v in (storage.node_properties(n) or {}).items() if v != []}
+        n: {k: v for k, v in storage.node_properties(n).items() if v != []}
         for n in storage.nodes()
     }
     edges = {e: storage.edge_properties(e) for e in storage.edges()}
@@ -124,8 +124,8 @@ def test_graphson_read_matches_flatgraph_sample(
 
 
 def test_graphson_read_values_follow_types_and_schema(tiny: Storage) -> None:
-    meta = tiny.node_properties(_by_prop(tiny, "META_DATA", "LANGUAGE", "PHP")) or {}
-    greet = tiny.node_properties(_by_prop(tiny, "METHOD", "NAME", "greet")) or {}
+    meta = tiny.node_properties(_by_prop(tiny, "META_DATA", "LANGUAGE", "PHP"))
+    greet = tiny.node_properties(_by_prop(tiny, "METHOD", "NAME", "greet"))
     echo = _by_prop(tiny, "METHOD", "NAME", "echo")
     call = _by_prop(tiny, "CALL", "NAME", "greet")
 
