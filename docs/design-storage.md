@@ -22,8 +22,8 @@ The type alias `EdgeId = tuple[str, str, str, int]` names an [edge identifier](g
 - **Construction**: `Storage(base: GraphBase | None = None)`; without `base` the base layer is empty.
 - **State** (private):
   - the `GraphBase`.
-  - delta of nodes: the set of removed base node indices; for each base node index changed by a property write, its complete property dictionary; for each added node identifier, its property dictionary and its lists of added outgoing and incoming edge identifiers, in addition order.
-  - delta of edges: the set of removed base edge indices; for each base edge index changed by a property write, its complete property dictionary; for each added edge identifier, its property dictionary in addition order; for each node identifier with an added edge, the added outgoing and incoming edge identifiers.
+  - delta of nodes: the set of removed base node indices; for each base node index changed by a property write, its complete property dictionary; for each added node identifier, its property dictionary, in addition order.
+  - delta of edges: the set of removed base edge indices; for each base edge index changed by a property write, its complete property dictionary; for each added edge identifier, its property dictionary, in addition order; for each node identifier, of a base node or an added node, that is the source or the target of an added edge, the list of its added outgoing and the list of its added incoming edge identifiers, in addition order.
   - a change counter that every structure change increments.
 - **Input conversion**: every method converts a node identifier, the source, target and edge type of an edge identifier, and each property key with `str()`, and the edge key with `int()`, before use.
 - **Errors**: a method with no Errors entry raises no exception of its own. `add_node`, `remove_node` and `remove_edge` report by their return value whether they changed the storage; every property method raises when its node or edge is absent.

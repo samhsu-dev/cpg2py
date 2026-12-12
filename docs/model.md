@@ -20,7 +20,7 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 | source | edge → [source](glossary-graph.md#source) | each edge has exactly 1 | the node the relation starts at |
 | target | edge → [target](glossary-graph.md#target) | each edge has exactly 1 | the node the relation ends at |
 | edge type | edge → [edge type](glossary-graph.md#edge-type) | each edge has exactly 1 | the kind of relation |
-| edge key | edge → [edge key](glossary-graph.md#edge-key) | each edge has exactly 1 | the position of the edge among its [parallel edges](glossary-graph.md#parallel-edge), the edges with the same source, target and edge type |
+| edge key | edge → [edge key](glossary-graph.md#edge-key) | each edge has exactly 1 | the position of the edge among its [parallel edges](glossary-graph.md#parallel-edge) |
 | property | node or edge → property | 0..n per node or edge, one per key | data attached to the element |
 | node label | node → [node label](glossary-graph.md#node-label) | 0..1 per node; exactly 1 for a node read from a Joern graph file format | the Joern node kind, stored as the property `label` |
 | `PARENT_OF` | parent node → child node | 0..n children per node | abstract syntax tree containment |
