@@ -20,7 +20,7 @@ from .._abc.base import GraphBase, GraphBuilder
 from .._abc.storage import EdgeId, Storage
 from .._exceptions import FormatError
 from . import _zstd
-from ._export import UNKNOWN_EDGE_PROPERTY, FileEdges, malformed
+from ._export import FileEdges, edge_property_name, malformed
 from .schema import JoernSchema, PropertyQuantity, PropertySpec, PropertyType
 
 MAGIC = b"FLT GRPH"
@@ -289,7 +289,7 @@ class _Reader:
             values = self.file.array(prop, f"{what} property")
             if len(values) < len(neighbors):
                 raise self.fail(f"{what}: fewer property values than neighbors")
-        pname = self.schema.edge_property(etype) or UNKNOWN_EDGE_PROPERTY
+        pname = edge_property_name(self.schema, etype)
         targets = self.names_of(neighbors)
         ids = self.ids
         add_edge = builder.add_edge

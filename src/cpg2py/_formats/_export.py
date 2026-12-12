@@ -141,8 +141,9 @@ class FileEdges:
 
 
 def edge_property_name(schema: JoernSchema, etype: str) -> str:
-    """The key of the edge property of etype: the schema name, or
-    PROPERTY for an edge type the schema lacks."""
+    """The key of the edge property of etype: the name the schema
+    gives, or PROPERTY when it gives none, for an edge type the schema
+    lacks and for one it lists without an edge property."""
     return schema.edge_property(etype) or UNKNOWN_EDGE_PROPERTY
 
 
