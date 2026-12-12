@@ -115,9 +115,19 @@ class FlatgraphFile:
 
     def array(self, desc: Mapping[str, Any], what: str = "array") -> array[Any]:
         """Decode the array that the descriptor desc points to."""
-        code, frame, size = self._frame(desc, what)
+        # The descriptor is read here: a call per array adds to the
+        # time of every flatgraph read.
         try:
-            data = _zstd.decompress(frame, size)
+            code = _CODES[desc["type"]]
+            start = int(desc["startOffset"])
+            length = int(desc["compressedLength"])
+            size = int(desc["decompressedLength"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise FormatError(self.path, f"{what}: bad descriptor {desc}") from error
+        if start < _HEADER or start + length > self.end:
+            raise FormatError(self.path, f"{what}: bytes out of range {desc}")
+        try:
+            data = _zstd.decompress(self.raw[start : start + length], size)
         except FormatError as error:
             raise FormatError(self.path, f"{what}: {error.message}") from error
         values = array(code)
@@ -129,20 +139,6 @@ class FlatgraphFile:
         if sys.byteorder == "big":  # pragma: no cover
             values.byteswap()
         return values
-
-    def _frame(self, desc: Mapping[str, Any], what: str) -> tuple[str, bytes, int]:
-        """Return the array type code, the compressed bytes and the
-        decompressed length of the array that desc points to."""
-        try:
-            code = _CODES[desc["type"]]
-            start = int(desc["startOffset"])
-            length = int(desc["compressedLength"])
-            size = int(desc["decompressedLength"])
-        except (KeyError, TypeError, ValueError) as error:
-            raise FormatError(self.path, f"{what}: bad descriptor {desc}") from error
-        if start < _HEADER or start + length > self.end:
-            raise FormatError(self.path, f"{what}: bytes out of range {desc}")
-        return code, self.raw[start : start + length], size
 
     def strings(self) -> list[str]:
         """Decode the string pool."""

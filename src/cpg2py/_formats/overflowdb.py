@@ -128,10 +128,11 @@ def _typed_map(found: Any, nid: Any) -> dict[Any, Any]:
 
 
 def _int(found: Any, nid: Any, what: str) -> int:
-    if not _is_int(found):
+    # The check of _is_int, written out: a call here adds to the time
+    # of every identifier and count read.
+    if type(found) is not int:
         raise DecodeError(f"node {nid}: {what} {found!r} is not an integer")
-    number: int = found
-    return number
+    return found
 
 
 def _count(found: Any, nid: Any, what: str) -> int:
