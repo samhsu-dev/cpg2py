@@ -146,11 +146,12 @@ class GraphBuilder:
         if key is not None:
             self.__key[eidx] = key
             self.__has_keys = True
-        for name, value in props.items():
-            col = self.__edge_cols.get(name)
-            if col is None:
-                col = self.__edge_cols[name] = {}
-            col[eidx] = value
+        if props:
+            for name, value in props.items():
+                col = self.__edge_cols.get(name)
+                if col is None:
+                    col = self.__edge_cols[name] = {}
+                col[eidx] = value
 
     def add_in_edges(self, dst: str, etype: str, srcs: Iterable[str]) -> None:
         """Record that the next incoming edges of dst are edges of
