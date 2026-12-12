@@ -234,24 +234,9 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
     name = str(path)
     with open(path, "rb") as file:
         data = file.read()
+    table = NodeTable(name, schema)
     try:
-        store = _mvstore.MVStore(data)
-        records = store.read_map("nodes", object_value, object_value)
-        names = _Names(store)
-        table = NodeTable(name, schema)
-        edges: list[tuple[str, str, str, dict[str, Any]]] = []
-        incoming: list[tuple[str, str, list[str]]] = []
-        for key, record in records:
-            nid, label, values, out, into = _record(key, record, names, schema)
-            # Once per node over the properties of its node label.
-            for pname in schema.properties(label):
-                if pname not in values:
-                    default = table.default(label, pname)
-                    if default is not None:
-                        values[pname] = [default]
-            table.add(nid, label, values)
-            edges.extend((nid, *edge) for edge in out)
-            incoming.extend((nid, etype, srcs) for etype, srcs in into)
+        edges, incoming = _read_nodes(data, table, schema)
     except DecodeError as error:
         raise FormatError(name, str(error)) from error
     file_edges = FileEdges(table.builder(), name)
@@ -260,3 +245,38 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
     for dst, etype, srcs in incoming:
         file_edges.add_in_edges(dst, etype, srcs)
     return file_edges.freeze()
+
+
+_Edges = list[tuple[str, str, str, dict[str, Any]]]
+_Incoming = list[tuple[str, str, list[str]]]
+
+
+def _read_nodes(
+    data: bytes, table: NodeTable, schema: JoernSchema
+) -> tuple[_Edges, _Incoming]:
+    # Adds the node of each record of the file data to table and
+    # returns the edges as (source, target, edge type, edge properties)
+    # and the incoming orders as (target, edge type, sources).
+    store = _mvstore.MVStore(data)
+    records = store.read_map("nodes", object_value, object_value)
+    names = _Names(store)
+    edges: _Edges = []
+    incoming: _Incoming = []
+    for key, record in records:
+        nid, label, values, out, into = _record(key, record, names, schema)
+        _add_defaults(table, label, values)
+        table.add(nid, label, values)
+        edges.extend((nid, *edge) for edge in out)
+        incoming.extend((nid, etype, srcs) for etype, srcs in into)
+    return edges, incoming
+
+
+def _add_defaults(table: NodeTable, label: str, values: dict[str, list[Any]]) -> None:
+    """Give each property of the node label that values lacks its
+    schema default; runs once per node."""
+    for pname in table.schema.properties(label):
+        if pname in values:
+            continue
+        default = table.default(label, pname)
+        if default is not None:
+            values[pname] = [default]
