@@ -40,7 +40,8 @@ test_storage_edge_property_methods_missing_edge_raise_edge_not_found:
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 

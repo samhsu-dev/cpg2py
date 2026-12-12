@@ -3,9 +3,8 @@ loader."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Callable
 
 from .._abc import GraphQuerier, Storage
 from .._formats import GraphFormat, JoernSchema
@@ -14,6 +13,8 @@ from .._loaders import load_storage, save_flatgraph
 from .edge import JoernEdge
 from .node import JoernNode
 
+# The edge type and node label CALL and the node label METHOD of the
+# Joern schema.
 _CALL = "CALL"
 _METHOD = "METHOD"
 
@@ -55,12 +56,12 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
         """Initialize over storage with the Joern schema that save
         checks and writes with; None takes the bundled schema."""
         super().__init__(storage)
-        self.__schema = schema_or_bundled(schema)
+        self._schema = schema_or_bundled(schema)
 
     @property
     def schema(self) -> JoernSchema:
         """The Joern schema this graph querier was created with."""
-        return self.__schema
+        return self._schema
 
     def node(self, node_id: str) -> JoernNode:
         """Return a node by its identifier.

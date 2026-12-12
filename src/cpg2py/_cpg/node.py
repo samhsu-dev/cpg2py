@@ -33,54 +33,66 @@ class CpgNode(NodeQuerier):
         type: Property "type".
     """
 
-    def __integer(self, *names: str) -> int | None:
+    def _integer(self, *names: str) -> int | None:
         return decimal(str(self.first_property(*names)))
 
     @property
     def code(self) -> str | None:
+        """The property "code"."""
         return self.get_property("code")
 
     @property
     def label(self) -> str | None:
+        """The property "labels:label" or "labels"."""
         return self.first_property("labels:label", "labels")
 
     @property
     def flags(self) -> list[str]:
+        """The flags of the node, split at spaces."""
         flags_str = self.first_property("flags:string_array", "flags:string[]", "flags")
         return str(flags_str).split(" ") if flags_str is not None else []
 
     @property
     def line_number(self) -> int | None:
-        return self.__integer("lineno:int", "lineno")
+        """The property "lineno:int" or "lineno" as an integer."""
+        return self._integer("lineno:int", "lineno")
 
     @property
     def child_index(self) -> int | None:
-        return self.__integer("childnum:int", "childnum")
+        """The child index of the node as an integer."""
+        return self._integer("childnum:int", "childnum")
 
     @property
     def func_id(self) -> int | None:
-        return self.__integer("funcid:int", "funcid")
+        """The property "funcid:int" or "funcid" as an integer."""
+        return self._integer("funcid:int", "funcid")
 
     @property
     def class_name(self) -> str | None:
+        """The property "classname"."""
         return self.get_property("classname")
 
     @property
     def namespace(self) -> str | None:
+        """The property "namespace"."""
         return self.get_property("namespace")
 
     @property
     def name(self) -> str | None:
+        """The property "name"."""
         return self.get_property("name")
 
     @property
     def end_line_number(self) -> int | None:
-        return self.__integer("endlineno:int", "endlineno")
+        """The property "endlineno:int" or "endlineno" as an integer."""
+        return self._integer("endlineno:int", "endlineno")
 
     @property
     def comment(self) -> str | None:
+        """The property "doccomment"."""
         return self.get_property("doccomment")
 
     @property
     def type(self) -> str | None:
+        """The property "type"."""
         return self.get_property("type")

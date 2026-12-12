@@ -1,4 +1,5 @@
-"""Tests of the incidence of a Storage graph (cpg2py._abc.storage).
+"""Tests of the incidence of a Storage graph
+(cpg2py._abc._storage_reads).
 
 test_storage_out_edges_returns_edges_with_that_source:
     out_edges yields the incident edges whose source is the node.

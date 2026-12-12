@@ -3,8 +3,7 @@ pair."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from typing import Callable
+from collections.abc import Callable, Iterable
 
 from .._abc import GraphQuerier
 from .._abc.graph import always_true
@@ -12,6 +11,8 @@ from .._exceptions import TopFileNotFoundError
 from .edge import CpgEdge
 from .node import CpgNode
 
+# Edge types, the node type of a file and the flag of a top file as
+# phpjoern writes them into a CSV pair.
 _PARENT_OF = "PARENT_OF"
 _FLOWS_TO = "FLOWS_TO"
 _TOP_FILE_EDGE_TYPES = (_PARENT_OF, "ENTRY", "EXIT")

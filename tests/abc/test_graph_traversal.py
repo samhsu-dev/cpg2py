@@ -28,7 +28,7 @@ test_graph_querier_negative_max_depth_raises_value_error_at_call:
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 import pytest
 
@@ -177,5 +177,7 @@ def test_graph_querier_max_depth_counts_the_shortest_path(
 def test_graph_querier_negative_max_depth_raises_value_error_at_call(
     tree: _Graph, method: str
 ) -> None:
-    with pytest.raises(ValueError, match="max_depth"):
+    with pytest.raises(ValueError) as excinfo:
         getattr(tree, method)(tree.node("1"), max_depth=-1)
+
+    assert "max_depth" in excinfo.value.args[0]

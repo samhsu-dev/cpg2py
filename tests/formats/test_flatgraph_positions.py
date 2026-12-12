@@ -31,8 +31,9 @@ test_flatgraph_write_identifier_with_leading_zero_takes_free_position:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from cpg2py._abc import Storage
 from cpg2py._formats._flatgraph_file import read_file
@@ -94,31 +95,24 @@ def test_flatgraph_write_new_nodes_take_free_positions(
     flatgraph_id: _NodeId,
     node_by_property: Callable[..., str],
 ) -> None:
-    greet = node_by_property(tiny, "METHOD", "NAME", "greet")
+    greet = node_by_property(tiny, "METHOD", ("NAME", "greet"))
     tiny.add_node("new-call")
     tiny.set_node_properties("new-call", {"label": "CALL", "NAME": "greet"})
-    tiny.add_node(flatgraph_id(schema, "METHOD", 0) + "x")
-    tiny.set_node_properties(
-        flatgraph_id(schema, "METHOD", 0) + "x", {"label": "LOCAL"}
-    )
+    local = flatgraph_id(schema, "METHOD", 0) + "x"
+    tiny.add_node(local)
+    tiny.set_node_properties(local, {"label": "LOCAL"})
     tiny.add_edge("new-call", greet, "CALL")
 
     renamed = write_flatgraph(tiny, tmp_path / "cpg.bin", schema)
 
     new_call = flatgraph_id(schema, "CALL", 22)
-    assert renamed == {
-        "new-call": new_call,
-        flatgraph_id(schema, "METHOD", 0) + "x": flatgraph_id(schema, "LOCAL", 6),
-    }
+    assert renamed == {"new-call": new_call, local: flatgraph_id(schema, "LOCAL", 6)}
     back = read_flatgraph(tmp_path / "cpg.bin", schema)
     assert (new_call, greet, "CALL", 0) in set(back.out_edges(new_call))
     props = back.node_properties(new_call)
     assert props["NAME"] == "greet"
-    assert (props["CODE"], props["ORDER"], props["ARGUMENT_INDEX"]) == (
-        "<empty>",
-        -1,
-        -1,
-    )
+    defaults = [props[key] for key in ("CODE", "ORDER", "ARGUMENT_INDEX")]
+    assert defaults == ["<empty>", -1, -1]
     assert "LINE_NUMBER" not in props
 
 

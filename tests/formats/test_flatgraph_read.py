@@ -32,8 +32,9 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from cpg2py._abc import Storage
 from cpg2py._formats._flatgraph_file import INCOMING, OUTGOING, read_file
@@ -41,7 +42,7 @@ from cpg2py._formats.schema import JoernSchema
 
 _Read = Callable[[Path, JoernSchema], Storage]
 _NodeId = Callable[[JoernSchema, str, int], str]
-_ByProperty = Callable[[Storage, str, str, Any], str]
+_ByProperty = Callable[[Storage, str, tuple[str, Any]], str]
 
 
 def test_flatgraph_read_counts_match_manifest(
@@ -84,11 +85,11 @@ def test_flatgraph_read_property_values_follow_schema(
     node_by_property: _ByProperty,
 ) -> None:
     meta = tiny.node_properties(flatgraph_id(schema, "META_DATA", 0))
-    greet = node_by_property(tiny, "METHOD", "NAME", "greet")
-    echo = node_by_property(tiny, "METHOD", "NAME", "echo")
+    greet = node_by_property(tiny, "METHOD", ("NAME", "greet"))
+    echo = node_by_property(tiny, "METHOD", ("NAME", "echo"))
     block = tiny.node_properties(flatgraph_id(schema, "BLOCK", 16))
-    call = node_by_property(tiny, "CALL", "NAME", "greet")
-    assign = node_by_property(tiny, "CALL", "CODE", '$text = "Hello, " . $name')
+    call = node_by_property(tiny, "CALL", ("NAME", "greet"))
+    assign = node_by_property(tiny, "CALL", ("CODE", '$text = "Hello, " . $name'))
 
     assert meta["LANGUAGE"] == "PHP"
     assert meta["VERSION"] == "4.0.655"
@@ -110,8 +111,8 @@ def test_flatgraph_read_edges_from_outgoing_side_with_keys(
     flatgraph_id: _NodeId,
     node_by_property: _ByProperty,
 ) -> None:
-    run_call = node_by_property(tiny, "CALL", "CODE", 'run($_GET["name"])')
-    run_method = node_by_property(tiny, "METHOD", "NAME", "run")
+    run_call = node_by_property(tiny, "CALL", ("CODE", 'run($_GET["name"])'))
+    run_method = node_by_property(tiny, "METHOD", ("NAME", "run"))
     block = flatgraph_id(schema, "BLOCK", 5)
     reaching = [e for e in tiny.out_edges(block) if e[2] == "REACHING_DEF"]
 
@@ -146,7 +147,7 @@ def test_flatgraph_read_property_unknown_to_schema(
     ]
     assert {"PROPERTY"} == {k for props in reaching for k in props}
     # MEMBER nodes hold two values, CALL nodes at most one.
-    call = node_by_property(storage, "CALL", "NAME", "greet")
+    call = node_by_property(storage, "CALL", ("NAME", "greet"))
     assert storage.node_property(call, "DYNAMIC_TYPE_HINT_FULL_NAME") == ["greet"]
 
 
@@ -215,6 +216,20 @@ def test_flatgraph_sample_incoming_values_repeat_outgoing_values(
     assert _edge_values(tiny_fg, INCOMING) == outgoing
 
 
+def _give_incoming_the_outgoing_values(manifest: dict[str, Any]) -> None:
+    """Give the incoming REACHING_DEF entry the property array of the
+    outgoing one, so that each side holds another value per edge."""
+    out, inc = (
+        next(
+            e
+            for e in manifest["edges"]
+            if (e["edgeLabel"], e["inout"]) == ("REACHING_DEF", side)
+        )
+        for side in (OUTGOING, INCOMING)
+    )
+    inc["property"] = out["property"]
+
+
 def test_flatgraph_read_takes_edge_property_from_outgoing_entry(
     tmp_path: Path,
     schema: JoernSchema,
@@ -230,22 +245,10 @@ def test_flatgraph_read_takes_edge_property_from_outgoing_entry(
         storage.set_edge_property(eid, "VARIABLE", value)
     path = tmp_path / "cpg.bin"
     write_flatgraph(storage, path, schema)
-
-    def swap(m: dict[str, Any]) -> None:
-        # The outgoing array holds p, q (by source position) and the
-        # incoming one q, p (in storage order); give the incoming entry
-        # the outgoing array, so that each side holds another value.
-        out, inc = (
-            next(
-                e
-                for e in m["edges"]
-                if (e["edgeLabel"], e["inout"]) == ("REACHING_DEF", side)
-            )
-            for side in (OUTGOING, INCOMING)
-        )
-        inc["property"] = out["property"]
-
-    path.write_bytes(break_manifest(path.read_bytes(), swap))
+    # The outgoing array holds p, q (by source position) and the
+    # incoming one q, p (in storage order).
+    changed = break_manifest(path.read_bytes(), _give_incoming_the_outgoing_values)
+    path.write_bytes(changed)
     assert _edge_values(path, INCOMING) != _edge_values(path, OUTGOING)
 
     back = read_flatgraph(path, schema)

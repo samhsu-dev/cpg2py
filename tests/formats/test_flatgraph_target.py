@@ -10,8 +10,10 @@ test_flatgraph_write_directory_target_raises_and_leaves_no_temp:
 
 from __future__ import annotations
 
+import errno
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 
@@ -27,9 +29,10 @@ def test_flatgraph_write_unwritable_target_raises_os_error(
 ) -> None:
     target = tmp_path / "missing" / "cpg.bin"
 
-    with pytest.raises(OSError):
+    with pytest.raises(OSError) as excinfo:
         write_flatgraph(tiny, target, schema)
 
+    assert excinfo.value.errno == errno.ENOENT
     assert not target.parent.exists()
 
 
@@ -43,8 +46,9 @@ def test_flatgraph_write_directory_target_raises_and_leaves_no_temp(
     target.mkdir()
     (target / "kept").write_text("x")
 
-    with pytest.raises(OSError):
+    with pytest.raises(OSError) as excinfo:
         write_flatgraph(tiny, target, schema)
 
+    assert excinfo.value.errno == errno.EISDIR
     assert [p.name for p in target.iterdir()] == ["kept"]
     assert sorted(p.name for p in tmp_path.iterdir()) == ["cpg.bin"]

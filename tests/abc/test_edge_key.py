@@ -52,10 +52,10 @@ class _Indexed:
     """An object that states an integer through __index__."""
 
     def __init__(self, value: int) -> None:
-        self.__value = value
+        self._value = value
 
     def __index__(self) -> int:
-        return self.__value
+        return self._value
 
 
 _REFUSED = [

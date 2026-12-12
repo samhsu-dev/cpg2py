@@ -93,8 +93,10 @@ def test_schema_property_spec_field_assignment_raises_frozen_error() -> None:
 
 
 def test_schema_kind_unknown_label_raises_schema_error(schema: JoernSchema) -> None:
-    with pytest.raises(SchemaError, match="NO_LABEL"):
+    with pytest.raises(SchemaError) as excinfo:
         schema.kind("NO_LABEL")
+
+    assert excinfo.value.problems == ["unknown node label 'NO_LABEL'"]
 
 
 @pytest.mark.parametrize(

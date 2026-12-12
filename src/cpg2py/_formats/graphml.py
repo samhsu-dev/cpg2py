@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
 from ._export import DECODERS, FileEdges, NodeTable, single_edge_property
 from .schema import JoernSchema
 
+# The root element of a GraphML file and the data keys under which
+# joern-export writes the node label and the edge type.
 _ROOT = "graphml"
 _NODE_LABEL = "labelV"
 _EDGE_LABEL = "labelE"
@@ -33,9 +36,11 @@ class _ElementReader:
         self.edges: list[tuple[str, str, str, dict[str, Any]]] = []
 
     def fail(self, message: str) -> FormatError:
+        """Return the FormatError that names the file and message."""
         return FormatError(self.path, message)
 
     def key(self, elem: ET.Element) -> None:
+        """Record the name and decoder that a key element declares."""
         kid, name = elem.get("id"), elem.get("attr.name")
         ktype = elem.get("attr.type", "string")
         decode = DECODERS.get(ktype)
@@ -60,6 +65,7 @@ class _ElementReader:
         return pairs
 
     def node(self, elem: ET.Element) -> None:
+        """Record the node of a node element in the node table."""
         nid = elem.get("id")
         label = None
         values: dict[str, list[Any]] = {}
@@ -73,6 +79,7 @@ class _ElementReader:
         self.table.add(nid, label, values)
 
     def edge(self, elem: ET.Element) -> None:
+        """Record the edge of an edge element."""
         src, dst = elem.get("source"), elem.get("target")
         etype = None
         values = []
@@ -104,6 +111,7 @@ class _ElementReader:
         return tag
 
     def read(self) -> GraphBase:
+        """Return the base layer of the nodes and edges of the file."""
         tag = ""
         try:
             for _, elem in ET.iterparse(self.path, events=("end",)):

@@ -45,5 +45,7 @@ def test_lzf_expand_literal_and_back_reference(stream: bytes, expected: bytes) -
 def test_lzf_expand_broken_stream_raises_decode_error(
     stream: bytes, size: int, message: str
 ) -> None:
-    with pytest.raises(DecodeError, match=message):
+    with pytest.raises(DecodeError) as excinfo:
         _lzf.expand(stream, size)
+
+    assert message in excinfo.value.args[0]

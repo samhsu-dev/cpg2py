@@ -31,8 +31,9 @@ test_flatgraph_read_save_json_load_write_keeps_incoming_entries:
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from cpg2py._abc import Storage
 from cpg2py._formats._flatgraph_file import INCOMING, OUTGOING, read_file
@@ -89,15 +90,11 @@ def test_flatgraph_write_parallel_edges_keep_edge_keys(
     flatgraph_id: _NodeId,
     storage_snapshot: Callable[[Storage], Any],
 ) -> None:
-    group = (
-        flatgraph_id(schema, "BLOCK", 5),
-        flatgraph_id(schema, "CALL", 12),
-        "REACHING_DEF",
-    )
-    assert [tiny.edge_properties(group + (k,)) for k in (0, 1)] == [
-        {"VARIABLE": "<empty>"},
-        {"VARIABLE": ""},
-    ]
+    block, call = flatgraph_id(schema, "BLOCK", 5), flatgraph_id(schema, "CALL", 12)
+    group = (block, call, "REACHING_DEF")
+    held = [tiny.edge_property(group + (k,), "VARIABLE") for k in (0, 1)]
+    assert held == ["<empty>", ""]
+    assert all(len(tiny.edge_properties(group + (k,))) == 1 for k in (0, 1))
     tiny.remove_edge(group + (0,))
     added = tiny.add_edge(*group)
     assert added == group + (0,)
@@ -186,6 +183,21 @@ def test_flatgraph_write_then_read_groups_incoming_edges_by_type(
     assert back == grouped
 
 
+def _incoming_reaching_def(path: Path) -> tuple[list[str], list[str]]:
+    """The neighbors and the edge property values of the incoming
+    REACHING_DEF entry of the IDENTIFIER nodes of a file."""
+    file = read_file(path)
+    pool = file.strings()
+    wanted = ("IDENTIFIER", "REACHING_DEF", INCOMING)
+    (entry,) = [
+        e
+        for e in file.manifest["edges"]
+        if (e["nodeLabel"], e["edgeLabel"], e["inout"]) == wanted
+    ]
+    neighbors = [str(n) for n in file.array(entry["neighbors"])]
+    return neighbors, [pool[i] for i in file.array(entry["property"])]
+
+
 def test_flatgraph_write_incoming_parallel_edges_in_edge_key_order(
     tmp_path: Path,
     schema: JoernSchema,
@@ -195,41 +207,24 @@ def test_flatgraph_write_incoming_parallel_edges_in_edge_key_order(
 ) -> None:
     storage = Storage()
     x, a, b = add_identifiers(storage, schema, 3)
-    storage.add_edge(a, x, "REACHING_DEF")
-    storage.add_edge(a, x, "REACHING_DEF")
-    storage.add_edge(b, x, "REACHING_DEF")
+    for src in (a, a, b):
+        storage.add_edge(src, x, "REACHING_DEF")
     storage.remove_edge((a, x, "REACHING_DEF", 0))
     storage.add_edge(a, x, "REACHING_DEF")
     for eid in storage.in_edges(x):
         storage.set_edge_property(eid, "VARIABLE", f"{eid[0]}:{eid[3]}")
-    assert list(storage.in_edges(x)) == [
-        (a, x, "REACHING_DEF", 1),
-        (b, x, "REACHING_DEF", 0),
-        (a, x, "REACHING_DEF", 0),
-    ]
+    stored = [(a, 1), (b, 0), (a, 0)]
+    assert list(storage.in_edges(x)) == [(s, x, "REACHING_DEF", k) for s, k in stored]
 
     write_flatgraph(storage, tmp_path / "cpg.bin", schema)
 
-    file = read_file(tmp_path / "cpg.bin")
-    pool = file.strings()
-    (entry,) = [
-        e
-        for e in file.manifest["edges"]
-        if (e["nodeLabel"], e["edgeLabel"], e["inout"])
-        == ("IDENTIFIER", "REACHING_DEF", INCOMING)
-    ]
     # x is position 0, so its incoming edges come first.
-    assert [str(n) for n in file.array(entry["neighbors"])][:3] == [a, b, a]
-    assert [pool[i] for i in file.array(entry["property"])][:3] == [
-        f"{a}:0",
-        f"{b}:0",
-        f"{a}:1",
-    ]
-    assert list(read_flatgraph(tmp_path / "cpg.bin", schema).in_edges(x)) == [
-        (a, x, "REACHING_DEF", 0),
-        (b, x, "REACHING_DEF", 0),
-        (a, x, "REACHING_DEF", 1),
-    ]
+    neighbors, values = _incoming_reaching_def(tmp_path / "cpg.bin")
+    assert neighbors[:3] == [a, b, a]
+    assert values[:3] == [f"{a}:0", f"{b}:0", f"{a}:1"]
+    back = list(read_flatgraph(tmp_path / "cpg.bin", schema).in_edges(x))
+    read = [(a, 0), (b, 0), (a, 1)]
+    assert back == [(s, x, "REACHING_DEF", k) for s, k in read]
 
 
 def test_flatgraph_write_keeps_incoming_entries_of_read_file(

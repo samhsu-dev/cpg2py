@@ -4,9 +4,9 @@ traversal."""
 from __future__ import annotations
 
 import abc
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from itertools import chain
-from typing import Callable, Generic, TypeVar
+from typing import Generic, TypeVar
 
 from .edge import EdgeQuerier
 from .node import NodeQuerier
@@ -57,7 +57,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Args:
             storage: Storage instance containing the graph
         """
-        self.__storage: Storage = storage
+        self._storage: Storage = storage
 
     @property
     def storage(self) -> Storage:
@@ -66,7 +66,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Returns:
             Storage instance
         """
-        return self.__storage
+        return self._storage
 
     def _check_storage(self, node: NodeQuerier, name: str) -> None:
         """Refuse a node querier of another storage.
@@ -78,7 +78,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Raises:
             ValueError: If node was not created over this storage.
         """
-        if not node._reads(self.__storage):
+        if not node._reads(self._storage):
             raise ValueError(
                 f"{name} '{node.node_id}' is a node querier of another storage"
             )
@@ -130,7 +130,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             Nodes matching the condition
         """
-        for node_id in self.__storage.nodes():
+        for node_id in self._storage.nodes():
             node = self.node(node_id)
             if where(node):
                 yield node
@@ -161,7 +161,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             Edges matching the condition
         """
-        for source, target, edge_type, key in self.__storage.edges():
+        for source, target, edge_type, key in self._storage.edges():
             edge = self.edge(source, target, edge_type, key)
             if where(edge):
                 yield edge
@@ -180,7 +180,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             The target of each edge the condition accepts
         """
-        for source, target, edge_type, key in self.__storage.out_edges(node.node_id):
+        for source, target, edge_type, key in self._storage.out_edges(node.node_id):
             if where(self.edge(source, target, edge_type, key)):
                 yield self.node(target)
 
@@ -198,7 +198,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             The source of each edge the condition accepts
         """
-        for source, target, edge_type, key in self.__storage.in_edges(node.node_id):
+        for source, target, edge_type, key in self._storage.in_edges(node.node_id):
             if where(self.edge(source, target, edge_type, key)):
                 yield self.node(source)
 

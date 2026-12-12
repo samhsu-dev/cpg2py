@@ -17,8 +17,9 @@ test_save_flatgraph_schema_problem_raises_before_writing:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 
@@ -50,9 +51,10 @@ def test_save_flatgraph_positional_schema_raises_type_error(
     loaded = load_storage(tiny_fg)
     out = tmp_path / "cpg.bin"
 
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError) as excinfo:
         save_flatgraph(loaded, out, JoernSchema.bundled())  # type: ignore[misc]
 
+    assert "positional" in excinfo.value.args[0]
     assert not out.exists()
 
 

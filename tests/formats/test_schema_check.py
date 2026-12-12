@@ -112,8 +112,10 @@ def test_schema_check_reference_naming_no_node_is_problem(
     storage.add_node("t")
     storage.set_node_properties("t", {"label": "TAG_NODE_PAIR", "node": "nowhere"})
 
-    with pytest.raises(SchemaError, match="nowhere"):
+    with pytest.raises(SchemaError) as excinfo:
         schema.check(storage)
+
+    assert "nowhere" in excinfo.value.problems[0]
 
 
 def test_schema_check_valid_values_pass(schema: JoernSchema) -> None:

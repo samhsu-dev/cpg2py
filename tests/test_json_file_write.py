@@ -34,9 +34,11 @@ test_save_json_value_holding_itself_raises_type_error:
 
 from __future__ import annotations
 
+import errno
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 
@@ -71,20 +73,13 @@ def test_save_json_writes_documented_layout(storage: Storage, tmp_path: Path) ->
     storage.add_edge("1", "2", "CONNECTS")
     storage.set_edge_property(("1", "2", "CONNECTS"), "w", 1)
     path = tmp_path / "graph.json"
+    edge = {"from": "1", "to": "2", "type": "CONNECTS", "key": 0, "props": {"w": 1}}
 
     save_json(storage, path)
 
     assert json.loads(path.read_text(encoding="utf-8")) == {
         "nodes": {"1": {"name": "a"}, "2": {}},
-        "edges": [
-            {
-                "from": "1",
-                "to": "2",
-                "type": "CONNECTS",
-                "key": 0,
-                "props": {"w": 1},
-            }
-        ],
+        "edges": [edge],
     }
 
 
@@ -108,15 +103,19 @@ def test_save_json_unserializable_value_raises_type_error(
     storage.add_node("1")
     storage.set_node_property("1", "k", object())
 
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError) as excinfo:
         save_json(storage, tmp_path / "graph.json")
+
+    assert "not JSON serializable" in excinfo.value.args[0]
 
 
 def test_save_json_unwritable_path_raises_os_error(
     storage: Storage, tmp_path: Path
 ) -> None:
-    with pytest.raises(OSError):
+    with pytest.raises(OSError) as excinfo:
         save_json(storage, tmp_path / "missing_dir" / "graph.json")
+
+    assert excinfo.value.errno == errno.ENOENT
 
 
 def test_save_json_base_layer_writes_merged_state(
@@ -233,6 +232,31 @@ def test_save_json_then_load_storage_keeps_flatgraph_sample(
     ]
 
 
+# The in-edges per node and the edge properties per edge of the
+# storage _reordered gives after a node 0 with an edge to 3 is added,
+# the edge (1, 3, A, 0) is removed and added again, and an edge from 3
+# to 1 is added.
+_CHANGED_INCOMING = {
+    "1": [("3", "1", "A", 0)],
+    "2": [("1", "2", "A", 0)],
+    "3": [
+        ("2", "3", "B", 0),
+        ("1", "3", "A", 1),
+        ("0", "3", "A", 0),
+        ("1", "3", "A", 0),
+    ],
+    "0": [],
+}
+_CHANGED_PROPERTIES = {
+    ("1", "3", "A", 1): {"w": 2},
+    ("1", "2", "A", 0): {},
+    ("2", "3", "B", 0): {},
+    ("0", "3", "A", 0): {},
+    ("1", "3", "A", 0): {},
+    ("3", "1", "A", 0): {},
+}
+
+
 def test_save_json_then_load_storage_keeps_incoming_order(
     tmp_path: Path,
 ) -> None:
@@ -243,32 +267,15 @@ def test_save_json_then_load_storage_keeps_incoming_order(
     storage.add_edge("1", "3", "A")
     storage.add_edge("3", "1", "A")
     path = tmp_path / "graph.json"
-    incoming = {
-        "1": [("3", "1", "A", 0)],
-        "2": [("1", "2", "A", 0)],
-        "3": [
-            ("2", "3", "B", 0),
-            ("1", "3", "A", 1),
-            ("0", "3", "A", 0),
-            ("1", "3", "A", 0),
-        ],
-        "0": [],
-    }
-    properties = {
-        ("1", "3", "A", 1): {"w": 2},
-        ("1", "2", "A", 0): {},
-        ("2", "3", "B", 0): {},
-        ("0", "3", "A", 0): {},
-        ("1", "3", "A", 0): {},
-        ("3", "1", "A", 0): {},
-    }
 
     save_json(storage, path)
     restored = load_storage(path)
 
     for graph in (storage, restored):
-        assert {n: list(graph.in_edges(n)) for n in graph.nodes()} == incoming
-        assert {e: graph.edge_properties(e) for e in graph.edges()} == properties
+        incoming = {n: list(graph.in_edges(n)) for n in graph.nodes()}
+        assert incoming == _CHANGED_INCOMING
+        properties = {e: graph.edge_properties(e) for e in graph.edges()}
+        assert properties == _CHANGED_PROPERTIES
 
 
 def test_save_json_value_holding_itself_raises_type_error(
@@ -279,5 +286,7 @@ def test_save_json_value_holding_itself_raises_type_error(
     storage.add_node("1")
     storage.set_node_property("1", "k", value)
 
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError) as excinfo:
         save_json(storage, tmp_path / "graph.json")
+
+    assert excinfo.value.args[0].startswith("value is not JSON serializable")

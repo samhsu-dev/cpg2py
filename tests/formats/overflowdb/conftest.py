@@ -1,17 +1,15 @@
-"""Fixtures of the MVStore and OverflowDB reader tests."""
+"""Fixtures of the MVStore and OverflowDB reader tests: the sample
+file and the encoders of constructed input."""
 
 from __future__ import annotations
 
 import struct
 import zlib
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
-
-from cpg2py._abc import Storage
-from cpg2py._formats import overflowdb
-from cpg2py._formats.schema import JoernSchema
 
 
 @pytest.fixture(scope="session")
@@ -20,30 +18,6 @@ def tiny_odb_partial(data_dir: Path) -> Path:
     PHP AST pass failed: it holds the nodes of the passes that need no
     AST."""
     return data_dir / "tiny-odb-partial.bin"
-
-
-@pytest.fixture
-def read_overflowdb() -> Callable[[Path, JoernSchema], Storage]:
-    """Return a function that reads an OverflowDB file into a
-    Storage."""
-
-    def read(path: Path, schema: JoernSchema) -> Storage:
-        return Storage(overflowdb.read(path, schema))
-
-    return read
-
-
-@pytest.fixture
-def write_cpg_bin() -> Callable[[Path, bytes], Path]:
-    """Return a function that writes data to cpg.bin of a directory
-    and returns the path of the file."""
-
-    def write(tmp_path: Path, data: bytes) -> Path:
-        path = tmp_path / "cpg.bin"
-        path.write_bytes(data)
-        return path
-
-    return write
 
 
 def _check_value(x: int) -> int:
@@ -100,29 +74,25 @@ class OdbEncoder:
     @staticmethod
     def pack(*values: Any) -> bytes:
         """The MessagePack encoding of each value, concatenated."""
-        out = bytearray()
-        for v in values:
-            if v is None:
-                out += b"\xc0"
-            elif isinstance(v, bool):
-                out += b"\xc3" if v else b"\xc2"
-            elif isinstance(v, int):
-                if 0 <= v < 128:
-                    out.append(v)
-                else:
-                    out += b"\xd3" + struct.pack(">q", v)
-            elif isinstance(v, float):
-                out += b"\xcb" + struct.pack(">d", v)
-            elif isinstance(v, str):
-                raw = v.encode()
-                out += b"\xd9" + bytes([len(raw)]) + raw
-            elif isinstance(v, list):
-                out += b"\xdc" + struct.pack(">H", len(v)) + OdbEncoder.pack(*v)
-            else:
-                out += bytes([0x80 | len(v)])
-                for key, item in v.items():
-                    out += OdbEncoder.pack(key, item)
-        return bytes(out)
+        return b"".join(OdbEncoder._packed(v) for v in values)
+
+    @staticmethod
+    def _packed(v: Any) -> bytes:
+        if isinstance(v, list):
+            return b"\xdc" + struct.pack(">H", len(v)) + OdbEncoder.pack(*v)
+        if isinstance(v, dict):
+            items = (OdbEncoder.pack(key, item) for key, item in v.items())
+            return bytes([0x80 | len(v)]) + b"".join(items)
+        if v is None:
+            return b"\xc0"
+        if isinstance(v, bool):
+            return b"\xc3" if v else b"\xc2"
+        if isinstance(v, int):
+            return bytes([v]) if 0 <= v < 128 else b"\xd3" + struct.pack(">q", v)
+        if isinstance(v, float):
+            return b"\xcb" + struct.pack(">d", v)
+        raw = v.encode()
+        return b"\xd9" + bytes([len(raw)]) + raw
 
     @staticmethod
     def lzf(data: bytes) -> bytes:
@@ -130,37 +100,82 @@ class OdbEncoder:
         bytes found by a full search of the window."""
         out = bytearray()
         literal = bytearray()
-
-        def flush() -> None:
-            while literal:
-                run = literal[:32]
-                out.append(len(run) - 1)
-                out.extend(run)
-                del literal[:32]
-
         i = 0
         while i < len(data):
-            best = distance = 0
-            for j in range(max(0, i - 8192), i):
-                n = 0
-                while n < 264 and i + n < len(data) and data[j + n] == data[i + n]:
-                    n += 1
-                if n > best:
-                    best, distance = n, i - j - 1
+            best, distance = OdbEncoder._longest_match(data, i)
             if best < 3:
                 literal.append(data[i])
                 i += 1
                 continue
-            flush()
-            n = best - 2
-            if n < 7:
-                out.append(n << 5 | distance >> 8)
-            else:
-                out += bytes([7 << 5 | distance >> 8, n - 7])
-            out.append(distance & 0xFF)
+            out += OdbEncoder._literal_runs(literal)
+            literal.clear()
+            out += OdbEncoder._back_reference(best - 2, distance)
             i += best
-        flush()
+        return bytes(out + OdbEncoder._literal_runs(literal))
+
+    @staticmethod
+    def _longest_match(data: bytes, i: int) -> tuple[int, int]:
+        # (length, distance - 1) of the longest match of the bytes at i.
+        best = distance = 0
+        for j in range(max(0, i - 8192), i):
+            n = 0
+            while n < 264 and i + n < len(data) and data[j + n] == data[i + n]:
+                n += 1
+            if n > best:
+                best, distance = n, i - j - 1
+        return best, distance
+
+    @staticmethod
+    def _literal_runs(literal: bytearray) -> bytes:
+        out = bytearray()
+        for at in range(0, len(literal), 32):
+            run = literal[at : at + 32]
+            out.append(len(run) - 1)
+            out += run
         return bytes(out)
+
+    @staticmethod
+    def _back_reference(n: int, distance: int) -> bytes:
+        if n < 7:
+            return bytes([n << 5 | distance >> 8, distance & 0xFF])
+        return bytes([7 << 5 | distance >> 8, n - 7, distance & 0xFF])
+
+
+@dataclass(frozen=True)
+class OdbPage:
+    """One MVStore page to add to a chunk.
+
+    Attributes:
+        map_id: Identifier of the map the page belongs to.
+        count: Number of keys.
+        body: The keys and values.
+        children: Page positions of the children; makes it an inner
+            page.
+        compress: "lzf" or "deflate"; None stores body as it is.
+        misstate: Added to the growth a Deflate page states.
+    """
+
+    map_id: int
+    count: int
+    body: bytes
+    children: list[int] | None = None
+    compress: str | None = None
+    misstate: int = 0
+
+    def kind_and_tail(self) -> tuple[int, bytes]:
+        """Return the page type byte and the bytes after it."""
+        kind = 0
+        tail = b""
+        if self.children is not None:
+            kind |= 1
+            tail += b"".join(struct.pack(">q", c) for c in self.children)
+            tail += OdbEncoder.var(1) * len(self.children)
+        if self.compress is None:
+            return kind, tail + self.body
+        lzf = self.compress == "lzf"
+        packed = OdbEncoder.lzf(self.body) if lzf else zlib.compress(self.body)
+        growth = len(self.body) - len(packed) + self.misstate
+        return kind | (2 if lzf else 6), tail + OdbEncoder.var(growth) + packed
 
 
 class OdbChunk:
@@ -172,36 +187,15 @@ class OdbChunk:
         self.block = block
         self.body = bytearray(256)
 
-    def page(
-        self,
-        map_id: int,
-        count: int,
-        body: bytes,
-        children: list[int] | None = None,
-        compress: str | None = None,
-        misstate: int = 0,
-    ) -> int:
-        """Add a page and return its page position. body holds the keys
-        and values; children makes it an inner page; compress is "lzf"
-        or "deflate", and misstate is added to the growth a Deflate page
-        states."""
-        kind = 0
-        head = OdbEncoder.var(map_id) + OdbEncoder.var(count)
-        tail = b""
-        if children is not None:
-            kind |= 1
-            tail += b"".join(struct.pack(">q", c) for c in children)
-            tail += OdbEncoder.var(1) * len(children)
-        if compress == "lzf":
-            kind |= 2
-            packed = OdbEncoder.lzf(body)
-            tail += OdbEncoder.var(len(body) - len(packed)) + packed
-        elif compress == "deflate":
-            kind |= 6
-            packed = zlib.compress(body)
-            tail += OdbEncoder.var(len(body) - len(packed) + misstate) + packed
-        else:
-            tail += body
+    def page(self, map_id: int, count: int, body: bytes) -> int:
+        """Add a leaf page that stores body, the keys and values, as it
+        is, and return its page position."""
+        return self.add(OdbPage(map_id, count, body))
+
+    def add(self, page: OdbPage) -> int:
+        """Add a page and return its page position."""
+        kind, tail = page.kind_and_tail()
+        head = OdbEncoder.var(page.map_id) + OdbEncoder.var(page.count)
         rest = head + bytes([kind]) + tail
         offset = len(self.body)
         length = 6 + len(rest)
@@ -280,6 +274,7 @@ class Odb(OdbEncoder):
     """The encoders with the chunk, file and graph builders."""
 
     Chunk = OdbChunk
+    Page = OdbPage
     file = staticmethod(odb_file)
     graph = staticmethod(odb_graph)
 

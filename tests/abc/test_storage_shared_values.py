@@ -33,18 +33,20 @@ from cpg2py._abc import Storage
 _EDGE = ("1", "2", "T", 0)
 
 
-def _set_many(storage: Storage, owner: str, name: str, value: Any) -> None:
+def _set_many(storage: Storage, owner: str, props: dict[str, Any]) -> None:
     if owner == "node":
-        storage.set_node_properties("1", {name: value})
+        storage.set_node_properties("1", props)
     else:
-        storage.set_edge_properties(_EDGE, {name: value})
+        storage.set_edge_properties(_EDGE, props)
 
 
-def _set_one(storage: Storage, owner: str, name: str, value: Any) -> None:
-    if owner == "node":
-        storage.set_node_property("1", name, value)
-    else:
-        storage.set_edge_property(_EDGE, name, value)
+def _set_one(storage: Storage, owner: str, props: dict[str, Any]) -> None:
+    """Set each property of props with a call of its own."""
+    for name, value in props.items():
+        if owner == "node":
+            storage.set_node_property("1", name, value)
+        else:
+            storage.set_edge_property(_EDGE, name, value)
 
 
 def _all(storage: Storage, owner: str) -> dict[str, Any]:
@@ -66,7 +68,7 @@ def test_storage_set_properties_keeps_given_value_object(
 ) -> None:
     given = [1]
 
-    setter(storage_with_single_edge, owner, "a", given)
+    setter(storage_with_single_edge, owner, {"a": given})
     given.append(2)
 
     assert _one(storage_with_single_edge, owner, "a") is given
@@ -91,7 +93,7 @@ def test_storage_properties_dictionary_holds_stored_value_objects(
     storage_with_single_edge: Storage, owner: str
 ) -> None:
     value = {"k": [1]}
-    _set_one(storage_with_single_edge, owner, "a", value)
+    _set_one(storage_with_single_edge, owner, {"a": value})
 
     first = _all(storage_with_single_edge, owner)
     second = _all(storage_with_single_edge, owner)
@@ -106,7 +108,7 @@ def test_storage_properties_dictionary_holds_stored_value_objects(
 def test_storage_value_changed_in_place_is_read_back(
     storage_with_single_edge: Storage, owner: str, through: str
 ) -> None:
-    _set_one(storage_with_single_edge, owner, "a", [1])
+    _set_one(storage_with_single_edge, owner, {"a": [1]})
     if through == "dictionary":
         held = _all(storage_with_single_edge, owner)["a"]
     else:

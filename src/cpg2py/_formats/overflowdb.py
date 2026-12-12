@@ -66,7 +66,8 @@ def _read_names(store: _mvstore.MVStore) -> _Names:
 
 
 def _is_int(value: Any) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
+    # The decoder gives an integer as an int and a boolean as a bool.
+    return type(value) is int
 
 
 def _fits(vtype: int, value: Any) -> bool:
@@ -127,6 +128,8 @@ def _typed_map(found: Any, nid: Any) -> dict[Any, Any]:
 
 
 def _int(found: Any, nid: Any, what: str) -> int:
+    # The check of _is_int, written out: a call here adds to the time
+    # of every identifier and count read.
     if type(found) is not int:
         raise DecodeError(f"node {nid}: {what} {found!r} is not an integer")
     return found
@@ -143,38 +146,39 @@ class _RecordReader:
     """The values of one node record in file order."""
 
     def __init__(self, data: bytes, names: _Names, schema: JoernSchema) -> None:
-        self.__unpacker = _msgpack.Unpacker(data)
-        self.__value = self.__unpacker.value
-        self.__names = names
-        self.__schema = schema
+        self._unpacker = _msgpack.Unpacker(data)
+        self._value = self._unpacker.value
+        self._names = names
+        self._schema = schema
         self.nid: Any = None
 
     def identifier(self, key: Any) -> int:
         """Return the node identifier, which is the map key."""
-        nid = _int(self.__value(), key, "identifier")
+        nid = _int(self._value(), key, "identifier")
         if nid != key:
             raise DecodeError(f"node {key}: the record names node {nid}")
         self.nid = nid
         return nid
 
     def label(self) -> str:
-        return self.__names(self.__value(), self.nid)
+        """Return the node label that the next value indexes."""
+        return self._names(self._value(), self.nid)
 
     def values(self) -> dict[str, list[Any]]:
         """Return the values each node property holds."""
         nid = self.nid
         return {
-            self.__names(index, nid): _held(typed, nid)
-            for index, typed in _typed_map(self.__value(), nid).items()
+            self._names(index, nid): _held(typed, nid)
+            for index, typed in _typed_map(self._value(), nid).items()
         }
 
     def out_edges(self) -> list[tuple[str, str, dict[str, Any]]]:
         """Return the outgoing edges as (target, edge type, edge
         properties)."""
-        value, nid = self.__value, self.nid
+        value, nid = self._value, self.nid
         edges: list[tuple[str, str, dict[str, Any]]] = []
         for _ in range(_count(value(), nid, "edge group count")):
-            etype = self.__names(value(), nid)
+            etype = self._names(value(), nid)
             for _ in range(_count(value(), nid, "edge count")):
                 target = str(_int(value(), nid, "adjacent node"))
                 found = list(_typed_map(value(), nid).values())
@@ -182,7 +186,7 @@ class _RecordReader:
                     raise DecodeError(f"node {nid}: {etype} edge with {found!r}")
                 props = {}
                 if found:
-                    pname = edge_property_name(self.__schema, etype)
+                    pname = edge_property_name(self._schema, etype)
                     props[pname] = _value(found[0], nid)
                 edges.append((target, etype, props))
         return edges
@@ -194,10 +198,10 @@ class _RecordReader:
         their order is read, so their properties are checked and
         dropped.
         """
-        value, nid = self.__value, self.nid
+        value, nid = self._value, self.nid
         incoming: list[tuple[str, list[str]]] = []
         for _ in range(_count(value(), nid, "edge group count")):
-            etype = self.__names(value(), nid)
+            etype = self._names(value(), nid)
             sources = []
             for _ in range(_count(value(), nid, "edge count")):
                 sources.append(str(_int(value(), nid, "adjacent node")))
@@ -207,18 +211,16 @@ class _RecordReader:
 
     def end(self) -> None:
         """Check that the record holds no value after those read."""
-        unpacker = self.__unpacker
+        unpacker = self._unpacker
         if unpacker.at != len(unpacker.data):
             raise DecodeError(f"node {self.nid}: value after the incoming edges")
 
 
-def _record(key: Any, data: Any, names: _Names, schema: JoernSchema) -> Any:
-    """Decode one node record into (node identifier, node label,
-    property values, outgoing edges as (target, edge type, edge
-    properties), incoming edges as (edge type, sources) per group)."""
-    if not isinstance(data, bytes):
-        raise DecodeError(f"node {key}: the record is not a byte array")
-    reader = _RecordReader(data, names, schema)
+def _record(key: Any, reader: _RecordReader) -> Any:
+    """Decode the node record of reader, held under key, into (node
+    identifier, node label, property values, outgoing edges as (target,
+    edge type, edge properties), incoming edges as (edge type, sources)
+    per group)."""
     nid = reader.identifier(key)
     label = reader.label()
     values = reader.values()
@@ -269,7 +271,10 @@ def _read_nodes(
     edges: _Edges = []
     incoming: _Incoming = []
     for key, record in records:
-        nid, label, values, out, into = _record(key, record, names, schema)
+        if not isinstance(record, bytes):
+            raise DecodeError(f"node {key}: the record is not a byte array")
+        reader = _RecordReader(record, names, schema)
+        nid, label, values, out, into = _record(key, reader)
         _add_defaults(table, label, values)
         table.add(nid, label, values)
         edges.extend((nid, *edge) for edge in out)

@@ -33,8 +33,9 @@ test_graphml_read_edge_with_two_properties_raises_format_error:
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 
@@ -89,28 +90,28 @@ def _write(tmp_path: Path, body: str) -> Path:
 
 
 def test_graphml_read_matches_flatgraph_sample(
-    tiny: Storage, tiny_fg: Path, schema: JoernSchema
+    tiny: Storage,
+    tiny_fg: Path,
+    schema: JoernSchema,
+    check_sample_edges: Callable[[dict[Any, Any]], None],
 ) -> None:
     expected = _snapshot(Storage(flatgraph.read(tiny_fg, schema)))
-    block = str(schema.kind("BLOCK") << 32 | 5)
 
-    assert _snapshot(tiny) == expected
-    assert len(expected["edges"]) == 910
-    call = str(schema.kind("CALL") << 32 | 12)
-    # Parallel REACHING_DEF edges; the second has an empty data element.
-    assert expected["edges"][(block, call, "REACHING_DEF", 0)] == {
-        "VARIABLE": "<empty>"
-    }
-    assert expected["edges"][(block, call, "REACHING_DEF", 1)] == {"VARIABLE": ""}
+    found = _snapshot(tiny)
+
+    assert found == expected
+    check_sample_edges(found["edges"])
 
 
 def test_graphml_read_values_follow_key_types(
     tiny: Storage, node_by_property: Callable[..., str]
 ) -> None:
-    meta = tiny.node_properties(node_by_property(tiny, "META_DATA", "LANGUAGE", "PHP"))
-    greet = tiny.node_properties(node_by_property(tiny, "METHOD", "NAME", "greet"))
-    echo = node_by_property(tiny, "METHOD", "NAME", "echo")
-    call = tiny.node_properties(node_by_property(tiny, "CALL", "NAME", "greet"))
+    meta = tiny.node_properties(
+        node_by_property(tiny, "META_DATA", ("LANGUAGE", "PHP"))
+    )
+    greet = tiny.node_properties(node_by_property(tiny, "METHOD", ("NAME", "greet")))
+    echo = node_by_property(tiny, "METHOD", ("NAME", "echo"))
+    call = tiny.node_properties(node_by_property(tiny, "CALL", ("NAME", "greet")))
 
     assert greet["LINE_NUMBER"] == 3
     assert greet["IS_EXTERNAL"] is False

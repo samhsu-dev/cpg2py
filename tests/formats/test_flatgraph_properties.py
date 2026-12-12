@@ -22,8 +22,9 @@ test_flatgraph_write_multi_valued_count_zero_reads_as_list:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from cpg2py._abc import Storage
 from cpg2py._formats.schema import JoernSchema
@@ -42,7 +43,7 @@ def test_flatgraph_write_reference_values_follow_renamed_nodes(
     write_flatgraph: _Write,
     node_by_property: Callable[..., str],
 ) -> None:
-    greet = node_by_property(tiny, "METHOD", "NAME", "greet")
+    greet = node_by_property(tiny, "METHOD", ("NAME", "greet"))
     for nid, props in (
         ("tag", {"label": "TAG", "NAME": "source", "VALUE": ""}),
         ("pair", {"label": "TAG_NODE_PAIR", "node": greet, "tag": "tag"}),
@@ -104,6 +105,17 @@ def test_flatgraph_write_non_ascii_string_round_trips(
     assert storage_snapshot(back) == expected
 
 
+# Properties of a METHOD node at the limits of their types: a string
+# of more than 65535 UTF-8 bytes and the smallest and largest 32-bit
+# integers.
+_LIMIT_PROPS = {
+    "label": "METHOD",
+    "CODE": "é世" * 70_000,
+    "LINE_NUMBER": 2**31 - 1,
+    "COLUMN_NUMBER": -(2**31),
+}
+
+
 def test_flatgraph_write_moved_node_keeps_self_loop_and_limit_values(
     tmp_path: Path,
     schema: JoernSchema,
@@ -113,18 +125,13 @@ def test_flatgraph_write_moved_node_keeps_self_loop_and_limit_values(
     storage_snapshot: _Snapshot,
 ) -> None:
     old, new = flatgraph_id(schema, "CALL", 3), flatgraph_id(schema, "METHOD", 0)
-    text = "é世" * 70_000
-    props = {
-        "label": "METHOD",
-        "CODE": text,
-        "LINE_NUMBER": 2**31 - 1,
-        "COLUMN_NUMBER": -(2**31),
-    }
+    props = dict(_LIMIT_PROPS)
     storage = Storage()
     storage.add_node(old)
     storage.set_node_properties(old, props)
     storage.add_edge(old, old, "CALL", 6)
     schema.check(storage)
+    expected = {"nodes": {old: props}, "edges": {(old, old, "CALL", 6): {}}}
 
     renamed = write_flatgraph(storage, tmp_path / "cpg.bin", schema)
 
@@ -136,10 +143,7 @@ def test_flatgraph_write_moved_node_keeps_self_loop_and_limit_values(
     assert {key: read[key] for key in props} == props
     assert read["NAME"] == "<empty>"
     assert read["IS_EXTERNAL"] is False
-    assert storage_snapshot(storage) == {
-        "nodes": {old: props},
-        "edges": {(old, old, "CALL", 6): {}},
-    }
+    assert storage_snapshot(storage) == expected
 
 
 def test_flatgraph_write_multi_valued_count_zero_reads_as_list(

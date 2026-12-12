@@ -15,7 +15,7 @@ test_graph_querier_removed_start_node_has_no_neighbours:
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 import pytest
 

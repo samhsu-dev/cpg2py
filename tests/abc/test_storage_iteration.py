@@ -1,4 +1,5 @@
-"""Tests of iteration over a Storage graph (cpg2py._abc.storage).
+"""Tests of iteration over a Storage graph
+(cpg2py._abc._storage_reads).
 
 test_storage_nodes_node_change_while_iterating_raises_on_next_item:
     Adding or removing a node of either layer while nodes is iterated
@@ -25,7 +26,8 @@ test_storage_change_after_last_item_raises_on_next_item:
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 

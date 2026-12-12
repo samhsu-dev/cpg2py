@@ -5,13 +5,14 @@ from __future__ import annotations
 import copy
 import json
 import struct
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 
 from cpg2py._abc import Storage
-from cpg2py._formats import flatgraph
+from cpg2py._formats import flatgraph, overflowdb
 from cpg2py._formats._flatgraph_writer import FlatgraphWriter
 from cpg2py._formats.schema import JoernSchema
 
@@ -47,6 +48,30 @@ def read_flatgraph() -> Callable[[Path, JoernSchema], Storage]:
 
 
 @pytest.fixture
+def read_overflowdb() -> Callable[[Path, JoernSchema], Storage]:
+    """Return a function that reads an OverflowDB file into a
+    Storage."""
+
+    def read(path: Path, schema: JoernSchema) -> Storage:
+        return Storage(overflowdb.read(path, schema))
+
+    return read
+
+
+@pytest.fixture
+def write_cpg_bin() -> Callable[[Path, bytes], Path]:
+    """Return a function that writes data to cpg.bin of a directory
+    and returns the path of the file."""
+
+    def write(tmp_path: Path, data: bytes) -> Path:
+        path = tmp_path / "cpg.bin"
+        path.write_bytes(data)
+        return path
+
+    return write
+
+
+@pytest.fixture
 def write_flatgraph() -> Callable[[Storage, Path, JoernSchema], dict[str, str]]:
     """Return a function that writes a storage as a flatgraph file and
     returns the changed node identifiers."""
@@ -78,6 +103,25 @@ def flatgraph_id() -> Callable[[JoernSchema, str, int], str]:
 
 
 @pytest.fixture
+def check_sample_edges(
+    schema: JoernSchema, flatgraph_id: Callable[[JoernSchema, str, int], str]
+) -> Callable[[dict[Any, Any]], None]:
+    """Return a function that checks the edges read from an export of
+    the tiny sample: their number, and the edge properties of the two
+    parallel REACHING_DEF edges, the second of which the export writes
+    as an empty value."""
+
+    def check(edges: dict[Any, Any]) -> None:
+        block = flatgraph_id(schema, "BLOCK", 5)
+        call = flatgraph_id(schema, "CALL", 12)
+        assert len(edges) == 910
+        assert edges[(block, call, "REACHING_DEF", 0)] == {"VARIABLE": "<empty>"}
+        assert edges[(block, call, "REACHING_DEF", 1)] == {"VARIABLE": ""}
+
+    return check
+
+
+@pytest.fixture
 def storage_snapshot() -> Callable[[Storage], dict[str, Any]]:
     """Return a function that copies the nodes with properties and the
     edges with keys and properties, which a later change of the
@@ -95,11 +139,12 @@ def storage_snapshot() -> Callable[[Storage], dict[str, Any]]:
 
 
 @pytest.fixture
-def node_by_property() -> Callable[[Storage, str, str, Any], str]:
+def node_by_property() -> Callable[[Storage, str, tuple[str, Any]], str]:
     """Return a function that gives the identifier of the only node of
-    a label whose property key holds a value."""
+    a label that holds a (property key, value)."""
 
-    def by_property(storage: Storage, label: str, key: str, value: Any) -> str:
+    def by_property(storage: Storage, label: str, held: tuple[str, Any]) -> str:
+        key, value = held
         found = [
             n
             for n in storage.nodes()

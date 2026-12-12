@@ -10,7 +10,7 @@ The [base layer](glossary-graph.md#base-layer) of a [storage](glossary-graph.md#
 - **Exceptions**: `GraphBuilder.add_edge` and `GraphBuilder.add_in_edges` raise `KeyError`; `GraphBuilder.freeze` raises `ValueError`.
 - **Dependency roles**: Data holders: `GraphBase`. Builder: `GraphBuilder`.
 
-Module layout: `src/cpg2py/_abc/base.py` holds `GraphBase` and `GraphBuilder`.
+Module layout: `src/cpg2py/_abc/base.py` holds `GraphBuilder` and gives `GraphBase` under its name; `src/cpg2py/_abc/_graph_base.py` holds `GraphBase`; `src/cpg2py/_abc/_recorded.py` holds what a `GraphBuilder` recorded; `src/cpg2py/_abc/_freeze.py` creates the `GraphBase` from it; `src/cpg2py/_abc/_incoming_order.py` holds the order in which the incoming slices take the edges.
 
 ## Class / Type Specifications
 

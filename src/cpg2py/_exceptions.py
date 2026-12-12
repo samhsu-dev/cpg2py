@@ -2,11 +2,26 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from ._decimal import shown
+
+
+def _restored(kind: type[CpgError], args: tuple[Any, ...]) -> CpgError:
+    """Return an error of kind with args, without calling the
+    constructor of kind, whose parameters are not args."""
+    error = kind.__new__(kind)
+    error.args = args
+    return error
 
 
 class CpgError(Exception):
     """Base class of every cpg2py exception."""
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        """Return what pickle and copy rebuild this error from: its
+        type, its args and its attributes."""
+        return (_restored, (type(self), self.args), vars(self) or None)
 
 
 class NodeNotFoundError(CpgError):

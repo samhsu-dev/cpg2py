@@ -1,5 +1,5 @@
 """Tests of the edge keys the base layer builder assigns
-(cpg2py._abc.base).
+(cpg2py._abc._freeze).
 
 test_graph_builder_freeze_recorded_key_wins_over_earlier_free_edge:
     A recorded edge key is kept whatever the addition order; an edge

@@ -106,8 +106,11 @@ def test_schema_from_json_invalid_json_raises_schema_error(tmp_path: Path) -> No
     path = tmp_path / "s.json"
     path.write_text("{", encoding="utf-8")
 
-    with pytest.raises(SchemaError):
+    with pytest.raises(SchemaError) as excinfo:
         JoernSchema.from_json(path)
+
+    assert len(excinfo.value.problems) == 1
+    assert excinfo.value.problems[0].startswith(f"{path}: not JSON: ")
 
 
 @pytest.mark.parametrize(

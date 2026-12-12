@@ -11,9 +11,10 @@ import json
 import struct
 import sys
 from array import array
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 from .._decimal import decimal_int
 from .._exceptions import FormatError
@@ -21,6 +22,7 @@ from . import _zstd
 from ._export import Malformed
 
 MAGIC = b"FLT GRPH"
+"""The first bytes of a flatgraph file."""
 INCOMING = 0
 """The ``inout`` value of an incoming edge entry."""
 OUTGOING = 1
@@ -28,7 +30,7 @@ OUTGOING = 1
 NO_STRING = -1
 """The string array value of a position that holds no string."""
 
-_HEADER = len(MAGIC) + 8
+_HEADER = len(MAGIC) + 8  # MAGIC and the int64 manifest offset
 # A node ref holds seq in its low _SEQ_BITS bits and the kind above.
 _SEQ_BITS = 32
 _SEQ_MASK = (1 << _SEQ_BITS) - 1
@@ -113,6 +115,8 @@ class FlatgraphFile:
 
     def array(self, desc: Mapping[str, Any], what: str = "array") -> array[Any]:
         """Decode the array that the descriptor desc points to."""
+        # The descriptor is read here: a call per array adds to the
+        # time of every flatgraph read.
         try:
             code = _CODES[desc["type"]]
             start = int(desc["startOffset"])

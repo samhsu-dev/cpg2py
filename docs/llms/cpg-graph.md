@@ -75,6 +75,7 @@ Every row holds as many cells as the header row, and a line without any characte
 - `CpgEdge.start` and `CpgEdge.end` return `None` when `str.isdecimal` rejects both the `start` or `end` property and the source or target node identifier.
 - `CpgEdge.type` reads the `type` property; `CpgEdge.edge_type` reads the edge identifier, and `children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow edges by `edge_type` alone.
 - A second CSV row with an existing node identifier or edge overwrites the properties of the same keys.
+- `copy.deepcopy(graph)` and a pickle round trip of a `CpgGraph` give a `CpgGraph` over a copy of its storage; a change of the copy leaves the original as it is.
 - A program that configures no `logging` handler shows no warning of `load_cpg_graph`; call `logging.basicConfig()` to print them to standard error.
 - The traversal methods return generators; wrap them in `list()` to iterate twice, and before adding or removing a node or an edge: a change of the storage while a traversal generator is not exhausted leaves its further items undefined, and a later step may raise.
 - An exception a `where` condition raises propagates unchanged out of the iteration step that called it.

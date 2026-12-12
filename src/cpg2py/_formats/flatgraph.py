@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from array import array
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
-from typing import Any, Callable, Iterable, Iterator, Mapping
+from typing import Any
 
 from .._abc.base import GraphBase, GraphBuilder
 from .._exceptions import FormatError
@@ -45,6 +46,7 @@ class _Reader:
         self.builder = GraphBuilder()
 
     def fail(self, message: str) -> FormatError:
+        """Return the FormatError that names the file and message."""
         return FormatError(self.file.path, message)
 
     def each(
@@ -70,6 +72,7 @@ class _Reader:
         return int(inout)
 
     def read(self) -> GraphBase:
+        """Return the base layer of the nodes and edges of the file."""
         self.each("nodes", self.read_kind)
         self.each("properties", self.read_property)
         self.assign_unknown()
@@ -126,6 +129,7 @@ class _Reader:
         return value
 
     def read_property(self, entry: Mapping[str, Any]) -> None:
+        """Assign the values of a property entry to their nodes."""
         name = str(entry["propertyLabel"])
         what = f"property {entry['nodeLabel']}.{name}"
         kind, qty = self.counts_of(entry, what)
@@ -191,9 +195,12 @@ class _Reader:
                 props[name] = held[0]
 
     def read_edges(self, entry: Mapping[str, Any]) -> None:
+        """Add the edges of an outgoing edge entry to the builder."""
         etype = str(entry["edgeLabel"])
         what = f"edges {entry['nodeLabel']}.{etype}"
         kind, qty, neighbors = self.neighbors_of(entry, what)
+        # The property values are decoded in the loop below: an
+        # iterator over them adds to the time of every edge read.
         prop = entry.get("property")
         values = None
         ptype = ""

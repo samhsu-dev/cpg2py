@@ -15,4 +15,5 @@ class JoernEdge(EdgeQuerier):
 
     @property
     def variable(self) -> str | None:
+        """The property "VARIABLE"."""
         return self.get_property("VARIABLE")

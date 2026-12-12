@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from .._exceptions import SchemaError
+from ._conversion import ErrorConversion
 
 
 def typed(value: Any, types: type | tuple[type, ...]) -> Any:
@@ -16,7 +17,7 @@ def typed(value: Any, types: type | tuple[type, ...]) -> Any:
     return value
 
 
-class Reading:
+class Reading(ErrorConversion):
     """Context manager that raises a missing key or a malformed entry
     that its block meets in a schema file as a SchemaError.
 
@@ -28,11 +29,8 @@ class Reading:
     def __init__(self) -> None:
         self.element = "schema"
 
-    def __enter__(self) -> Reading:
-        return self
-
-    def __exit__(self, kind: object, error: object, traceback: object) -> None:
+    def converted(self, error: Exception) -> SchemaError:
+        """Return the SchemaError for error."""
         if isinstance(error, KeyError):
-            raise SchemaError([f"{self.element}: missing key {error}"]) from error
-        if isinstance(error, (ValueError, TypeError, AttributeError)):
-            raise SchemaError([f"{self.element}: malformed entry: {error}"]) from error
+            return SchemaError([f"{self.element}: missing key {error}"])
+        return SchemaError([f"{self.element}: malformed entry: {error}"])

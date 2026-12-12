@@ -108,10 +108,12 @@ def test_load_joern_graph_names_its_second_parameter_graph_format(
 def test_node_and_edge_absent_raise_not_found(tiny: JoernGraph) -> None:
     assert isinstance(tiny.node(GREET_CALL), JoernNode)
     assert isinstance(tiny.edge(GREET_CALL, GREET_METHOD, "CALL"), JoernEdge)
-    with pytest.raises(NodeNotFoundError):
+    with pytest.raises(NodeNotFoundError) as no_node:
         tiny.node("0")
-    with pytest.raises(EdgeNotFoundError):
+    assert no_node.value.node_id == "0"
+    with pytest.raises(EdgeNotFoundError) as no_edge:
         tiny.edge(GREET_CALL, GREET_METHOD, "CALL", 1)
+    assert no_edge.value.key == 1
 
 
 def test_nodes_by_label_yields_label_in_storage_order(tiny: JoernGraph) -> None:
@@ -192,9 +194,10 @@ def test_add_call_edge_wrong_label_raises_value_error(
 ) -> None:
     before = tiny.storage.edge_count()
 
-    with pytest.raises(ValueError, match="label"):
+    with pytest.raises(ValueError) as excinfo:
         tiny.add_call_edge(tiny.node(call), tiny.node(method))
 
+    assert "label" in excinfo.value.args[0]
     assert tiny.storage.edge_count() == before
 
 
@@ -252,8 +255,10 @@ def test_joern_graph_without_schema_holds_bundled_schema() -> None:
 
 
 def test_joern_graph_positional_schema_raises_type_error() -> None:
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError) as excinfo:
         JoernGraph(Storage(), JoernSchema.bundled())  # type: ignore[misc]
+
+    assert "positional" in excinfo.value.args[0]
 
 
 def test_save_checks_with_held_schema(tiny: JoernGraph, tmp_path: Path) -> None:
@@ -261,9 +266,11 @@ def test_save_checks_with_held_schema(tiny: JoernGraph, tmp_path: Path) -> None:
     graph = JoernGraph(tiny.storage, schema=schema)
     out = tmp_path / "cpg.bin"
 
-    with pytest.raises(SchemaError):
+    with pytest.raises(SchemaError) as excinfo:
         graph.save(out)
 
+    unknown = f"unknown node label '{FILE_NODE_LABEL}'"
+    assert unknown in excinfo.value.problems[0]
     assert not out.exists()
 
 

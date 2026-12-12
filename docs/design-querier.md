@@ -15,7 +15,8 @@ The generic [graph querier](glossary-graph.md#graph-querier), [node querier](glo
 ### GraphQuerier[_GenericNode, _GenericEdge]
 
 - **Responsibility**: retrieves, filters and traverses nodes and edges of one storage, typed by its node querier type `_GenericNode` (bound `NodeQuerier`) and edge querier type `_GenericEdge` (bound `EdgeQuerier`).
-- **State**: the storage.
+- **State**: the storage, in the attribute `_storage`. Every name of `GraphQuerier`, `NodeQuerier` and `EdgeQuerier` that starts with one underscore belongs to the class, state and methods alike, and a subclass must not assign or define it; for `GraphQuerier` these names are the attribute `_storage` and the method `_check_storage`.
+- **Copies**: `copy.deepcopy` and a pickle round trip of a graph querier, `CpgGraph` and `JoernGraph` included, give a graph querier of the same type over a copy of its storage ([design-storage.md](design-storage.md), Copies); a `JoernGraph` copy holds a copy of its Joern schema.
 - **Class attributes**: `NodeCondition = Callable[[_GenericNode], bool]` and `EdgeCondition = Callable[[_GenericEdge], bool]`, the types of a [node condition](glossary-graph.md#node-condition) and an [edge condition](glossary-graph.md#edge-condition). Every `where` parameter defaults to a predicate that accepts everything.
 - **Absent elements**: `node` and `edge` return a querier or raise; they never return `None`. An exception from `node` or `edge` propagates out of every method that calls them.
 - **Laziness**: `nodes`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors` are generators; they read the storage while the caller iterates.
@@ -78,7 +79,7 @@ Methods:
 ### NodeQuerier
 
 - **Responsibility**: reads and writes the properties of one node.
-- **State**: the storage; the node identifier.
+- **State**: the storage, in the attribute `_storage`; the node identifier, in the attribute `_node_id`. A subclass must not assign or define the names `NodeQuerier` keeps for itself: these two attributes and the method `_reads`.
 - **Storage test**: a node querier is a querier of the storage object it was created with, compared by identity; two storages with equal content are two storages. The non-public method `_reads(storage: Storage) -> bool` gives that comparison. `CpgGraph.top_file_node` and `JoernGraph.add_call_edge` raise `ValueError` for a node querier of another storage than their own. Every other method of a graph querier that takes a node querier reads only its node identifier and looks that identifier up in its own storage.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 
@@ -122,7 +123,7 @@ Methods:
 ### EdgeQuerier
 
 - **Responsibility**: reads and writes the properties of one edge.
-- **State**: the storage; the edge identifier.
+- **State**: the storage, in the attribute `_storage`; the edge identifier, in the attribute `_edge_id`. A subclass must not assign or define the names `EdgeQuerier` keeps for itself: these two attributes; it has no method whose name starts with one underscore.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 
 Methods:
@@ -144,7 +145,7 @@ Methods:
 
 ## Exception / Error Types
 
-- **`CpgError(Exception)`** — base class of every cpg2py error.
+- **`CpgError(Exception)`** — base class of every cpg2py error. `copy.deepcopy` and a pickle round trip of a cpg2py error, `TopFileNotFoundError` ([design-cpg.md](design-cpg.md)), `FormatError` and `SchemaError` ([design-formats.md](design-formats.md)) included, give an error of the same type with the same message, the same `args` and equal attributes.
 - **`NodeNotFoundError(node_id: str)`** — a node identifier names no node; attribute `node_id`; message `Node with id '<node_id>' not found in graph`.
 - **`EdgeNotFoundError(source: str, target: str, edge_type: str, key: int = 0)`** — an edge identifier names no edge; attributes `source`, `target`, `edge_type`, `key`, the four components of that identifier; message `Edge from '<source>' to '<target>' with type '<edge_type>' and key <key> not found in graph`. A `key` of more decimal digits than `sys.get_int_max_str_digits()`, whose decimal text Python refuses to write, stands in the message as `<int too long to write>`, and every other `key` stands there as `format(key)` writes it, so an absent edge with such an edge key raises `EdgeNotFoundError` as any other absent edge does.
 

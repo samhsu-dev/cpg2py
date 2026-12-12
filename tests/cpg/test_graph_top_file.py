@@ -34,7 +34,7 @@ test_cpg_graph_top_file_node_of_another_storage_raises_value_error:
 from __future__ import annotations
 
 import logging
-from typing import Callable
+from collections.abc import Callable
 
 import pytest
 
@@ -130,8 +130,10 @@ def test_cpg_graph_top_file_node_other_edge_type_is_not_followed(
     add_edge("file", "leaf", "FLOWS_TO")
     storage.set_node_properties("file", {"type": "File"})
 
-    with pytest.raises(TopFileNotFoundError):
+    with pytest.raises(TopFileNotFoundError) as excinfo:
         graph.top_file_node(graph.node("leaf"))
+
+    assert excinfo.value.node_id == "leaf"
 
 
 def test_cpg_graph_top_file_node_without_file_raises_and_logs_nothing(

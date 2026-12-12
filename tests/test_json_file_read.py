@@ -17,8 +17,9 @@ test_load_storage_json_incoming_orders_named_edges_first:
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 
@@ -99,25 +100,21 @@ def test_load_storage_json_edge_key_kept(tmp_path: Path) -> None:
 def test_load_storage_json_incoming_orders_named_edges_first(
     tmp_path: Path,
 ) -> None:
-    path = _write_json(
-        tmp_path / "graph.json",
-        {
-            "nodes": {"1": {}, "2": {}, "3": {}, "4": {}},
-            "edges": [
-                {"from": "1", "to": "4", "type": "T", "key": 0},
-                {"from": "1", "to": "4", "type": "T", "key": 1},
-                {"from": "2", "to": "4", "type": "T"},
-                {"from": "3", "to": "4", "type": "U"},
-            ],
-            "incoming": {"4": [["U", "3"], ["T", "1"], ["T", "2"]]},
-        },
-    )
+    edges = [
+        {"from": "1", "to": "4", "type": "T", "key": 0},
+        {"from": "1", "to": "4", "type": "T", "key": 1},
+        {"from": "2", "to": "4", "type": "T"},
+        {"from": "3", "to": "4", "type": "U"},
+    ]
+    document = {
+        "nodes": {"1": {}, "2": {}, "3": {}, "4": {}},
+        "edges": edges,
+        "incoming": {"4": [["U", "3"], ["T", "1"], ["T", "2"]]},
+    }
+    path = _write_json(tmp_path / "graph.json", document)
 
     loaded = load_storage(path)
 
-    assert list(loaded.in_edges("4")) == [
-        ("3", "4", "U", 0),
-        ("1", "4", "T", 0),
-        ("2", "4", "T", 0),
-        ("1", "4", "T", 1),
-    ]
+    found = [(e[0], e[2], e[3]) for e in loaded.in_edges("4")]
+    assert found == [("3", "U", 0), ("1", "T", 0), ("2", "T", 0), ("1", "T", 1)]
+    assert all(e[1] == "4" for e in loaded.in_edges("4"))
