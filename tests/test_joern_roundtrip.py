@@ -40,7 +40,7 @@ from typing import Any
 import pytest
 
 from cpg2py import JoernGraph, JoernNode, load_joern_graph
-from cpg2py._formats._flatgraph_file import FlatgraphFile
+from cpg2py._formats._flatgraph_file import read_file
 
 _JOERN = os.environ.get("CPG2PY_JOERN", "")
 _DATA = Path(__file__).parent / "data"
@@ -219,7 +219,7 @@ def test_removed_nodes_keep_other_node_identifiers(joern_run: _Run, tag: str) ->
 
 def _edge_entries(path: Path) -> dict[tuple[str, str, int], tuple[Any, ...]]:
     """Counts, neighbors and edge property values of each edge entry."""
-    file = FlatgraphFile.read(path)
+    file = read_file(path)
     pool = file.strings()
     entries = {}
     for e in file.manifest["edges"]:

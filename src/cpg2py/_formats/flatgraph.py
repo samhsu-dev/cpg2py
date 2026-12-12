@@ -9,7 +9,14 @@ from typing import Any, Callable, Iterable, Iterator, Mapping
 from .._abc.base import GraphBase, GraphBuilder
 from .._exceptions import FormatError
 from ._export import FileEdges, Malformed, edge_property_name
-from ._flatgraph_file import INCOMING, NO_STRING, OUTGOING, FlatgraphFile, node_ref
+from ._flatgraph_file import (
+    INCOMING,
+    NO_STRING,
+    OUTGOING,
+    FlatgraphFile,
+    node_ref,
+    read_file,
+)
 from .schema import JoernSchema, PropertyQuantity
 
 # The values of one property entry: (name of the entry in an error,
@@ -251,4 +258,4 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
             file and the broken element.
         OSError: If the file cannot be read.
     """
-    return _Reader(FlatgraphFile.read(path), schema).read()
+    return _Reader(read_file(path), schema).read()

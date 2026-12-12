@@ -38,7 +38,7 @@ from typing import Any
 
 from cpg2py._abc import Storage
 from cpg2py._formats import flatgraph
-from cpg2py._formats._flatgraph_file import INCOMING, OUTGOING, FlatgraphFile
+from cpg2py._formats._flatgraph_file import INCOMING, OUTGOING, read_file
 from cpg2py._formats._flatgraph_writer import FlatgraphWriter
 from cpg2py._formats.schema import JoernSchema
 
@@ -70,7 +70,7 @@ def _by_prop(storage: Storage, label: str, key: str, value: Any) -> str:
 def test_flatgraph_read_counts_match_manifest(
     tiny: Storage, tiny_manifest: dict[str, Any], tiny_fg: Path
 ) -> None:
-    file = FlatgraphFile.read(tiny_fg)
+    file = read_file(tiny_fg)
     nodes = sum(n["nnodes"] - len(n["deletions"] or []) for n in tiny_manifest["nodes"])
     out_edges = sum(
         sum(file.array(e["qty"]))
@@ -163,7 +163,7 @@ def test_flatgraph_read_property_unknown_to_schema(
 def _file_in_order(path: Path) -> dict[str, list[tuple[str, str]]]:
     """(edge type, source) of each incoming edge of each node, entry
     after entry in manifest order."""
-    file = FlatgraphFile.read(path)
+    file = read_file(path)
     kinds = {n["nodeLabel"]: k for k, n in enumerate(file.manifest["nodes"])}
     order: dict[str, list[tuple[str, str]]] = {}
     for entry in file.manifest["edges"]:
@@ -209,7 +209,7 @@ def _identifiers(storage: Storage, schema: JoernSchema, n: int) -> list[str]:
 def _edge_values(path: Path, inout: int) -> dict[tuple[int, int, str], list[Any]]:
     """Edge property values per (source, target, edge type), in
     neighbor array order, from the entries of one direction."""
-    file = FlatgraphFile.read(path)
+    file = read_file(path)
     pool = file.strings()
     kinds = {n["nodeLabel"]: k for k, n in enumerate(file.manifest["nodes"])}
     values: dict[tuple[int, int, str], list[Any]] = {}

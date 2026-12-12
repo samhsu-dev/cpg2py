@@ -83,19 +83,17 @@ class FlatgraphFile:
     path: str
     raw: bytes
     end: int
-    manifest: dict[str, Any]
+    manifest: Mapping[str, Any]
 
     @classmethod
-    def read(cls, path: Path) -> FlatgraphFile:
-        """Read the file at path and decode its manifest.
+    def from_bytes(cls, name: str, raw: bytes) -> FlatgraphFile:
+        """Decode the manifest of the file bytes raw read from the
+        path name.
 
         Raises:
-            FormatError: If the file lacks the header or its manifest
+            FormatError: If the bytes lack the header or the manifest
                 is no JSON object.
-            OSError: If the file cannot be read.
         """
-        name = str(path)
-        raw = path.read_bytes()
         if len(raw) < _HEADER or not raw.startswith(MAGIC):
             raise FormatError(name, "no FLT GRPH header")
         (end,) = struct.unpack_from("<q", raw, len(MAGIC))
@@ -151,3 +149,14 @@ class FlatgraphFile:
         except UnicodeDecodeError as error:
             raise FormatError(self.path, f"string pool: {error}") from error
         return pool
+
+
+def read_file(path: Path) -> FlatgraphFile:
+    """Read the flatgraph file at path and decode its manifest.
+
+    Raises:
+        FormatError: If the file lacks the header or its manifest is no
+            JSON object.
+        OSError: If the file cannot be read.
+    """
+    return FlatgraphFile.from_bytes(str(path), path.read_bytes())

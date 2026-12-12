@@ -35,7 +35,7 @@ import pytest
 
 from cpg2py._abc import Storage
 from cpg2py._formats import flatgraph
-from cpg2py._formats._flatgraph_file import FlatgraphFile
+from cpg2py._formats._flatgraph_file import read_file
 from cpg2py._formats._flatgraph_writer import FlatgraphWriter
 from cpg2py._formats.schema import JoernSchema
 
@@ -99,7 +99,7 @@ def test_flatgraph_write_removed_nodes_become_deleted_positions(
     renamed = _write(tiny, tmp_path / "cpg.bin", schema)
 
     assert renamed == {}
-    manifest = FlatgraphFile.read(tmp_path / "cpg.bin").manifest
+    manifest = read_file(tmp_path / "cpg.bin").manifest
     literal = manifest["nodes"][schema.kind("LITERAL")]
     assert (literal["nnodes"], literal["deletions"]) == (4, [1])
     assert _snapshot(tiny) == expected
@@ -144,7 +144,7 @@ def test_flatgraph_write_kept_identifier_beyond_count_leaves_gap(
 
     assert _write(tiny, tmp_path / "cpg.bin", schema) == {}
 
-    manifest = FlatgraphFile.read(tmp_path / "cpg.bin").manifest
+    manifest = read_file(tmp_path / "cpg.bin").manifest
     ret = manifest["nodes"][schema.kind("RETURN")]
     assert (ret["nnodes"], ret["deletions"]) == (8, [3, 4, 5, 6])
     back = _read(tmp_path / "cpg.bin", schema)
@@ -167,7 +167,7 @@ def test_flatgraph_write_identifier_of_other_kind_moves_node(
     renamed = _write(storage, tmp_path / "cpg.bin", schema)
 
     assert renamed == {call0: _nid(schema, "LOCAL", 0)}
-    manifest = FlatgraphFile.read(tmp_path / "cpg.bin").manifest
+    manifest = read_file(tmp_path / "cpg.bin").manifest
     call = manifest["nodes"][schema.kind("CALL")]
     assert (call["nnodes"], call["deletions"]) == (2, [0])
     back = _read(tmp_path / "cpg.bin", schema)

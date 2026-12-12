@@ -37,7 +37,7 @@ from typing import Any
 
 from cpg2py._abc import Storage
 from cpg2py._formats import flatgraph
-from cpg2py._formats._flatgraph_file import INCOMING, OUTGOING, FlatgraphFile
+from cpg2py._formats._flatgraph_file import INCOMING, OUTGOING, read_file
 from cpg2py._formats._flatgraph_writer import FlatgraphWriter
 from cpg2py._formats.schema import JoernSchema
 from cpg2py._loaders import load_storage, save_json
@@ -70,7 +70,7 @@ def _nid(schema: JoernSchema, label: str, seq: int) -> str:
 def _file_edges(path: Path, inout: int) -> Counter[tuple[str, str, str, Any]]:
     """Edges of the entries of one direction as (src, dst, type,
     edge property value)."""
-    file = FlatgraphFile.read(path)
+    file = read_file(path)
     pool = file.strings()
     kinds = {n["nodeLabel"]: k for k, n in enumerate(file.manifest["nodes"])}
     edges: Counter[tuple[str, str, str, Any]] = Counter()
@@ -153,7 +153,7 @@ def test_flatgraph_write_incoming_entry_follows_storage_order(
 
     _write(storage, tmp_path / "cpg.bin", schema)
 
-    file = FlatgraphFile.read(tmp_path / "cpg.bin")
+    file = read_file(tmp_path / "cpg.bin")
     (entry,) = [
         e
         for e in file.manifest["edges"]
@@ -210,7 +210,7 @@ def test_flatgraph_write_incoming_parallel_edges_in_edge_key_order(
 
     _write(storage, tmp_path / "cpg.bin", schema)
 
-    file = FlatgraphFile.read(tmp_path / "cpg.bin")
+    file = read_file(tmp_path / "cpg.bin")
     pool = file.strings()
     (entry,) = [
         e
@@ -244,7 +244,7 @@ def _incoming_entries(
     path: Path,
 ) -> dict[tuple[str, str], tuple[list[int], list[int]]]:
     """The qty and neighbor arrays of each incoming entry."""
-    file = FlatgraphFile.read(path)
+    file = read_file(path)
     return {
         (e["nodeLabel"], e["edgeLabel"]): (
             list(file.array(e["qty"])),
