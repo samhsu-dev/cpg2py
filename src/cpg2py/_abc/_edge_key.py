@@ -40,8 +40,14 @@ def edge_key(value: Any) -> int:
             fraction, an infinity, a NaN, any other text and any other
             value.
     """
-    if type(value) is int:
+    kind = type(value)
+    if kind is int:
         key: int = value
+    elif kind is str and value.isdecimal():
+        try:
+            return int(value)  # decimal digits state no negative number
+        except ValueError:  # more digits than int() converts
+            return decimal_int(value)
     elif isinstance(value, bool):
         raise _refused("a boolean")
     else:
