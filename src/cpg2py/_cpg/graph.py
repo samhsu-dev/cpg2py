@@ -10,7 +10,7 @@ from .._logger import get_logger
 from .edge import CpgEdge
 from .node import CpgNode
 
-logger = get_logger(__name__)
+logger = get_logger()
 
 _TOP_FILE_EDGE_TYPES = ("PARENT_OF", "ENTRY", "EXIT")
 

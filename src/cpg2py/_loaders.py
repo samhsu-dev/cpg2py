@@ -22,8 +22,7 @@ from ._formats.flatgraph import FlatgraphWriter
 from ._formats.schema import schema_or_bundled
 from ._logger import get_logger
 
-# The package name gives this module the logger "cpg2py.cpg2py".
-logger = get_logger(__package__)
+logger = get_logger()
 
 _NODE_ID_COLUMN = "id:int"
 _EDGE_ID_COLUMNS = ("start", "end", "type")

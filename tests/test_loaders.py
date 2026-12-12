@@ -197,6 +197,7 @@ def test_load_cpg_graph_warns_logs_each_anomaly(
         expected["warning_mentions"]
     )
     for record, mentions in zip(caplog.records, expected["warning_mentions"]):
+        assert record.name == "cpg2py"
         assert all(text in record.getMessage() for text in mentions)
 
 

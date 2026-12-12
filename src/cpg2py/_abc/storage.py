@@ -5,10 +5,7 @@ from collections.abc import Iterable, Iterator
 from typing import Any, Tuple, Union
 
 from .._exceptions import EdgeNotFoundError, NodeNotFoundError
-from .._logger import get_logger
 from .base import GraphBase, GraphBuilder
-
-logger = get_logger(__name__)
 
 EdgeId = Tuple[str, str, str, int]
 """Edge identifier: (source, target, edge type, edge key)."""
