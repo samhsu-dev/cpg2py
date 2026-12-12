@@ -25,6 +25,7 @@ from typing import Any
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
 from . import _msgpack, _mvstore
+from ._decode import DecodeError
 from ._export import NodeTable, add_edge, edge_property_name
 from .schema import JoernSchema
 
@@ -56,7 +57,7 @@ class _Names:
     def __call__(self, index: Any, nid: Any) -> str:
         if isinstance(index, int) and index in self.by_index:
             return self.by_index[index]
-        raise FormatError("", f"node {nid}: no string with index {index!r}")
+        raise DecodeError(f"node {nid}: no string with index {index!r}")
 
 
 def _is_int(value: Any) -> bool:
@@ -80,7 +81,7 @@ def _fits(kind: int, value: Any) -> bool:
 def _single(kind: int, value: Any, nid: Any) -> Any:
     """Decode the value of the single-value type kind."""
     if not _fits(kind, value):
-        raise FormatError("", f"node {nid}: {value!r} does not fit value type {kind}")
+        raise DecodeError(f"node {nid}: {value!r} does not fit value type {kind}")
     if kind == _NODE_REF:
         return str(value)
     if kind == _CHARACTER:
@@ -92,19 +93,17 @@ def _value(pair: Any, nid: Any) -> Any:
     """Decode one property value, stored as the pair
     ``[value type id, value]``."""
     if not isinstance(pair, list) or len(pair) != 2:
-        raise FormatError(
-            "", f"node {nid}: {pair!r} is not a [value type id, value] pair"
-        )
+        raise DecodeError(f"node {nid}: {pair!r} is not a [value type id, value] pair")
     kind, value = pair
     single = (_BOOLEAN, _STRING, *_INTEGRAL, *_FLOATING, _NODE_REF, _CHARACTER)
     if not _is_int(kind) or not (
         kind in single or kind in _ARRAY_ITEMS or kind in (_LIST, _ARRAY_OBJECT)
     ):
-        raise FormatError("", f"node {nid}: value type {kind!r}")
+        raise DecodeError(f"node {nid}: value type {kind!r}")
     if kind in single:
         return _single(kind, value, nid)
     if not isinstance(value, list):
-        raise FormatError("", f"node {nid}: {value!r} does not fit value type {kind}")
+        raise DecodeError(f"node {nid}: {value!r} does not fit value type {kind}")
     if kind in _ARRAY_ITEMS:
         return [_single(_ARRAY_ITEMS[kind], item, nid) for item in value]
     return [_value(item, nid) for item in value]
@@ -119,13 +118,13 @@ def _held(typed: Any, nid: Any) -> list[Any]:
 
 def _typed_map(found: Any, nid: Any) -> dict[Any, Any]:
     if not isinstance(found, dict):
-        raise FormatError("", f"node {nid}: {found!r} is not a property map")
+        raise DecodeError(f"node {nid}: {found!r} is not a property map")
     return found
 
 
 def _int(found: Any, nid: Any, what: str) -> int:
     if not isinstance(found, int) or isinstance(found, bool):
-        raise FormatError("", f"node {nid}: {what} {found!r} is not an integer")
+        raise DecodeError(f"node {nid}: {what} {found!r} is not an integer")
     return found
 
 
@@ -134,11 +133,11 @@ def _record(key: Any, data: Any, names: _Names, schema: JoernSchema) -> Any:
     values, outgoing edges as (target, edge type, edge properties),
     incoming edges as (edge type, sources) per edge label group)."""
     if not isinstance(data, bytes):
-        raise FormatError("", f"node {key}: the record is not a byte array")
+        raise DecodeError(f"node {key}: the record is not a byte array")
     unpacker = _msgpack.Unpacker(data)
     nid = _int(unpacker.value(), key, "identifier")
     if nid != key:
-        raise FormatError("", f"node {key}: the record names node {nid}")
+        raise DecodeError(f"node {key}: the record names node {nid}")
     label = names(unpacker.value(), nid)
     values: dict[str, list[Any]] = {}
     for index, typed in _typed_map(unpacker.value(), nid).items():
@@ -150,7 +149,7 @@ def _record(key: Any, data: Any, names: _Names, schema: JoernSchema) -> Any:
             target = str(_int(unpacker.value(), nid, "adjacent node"))
             found = list(_typed_map(unpacker.value(), nid).values())
             if len(found) > 1:
-                raise FormatError("", f"node {nid}: {etype} edge with {found!r}")
+                raise DecodeError(f"node {nid}: {etype} edge with {found!r}")
             props = {}
             if found:
                 props[edge_property_name(schema, etype)] = _value(found[0], nid)
@@ -187,7 +186,7 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
     try:
         store = _mvstore.MVStore(data)
         if store.map_id("nodes") is None:
-            raise FormatError("", "no map nodes")
+            raise DecodeError("no map nodes")
         names = _Names(store)
         table = NodeTable(name, schema)
         edges: list[tuple[str, str, str, dict[str, Any]]] = []
@@ -205,10 +204,8 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
             table.add(nid, label, values)
             edges.extend((nid, *edge) for edge in out)
             incoming.extend((nid, etype, srcs) for etype, srcs in into)
-    except FormatError as error:
-        if error.path:
-            raise
-        raise FormatError(name, error.message) from None
+    except DecodeError as error:
+        raise FormatError(name, str(error)) from error
     builder = table.builder()
     for src, dst, etype, props in edges:
         add_edge(builder, name, src, dst, etype, props)

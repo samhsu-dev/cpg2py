@@ -9,7 +9,7 @@ distance - 1 back from the end of the output.
 
 from __future__ import annotations
 
-from .._exceptions import FormatError
+from ._decode import DecodeError
 
 _LITERAL_MAX = 32
 _LONG_LENGTH = 7
@@ -19,10 +19,9 @@ def expand(data: bytes, size: int) -> bytes:
     """Return the size bytes that the LZF stream data expands to.
 
     Raises:
-        FormatError: If data ends inside a run, a back reference points
+        DecodeError: If data ends inside a run, a back reference points
             before the start of the output, or the output is not size
-            bytes long; the path is empty, and callers that know the
-            file raise their own FormatError.
+            bytes long.
     """
     out = bytearray()
     at, end = 0, len(data)
@@ -33,7 +32,7 @@ def expand(data: bytes, size: int) -> bytes:
             if ctrl < _LITERAL_MAX:
                 run = ctrl + 1
                 if at + run > end:
-                    raise FormatError("", f"LZF literal run past the end at {at}")
+                    raise DecodeError(f"LZF literal run past the end at {at}")
                 out += data[at : at + run]
                 at += run
                 continue
@@ -45,11 +44,11 @@ def expand(data: bytes, size: int) -> bytes:
             start = len(out) - ((ctrl & 0x1F) << 8) - data[at] - 1
             at += 1
             if start < 0:
-                raise FormatError("", f"LZF back reference before the start at {at}")
+                raise DecodeError(f"LZF back reference before the start at {at}")
             for i in range(start, start + length):
                 out.append(out[i])
     except IndexError as error:
-        raise FormatError("", "LZF back reference past the end") from error
+        raise DecodeError("LZF back reference past the end") from error
     if len(out) != size:
-        raise FormatError("", f"LZF stream holds {len(out)} bytes instead of {size}")
+        raise DecodeError(f"LZF stream holds {len(out)} bytes instead of {size}")
     return bytes(out)

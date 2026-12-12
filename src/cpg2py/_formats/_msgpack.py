@@ -13,7 +13,7 @@ from __future__ import annotations
 import struct
 from typing import Any, Callable
 
-from .._exceptions import FormatError
+from ._decode import DecodeError
 
 # Fixed-width types: first byte -> struct format of the value after it.
 _FIXED = {
@@ -63,11 +63,10 @@ class Unpacker:
         """Read the next value.
 
         Raises:
-            FormatError: If the data ends inside the value, a string is
-                no UTF-8, the value has an extension or unused type, or
-                arrays and maps nest deeper than MAX_DEPTH; the path is
-                empty, and callers that know the file raise their own
-                FormatError.
+            DecodeError: If the data ends inside the value, a string is
+                no UTF-8, the value has an extension or unused type, a
+                map key is an array or a map, or arrays and maps nest
+                deeper than MAX_DEPTH.
         """
         first = self._take(1)[0]
         if first <= 0x7F:
@@ -91,12 +90,12 @@ class Unpacker:
         if sized is not None:
             size_fmt, kind = sized
             return self._kinds[kind](self._unpack(size_fmt))
-        raise FormatError("", f"MessagePack type 0x{first:02x} at {self.at - 1}")
+        raise DecodeError(f"MessagePack type 0x{first:02x} at {self.at - 1}")
 
     def _take(self, n: int) -> bytes:
         end = self.at + n
         if end > len(self.data):
-            raise FormatError("", f"MessagePack data ends inside a value at {self.at}")
+            raise DecodeError(f"MessagePack data ends inside a value at {self.at}")
         chunk = self.data[self.at : end]
         self.at = end
         return chunk
@@ -112,13 +111,13 @@ class Unpacker:
         try:
             return raw.decode("utf-8")
         except UnicodeDecodeError as error:
-            raise FormatError("", f"MessagePack string: {error}") from error
+            raise DecodeError(f"MessagePack string: {error}") from error
 
     def _enter(self) -> None:
         """Count one more level of array or map nesting."""
         if self._depth >= MAX_DEPTH:
-            raise FormatError(
-                "", f"MessagePack values nest deeper than {MAX_DEPTH} at {self.at}"
+            raise DecodeError(
+                f"MessagePack values nest deeper than {MAX_DEPTH} at {self.at}"
             )
         self._depth += 1
 
@@ -134,7 +133,7 @@ class Unpacker:
         for _ in range(n):
             key = self.value()
             if isinstance(key, (list, dict)):
-                raise FormatError("", f"MessagePack map key is a list at {self.at}")
+                raise DecodeError(f"MessagePack map key is a list at {self.at}")
             result[key] = self.value()
         self._depth -= 1
         return result

@@ -5,7 +5,7 @@ test_lzf_expand_literal_and_back_reference:
     A literal run copies bytes; a back reference copies earlier
     output, also when it overlaps the bytes it produces and when its
     length takes the extra length byte.
-test_lzf_expand_broken_stream_raises_format_error:
+test_lzf_expand_broken_stream_raises_decode_error:
     A stream that ends inside a run, refers before the start of the
     output or expands to another size is rejected.
 test_msgpack_value_decodes_each_type:
@@ -13,14 +13,14 @@ test_msgpack_value_decodes_each_type:
     its Python value, also arrays nested MAX_DEPTH deep.
 test_msgpack_value_reads_values_in_sequence:
     Successive calls read successive values up to the end of the data.
-test_msgpack_value_broken_data_raises_format_error:
+test_msgpack_value_broken_data_raises_decode_error:
     Truncated data, an extension type, a non-UTF-8 string, a container
     map key and arrays or maps nested deeper than MAX_DEPTH are
     rejected.
 test_mvstore_object_value_decodes_each_tag:
     Every object data type tag OverflowDB maps use decodes to its
     value, strings with one- to three-byte code units.
-test_mvstore_object_value_broken_data_raises_format_error:
+test_mvstore_object_value_broken_data_raises_decode_error:
     An unused tag, an array of another class and truncated data are
     rejected.
 test_mvstore_read_map_walks_inner_and_compressed_pages:
@@ -32,16 +32,16 @@ test_mvstore_reads_newest_complete_chunk:
     version; a chunk with another footer, a misplaced header or an
     unreadable header is skipped, and pages of older chunks stay
     readable.
-test_mvstore_broken_file_raises_format_error:
+test_mvstore_broken_file_raises_decode_error:
     No file header, no complete chunk (also when every chunk lacks its
     version), a page failing its check value, a page of another map, a
     page whose type differs from its position, a position naming no
     chunk, a page length past the file and a broken Deflate stream are
     rejected.
-test_mvstore_inner_page_naming_itself_raises_format_error:
+test_mvstore_inner_page_naming_itself_raises_decode_error:
     An inner page that names its own position as a child, first or
     last, is rejected instead of walked again.
-test_mvstore_deflate_page_expanding_to_another_size_raises_format_error:
+test_mvstore_deflate_page_expanding_to_another_size_raises_decode_error:
     A Deflate page whose stream expands to more or fewer bytes than its
     stated growth gives is rejected.
 test_mvstore_reads_joern_sample:
@@ -58,8 +58,8 @@ from typing import Any, Callable
 
 import pytest
 
-from cpg2py._exceptions import FormatError
 from cpg2py._formats import _lzf
+from cpg2py._formats._decode import DecodeError
 from cpg2py._formats._msgpack import MAX_DEPTH, Unpacker
 from cpg2py._formats._mvstore import Buffer, MVStore, object_value, string_value
 
@@ -96,10 +96,10 @@ def test_lzf_expand_literal_and_back_reference(stream: bytes, expected: bytes) -
         (b"\x02abc", 4, "3 bytes instead of 4"),
     ],
 )
-def test_lzf_expand_broken_stream_raises_format_error(
+def test_lzf_expand_broken_stream_raises_decode_error(
     stream: bytes, size: int, message: str
 ) -> None:
-    with pytest.raises(FormatError, match=message):
+    with pytest.raises(DecodeError, match=message):
         _lzf.expand(stream, size)
 
 
@@ -166,10 +166,10 @@ def test_msgpack_value_reads_values_in_sequence() -> None:
         (b"\x91" * 5000 + b"\x01", "nest deeper"),
     ],
 )
-def test_msgpack_value_broken_data_raises_format_error(
+def test_msgpack_value_broken_data_raises_decode_error(
     data: bytes, message: str
 ) -> None:
-    with pytest.raises(FormatError, match=message):
+    with pytest.raises(DecodeError, match=message):
         Unpacker(data).value()
 
 
@@ -212,10 +212,10 @@ def test_mvstore_object_value_decodes_each_tag(data: bytes, expected: Any) -> No
         (b"\x04\x80", "ends inside"),
     ],
 )
-def test_mvstore_object_value_broken_data_raises_format_error(
+def test_mvstore_object_value_broken_data_raises_decode_error(
     data: bytes, message: str
 ) -> None:
-    with pytest.raises(FormatError, match=message):
+    with pytest.raises(DecodeError, match=message):
         object_value(Buffer(data))
 
 
@@ -328,15 +328,15 @@ def _without_version(odb: Any) -> bytes:
         ),
     ],
 )
-def test_mvstore_broken_file_raises_format_error(
+def test_mvstore_broken_file_raises_decode_error(
     odb: Any, make: Callable[[Any], bytes], message: str
 ) -> None:
-    with pytest.raises(FormatError, match=message):
+    with pytest.raises(DecodeError, match=message):
         MVStore(make(odb))
 
 
 @pytest.mark.parametrize("own_first", [False, True])
-def test_mvstore_inner_page_naming_itself_raises_format_error(
+def test_mvstore_inner_page_naming_itself_raises_decode_error(
     odb: Any, own_first: bool
 ) -> None:
     chunk = odb.Chunk(1, 2)
@@ -346,13 +346,13 @@ def test_mvstore_inner_page_naming_itself_raises_format_error(
     assert chunk.page(2, 1, odb.long(1), children) == own
     store = MVStore(odb.file([(2, chunk.encode(1, chunk.meta({"m": (2, own)})))]))
 
-    with pytest.raises(FormatError, match="occurs twice"):
+    with pytest.raises(DecodeError, match="occurs twice"):
         # islice stops a walk without cycle check after 100 entries.
         list(itertools.islice(store.read_map("m", object_value, object_value), 100))
 
 
 @pytest.mark.parametrize("misstate", [-1, 1])
-def test_mvstore_deflate_page_expanding_to_another_size_raises_format_error(
+def test_mvstore_deflate_page_expanding_to_another_size_raises_decode_error(
     odb: Any, misstate: int
 ) -> None:
     chunk = odb.Chunk(1, 2)
@@ -360,7 +360,7 @@ def test_mvstore_deflate_page_expanding_to_another_size_raises_format_error(
     page = chunk.page(2, 1, body, compress="deflate", misstate=misstate)
     store = MVStore(odb.file([(2, chunk.encode(1, chunk.meta({"m": (2, page)})))]))
 
-    with pytest.raises(FormatError, match="expands to"):
+    with pytest.raises(DecodeError, match="expands to"):
         list(store.read_map("m", object_value, object_value))
 
 

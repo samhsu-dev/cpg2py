@@ -36,8 +36,8 @@ import struct
 import zlib
 from typing import Any, Callable, Iterator
 
-from .._exceptions import FormatError
 from . import _lzf
+from ._decode import DecodeError
 
 BLOCK = 4096
 """The block size, also the size of each file header."""
@@ -75,8 +75,8 @@ _BYTE_CLASS = 1  # common class id of byte in an ObjectDataType array
 class Buffer:
     """A read position in a byte string up to an end offset (the end of
     the string when None), with the MVStore primitive decoders. Every
-    decoder raises FormatError with an empty path when the value runs
-    past the end offset."""
+    decoder raises DecodeError when the value runs past the end
+    offset."""
 
     def __init__(self, data: bytes, at: int = 0, end: int | None = None) -> None:
         self.data = data
@@ -87,7 +87,7 @@ class Buffer:
         """Return the next n bytes."""
         end = self.at + n
         if end > self.end:
-            raise FormatError("", f"MVStore data ends inside a value at {self.at}")
+            raise DecodeError(f"MVStore data ends inside a value at {self.at}")
         chunk = self.data[self.at : end]
         self.at = end
         return chunk
@@ -142,7 +142,7 @@ def object_value(buf: Buffer) -> Any:
     and byte arrays, the types OverflowDB stores.
 
     Raises:
-        FormatError: For any other type tag, with an empty path.
+        DecodeError: For any other type tag.
     """
     tag = buf.byte()
     if _INT_0_15 <= tag < _LONG_0_7:
@@ -166,11 +166,11 @@ def object_value(buf: Buffer) -> Any:
     if tag == _ARRAY:
         kind = buf.byte()
         if kind != _BYTE_CLASS:
-            raise FormatError("", f"MVStore array of class id {kind}")
+            raise DecodeError(f"MVStore array of class id {kind}")
         return buf.take(buf.var_int())
     if tag in (_NULL, _FALSE, _TRUE):
         return None if tag == _NULL else tag == _TRUE
-    raise FormatError("", f"MVStore object type tag {tag} at {buf.at - 1}")
+    raise DecodeError(f"MVStore object type tag {tag} at {buf.at - 1}")
 
 
 def _fields(text: bytes) -> dict[str, str]:
@@ -192,8 +192,8 @@ def _hex(text: str, what: str) -> int:
     """Parse the hexadecimal number text of the meta map entry what."""
     try:
         return int(text, 16)
-    except ValueError:
-        raise FormatError("", f"meta map {what}: {text!r} is not hexadecimal") from None
+    except ValueError as error:
+        raise DecodeError(f"meta map {what}: {text!r} is not hexadecimal") from error
 
 
 def _inflate(packed: bytes, size: int, start: int) -> bytes:
@@ -203,10 +203,10 @@ def _inflate(packed: bytes, size: int, start: int) -> bytes:
     try:
         body = inflater.decompress(packed, size + 1)
     except zlib.error as error:
-        raise FormatError("", f"page at {start}: {error}") from None
+        raise DecodeError(f"page at {start}: {error}") from error
     if len(body) != size or not inflater.eof:
-        raise FormatError(
-            "", f"page at {start} expands to other than its stated {size} bytes"
+        raise DecodeError(
+            f"page at {start} expands to other than its stated {size} bytes"
         )
     return body
 
@@ -215,14 +215,13 @@ class MVStore:
     """The maps of one MVStore file held in memory.
 
     Raises:
-        FormatError: With an empty path, when the data has no MVStore
-            file header, holds no complete chunk, or a page breaks the
-            layout.
+        DecodeError: If the data has no MVStore file header, holds no
+            complete chunk, or a page breaks the layout.
     """
 
     def __init__(self, data: bytes) -> None:
         if not data.startswith(MAGIC):
-            raise FormatError("", "no MVStore file header H:2,")
+            raise DecodeError("no MVStore file header H:2,")
         self.data = data
         # Chunk id -> file offset of the chunk.
         self.chunks: dict[int, int] = {}
@@ -237,7 +236,7 @@ class MVStore:
             if newest is None or version > newest[0]:
                 newest = version, root
         if newest is None:
-            raise FormatError("", "MVStore file holds no complete chunk")
+            raise DecodeError("MVStore file holds no complete chunk")
         meta_id = 0
         self.meta: dict[str, str] = dict(
             self.entries(newest[1], meta_id, string_value, string_value)
@@ -271,8 +270,8 @@ class MVStore:
         such map.
 
         Raises:
-            FormatError: With an empty path, when the meta map gives an
-                id that is not hexadecimal.
+            DecodeError: If the meta map gives an id that is not
+                hexadecimal.
         """
         found = self.meta.get(f"name.{name}")
         return None if found is None else _hex(found, f"name.{name}")
@@ -297,8 +296,8 @@ class MVStore:
         the map map_id, in key order.
 
         Raises:
-            FormatError: With an empty path, when a page breaks the
-                layout or the page tree reaches one page twice.
+            DecodeError: If a page breaks the layout or the page tree
+                reaches one page twice.
         """
         # Chunk id and offset of each page reached; the length code and
         # type bits of a position do not identify a page.
@@ -307,9 +306,7 @@ class MVStore:
         while stack:
             at = stack.pop()
             if at >> _OFFSET_SHIFT in seen:
-                raise FormatError(
-                    "", f"page position {at:x} occurs twice in map {map_id}"
-                )
+                raise DecodeError(f"page position {at:x} occurs twice in map {map_id}")
             seen.add(at >> _OFFSET_SHIFT)
             children, page = self._page(at, map_id, keys, values)
             stack.extend(reversed(children))
@@ -324,24 +321,24 @@ class MVStore:
         offset = (pos >> _OFFSET_SHIFT) & _OFFSET_MASK
         base = self.chunks.get(chunk_id)
         if base is None:
-            raise FormatError("", f"page position {pos:x} names no chunk")
+            raise DecodeError(f"page position {pos:x} names no chunk")
         start = base + offset
         length = Buffer(self.data, start).unpack(">i")
         end = start + length
         if length < _PAGE_HEAD or end > len(self.data):
-            raise FormatError("", f"page at {start} has length {length}")
+            raise DecodeError(f"page at {start} has length {length}")
         buf = Buffer(self.data, start + 4, end)
         check = buf.unpack(">H")
         expected = _check_value(chunk_id) ^ _check_value(offset)
         if check != expected ^ _check_value(length):
-            raise FormatError("", f"page at {start} fails its check value")
+            raise DecodeError(f"page at {start} fails its check value")
         if buf.var_int() != map_id:
-            raise FormatError("", f"page at {start} belongs to another map")
+            raise DecodeError(f"page at {start} belongs to another map")
         count = buf.var_int()
         kind = buf.byte()
         inner = bool(kind & _PAGE_INNER)
         if inner != bool(pos & 1):
-            raise FormatError("", f"page at {start}: type differs from its position")
+            raise DecodeError(f"page at {start}: type differs from its position")
         children: list[int] = []
         if inner:
             children = [buf.unpack(">q") for _ in range(count + 1)]
