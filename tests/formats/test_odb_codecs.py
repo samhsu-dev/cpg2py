@@ -1,5 +1,5 @@
 """Tests of the codecs of OverflowDB files (cpg2py._formats._lzf,
-_msgpack and _mvstore).
+_msgpack, _mvstore and _mvstore_values).
 
 test_lzf_expand_literal_and_back_reference:
     A literal run copies bytes; a back reference copies earlier
@@ -64,7 +64,8 @@ import pytest
 from cpg2py._formats import _lzf
 from cpg2py._formats._decode import DecodeError
 from cpg2py._formats._msgpack import MAX_DEPTH, Unpacker
-from cpg2py._formats._mvstore import Buffer, MVStore, object_value, string_value
+from cpg2py._formats._mvstore import MVStore
+from cpg2py._formats._mvstore_values import Buffer, object_value, string_value
 
 
 def _nested(depth: int) -> Any:

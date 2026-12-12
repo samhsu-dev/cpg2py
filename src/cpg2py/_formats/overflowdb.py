@@ -28,6 +28,7 @@ from .._exceptions import FormatError
 from . import _msgpack, _mvstore
 from ._decode import DecodeError
 from ._export import FileEdges, NodeTable, edge_property_name
+from ._mvstore_values import object_value
 from .schema import JoernSchema
 
 # OverflowDB ValueTypes ids (overflowdb-core 1.193).
@@ -52,7 +53,7 @@ class _Names:
     def __init__(self, store: _mvstore.MVStore) -> None:
         self.by_index: dict[int, str] = {}
         for name, index in store.read_map(
-            "stringToIntMappings", _mvstore.object_value, _mvstore.object_value
+            "stringToIntMappings", object_value, object_value
         ):
             self.by_index[index] = name
 
@@ -186,7 +187,7 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
         data = file.read()
     try:
         store = _mvstore.MVStore(data)
-        records = store.read_map("nodes", _mvstore.object_value, _mvstore.object_value)
+        records = store.read_map("nodes", object_value, object_value)
         names = _Names(store)
         table = NodeTable(name, schema)
         edges: list[tuple[str, str, str, dict[str, Any]]] = []
