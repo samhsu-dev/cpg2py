@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import abc
 from collections.abc import Iterable
+from itertools import chain
 from typing import Callable, Generic, TypeVar
 
 from .edge import EdgeQuerier
@@ -186,30 +187,6 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
             if where(self.edge(source, target, edge_type, key)):
                 yield self.node(source)
 
-    def __bfs_search(
-        self,
-        root: _GenericNode,
-        where: _EdgeCondition[_GenericEdge],
-        max_depth: int | None,
-        reverse: bool,
-    ) -> Iterable[_GenericNode]:
-        # Yields the nodes within max_depth edges of root in BFS order,
-        # root excluded; reverse follows incoming edges.
-        step = self.predecessors if reverse else self.successors
-        seen = {root.node_id}
-        level = [root]
-        depth = 0
-        while level and (max_depth is None or depth < max_depth):
-            depth += 1
-            next_level: list[_GenericNode] = []
-            for current in level:
-                for neighbour in step(current, where):
-                    if neighbour.node_id not in seen:
-                        seen.add(neighbour.node_id)
-                        next_level.append(neighbour)
-                        yield neighbour
-            level = next_level
-
     def descendants(
         self,
         node: _GenericNode,
@@ -231,7 +208,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
             ValueError: If max_depth is negative
         """
         _check_max_depth(max_depth)
-        return self.__bfs_search(node, where, max_depth, reverse=False)
+        return _bfs(node, lambda n: self.successors(n, where), max_depth)
 
     def ancestors(
         self,
@@ -254,7 +231,28 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
             ValueError: If max_depth is negative
         """
         _check_max_depth(max_depth)
-        return self.__bfs_search(node, where, max_depth, reverse=True)
+        return _bfs(node, lambda n: self.predecessors(n, where), max_depth)
+
+
+def _bfs(
+    root: _GenericNode,
+    step: Callable[[_GenericNode], Iterable[_GenericNode]],
+    max_depth: int | None,
+) -> Iterable[_GenericNode]:
+    # Yields the nodes within max_depth applications of step from root
+    # in BFS order, root excluded; step gives the neighbours of a node.
+    seen = {root.node_id}
+    level = [root]
+    depth = 0
+    while level and (max_depth is None or depth < max_depth):
+        depth += 1
+        next_level: list[_GenericNode] = []
+        for neighbour in chain.from_iterable(map(step, level)):
+            if neighbour.node_id not in seen:
+                seen.add(neighbour.node_id)
+                next_level.append(neighbour)
+                yield neighbour
+        level = next_level
 
 
 def _check_max_depth(max_depth: int | None) -> None:
