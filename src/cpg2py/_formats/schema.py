@@ -76,6 +76,7 @@ class JoernSchema:
         Raises:
             SchemaError: If the file is not JSON, a key is missing, or a
                 type or quantity name is unknown.
+            OSError: If the file cannot be read.
         """
         try:
             text = Path(path).read_text(encoding="utf-8")
