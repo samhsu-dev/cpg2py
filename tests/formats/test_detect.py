@@ -24,6 +24,10 @@ test_detect_format_unmatched_folder_raises_format_error:
     A folder that no rule matches raises FormatError naming it.
 test_detect_format_missing_path_raises_os_error:
     A path that does not exist raises OSError.
+test_detect_format_takes_path_as_str:
+    A path given as str gets the format of each Joern 4 sample.
+test_read_graph_takes_path_as_str:
+    Each reader gives the nodes of its sample for a path given as str.
 test_read_graph_flatgraph_returns_base_layer:
     read_graph runs the flatgraph reader, named by GraphFormat or by
     its value.
@@ -201,6 +205,34 @@ def test_detect_format_unmatched_folder_raises_format_error(
 def test_detect_format_missing_path_raises_os_error(tmp_path: Path) -> None:
     with pytest.raises(OSError):
         detect_format(tmp_path / "missing.bin")
+
+
+_SAMPLES = [
+    ("tiny-fg.bin", GraphFormat.FLATGRAPH),
+    ("tiny-odb.bin", GraphFormat.OVERFLOWDB),
+    ("tiny-exp/neo4jcsv", GraphFormat.NEO4J_CSV),
+    ("tiny-exp/graphml/export.xml", GraphFormat.GRAPHML),
+    ("tiny-exp/graphson/export.json", GraphFormat.GRAPHSON),
+]
+
+
+@pytest.mark.parametrize(("relative", "expected"), _SAMPLES)
+def test_detect_format_takes_path_as_str(
+    data_dir: Path, relative: str, expected: GraphFormat
+) -> None:
+    assert detect_format(str(data_dir / relative)) is expected  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(("relative", "fmt"), _SAMPLES)
+def test_read_graph_takes_path_as_str(
+    data_dir: Path, schema: JoernSchema, relative: str, fmt: GraphFormat
+) -> None:
+    path = data_dir / relative
+
+    base = read_graph(str(path), fmt, schema)  # type: ignore[arg-type]
+
+    assert base.ids == read_graph(path, fmt, schema).ids
+    assert base.ids
 
 
 @pytest.mark.parametrize("fmt", [GraphFormat.FLATGRAPH, "flatgraph"])

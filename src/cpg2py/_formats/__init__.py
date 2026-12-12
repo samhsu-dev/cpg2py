@@ -54,6 +54,7 @@ def detect_format(path: Path) -> GraphFormat:
         FormatError: If no rule matches.
         OSError: If the path cannot be read.
     """
+    path = Path(path)
     if path.is_dir():
         return _detect_folder(path)
     with open(path, "rb") as file:
@@ -102,7 +103,7 @@ def read_graph(path: Path, fmt: GraphFormat | str, schema: JoernSchema) -> Graph
     reader = _READERS.get(fmt)
     if reader is None:
         raise FormatError(str(path), f"no reader for format '{fmt.value}'")
-    return reader(path, schema)
+    return reader(Path(path), schema)
 
 
 __all__ = [
