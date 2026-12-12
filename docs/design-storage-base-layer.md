@@ -12,7 +12,7 @@ The [base layer](glossary-graph.md#base-layer) of a [storage](glossary-graph.md#
 
 Module layout: `src/cpg2py/_abc/base.py` holds `GraphBase` and `GraphBuilder`.
 
-## Class Specifications
+## Class / Type Specifications
 
 ### GraphBase
 

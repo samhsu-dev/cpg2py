@@ -52,7 +52,7 @@ save_tsv(graph.storage, "out/nodes.csv", "out/rels.csv")
 
 Constructors and writer:
 
-- **`load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph`** — Loads the node and edge CSV files into a new graph and logs duplicate nodes, duplicate edges and created edge endpoints as warnings to the `cpg2py` logger. Raises `OSError` when a file cannot be read and `ValueError` when a `key:int` cell is not an integer.
+- **`load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph`** — Loads the node and edge CSV files into a new graph and logs duplicate nodes, duplicate edges and nodes created for a source or target as warnings to the `cpg2py` logger. Raises `OSError` when a file cannot be read and `ValueError` when a `key:int` cell is not an integer.
 - **`CpgGraph(target: Storage)`** — Wraps an existing `Storage`.
 - **`save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> None`** — Writes the storage as a node file and an edge file that `load_cpg_graph` reads back with the same nodes, edges and edge keys. Raises `ValueError` when a node property `id:int` or an edge property `start`, `end`, `type` or `key:int` differs from the identifier part its column holds, `TypeError` when a property value is not JSON-serializable, both before either file is opened, and `OSError` when a file cannot be written.
 
@@ -78,7 +78,9 @@ Constructors and writer:
 
 ```python
 var = graph.node("3")
-print([p.node_id for p in graph.flows_to(var)], graph.top_file_node(var).name)  # ['2'] f.php
+print(
+    [p.node_id for p in graph.flows_to(var)], graph.top_file_node(var).name
+)  # ['2'] f.php
 print([e.variable for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 ```
 
@@ -131,8 +133,8 @@ class MyGraph(GraphQuerier[MyNode, MyEdge]):
 
 
 storage = Storage()
-for nid in ("1", "2", "3"):
-    storage.add_node(nid)
+for node_id in ("1", "2", "3"):
+    storage.add_node(node_id)
 storage.add_edge("1", "2", "CALLS")
 storage.add_edge("2", "3", "CALLS")
 graph = MyGraph(storage)
@@ -204,6 +206,7 @@ Constructors and writer:
 - **`GraphFormat`** — Enum of graph file formats: `FLATGRAPH` (`"flatgraph"`), `OVERFLOWDB` (`"overflowdb"`), `NEO4J_CSV` (`"neo4jcsv"`), `GRAPHML` (`"graphml"`), `GRAPHSON` (`"graphson"`), `JSON` (`"json"`), `PHPJOERN_CSV` (`"phpjoern-csv"`).
 - **`JoernSchema.bundled() -> JoernSchema`** — The schema of Joern 4.0.655, the default of `load_storage` and `save_flatgraph`.
 - **`JoernSchema.from_json(path: Path) -> JoernSchema`** — Loads another Joern version's schema file. Raises `SchemaError` when the file is malformed.
+- **`JoernSchema.property(label: str, name: str) -> PropertySpec | None`** — The `PropertySpec` of a property of a node label, with the fields `type` (a `PropertyType`: `INT`, `STRING`, `BOOL` or `REF`) and `quantity` (a `Quantity`: `ONE`, `OPTION` or `MULTI`), or `None` when the node label lacks the property.
 
 `JoernGraph` methods (also `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants`, `ancestors` of `GraphQuerier`):
 
@@ -267,7 +270,7 @@ print(load_storage("graph.json"))  # MultiDiGraph(nodes=2, edges=2)
 
 ## API
 
-An edge identifier `EdgeId` is the tuple `(from, to, type, key)`. The edge key tells parallel edges with the same source, target and edge type apart. Every method with a parameter `edge_id` also accepts `(from, to, type)`, which names edge key `0`. Every method that returns edge identifiers returns 4-tuples.
+An edge identifier `EdgeId` is the tuple `(source, target, edge type, edge key)`. The edge key tells parallel edges, the edges with the same source, target and edge type, apart. Every method with a parameter `edge_id` also accepts `(source, target, edge type)`, which names edge key `0`. Every method that returns edge identifiers returns 4-tuples.
 
 Constructors:
 
@@ -277,7 +280,7 @@ Constructors:
 Structure:
 
 - **`add_node(node_id: str) -> bool`** — Adds a node; `False` when it exists.
-- **`add_edge(source: str, target: str, edge_type: str, key: int | None = None) -> EdgeId`** — Without `key`, adds an edge under the smallest edge key that no edge with the same source, target and type holds. With `key`, adds the edge under that key, or changes nothing when that edge exists. Returns the edge identifier. Raises `NodeNotFoundError` when an endpoint is missing.
+- **`add_edge(source: str, target: str, edge_type: str, key: int | None = None) -> EdgeId`** — Without `key`, adds an edge under the smallest edge key that no edge with the same source, target and type holds. With `key`, adds the edge under that key, or changes nothing when that edge exists. Returns the edge identifier. Raises `NodeNotFoundError` when the source or the target is missing.
 - **`contains_node(node_id: str) -> bool`** / **`contains_edge(edge_id: EdgeId) -> bool`** — Tests membership.
 - **`remove_node(node_id: str) -> bool`** / **`remove_edge(edge_id: EdgeId) -> bool`** — Removes the element; `remove_node` also removes every edge of the node, and `remove_edge` keeps the edge keys of the parallel edges. Returns `False` when the element is absent.
 - **`nodes() -> Iterable[str]`** / **`edges() -> Iterable[EdgeId]`** — Yields every node identifier / edge identifier: the loaded ones first, then the added ones.
@@ -322,4 +325,4 @@ JSON file layout read and written by `save_json` and `load_storage`:
 - Adding or removing a node or edge while iterating `nodes` or `edges` raises `RuntimeError` on the next item.
 - Changing a dictionary that `node_properties` or `edge_properties` returns leaves the storage unchanged; use the `set_*` methods.
 - A self-loop edge appears once in `out_edges` and once in `in_edges`.
-- `load_storage` creates a node with no properties for an edge endpoint missing from `"nodes"`.
+- `load_storage` creates a node with no properties for a source or target missing from `"nodes"`.

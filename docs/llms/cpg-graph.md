@@ -20,7 +20,7 @@ save_tsv(graph.storage, "out/nodes.csv", "out/rels.csv")
 
 Constructors and writer:
 
-- **`load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph`** — Loads the node and edge CSV files into a new graph and logs duplicate nodes, duplicate edges and created edge endpoints as warnings to the `cpg2py` logger. Raises `OSError` when a file cannot be read and `ValueError` when a `key:int` cell is not an integer.
+- **`load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph`** — Loads the node and edge CSV files into a new graph and logs duplicate nodes, duplicate edges and nodes created for a source or target as warnings to the `cpg2py` logger. Raises `OSError` when a file cannot be read and `ValueError` when a `key:int` cell is not an integer.
 - **`CpgGraph(target: Storage)`** — Wraps an existing `Storage`.
 - **`save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> None`** — Writes the storage as a node file and an edge file that `load_cpg_graph` reads back with the same nodes, edges and edge keys. Raises `ValueError` when a node property `id:int` or an edge property `start`, `end`, `type` or `key:int` differs from the identifier part its column holds, `TypeError` when a property value is not JSON-serializable, both before either file is opened, and `OSError` when a file cannot be written.
 

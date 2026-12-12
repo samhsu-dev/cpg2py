@@ -29,6 +29,7 @@ Constructors and writer:
 - **`GraphFormat`** — Enum of graph file formats: `FLATGRAPH` (`"flatgraph"`), `OVERFLOWDB` (`"overflowdb"`), `NEO4J_CSV` (`"neo4jcsv"`), `GRAPHML` (`"graphml"`), `GRAPHSON` (`"graphson"`), `JSON` (`"json"`), `PHPJOERN_CSV` (`"phpjoern-csv"`).
 - **`JoernSchema.bundled() -> JoernSchema`** — The schema of Joern 4.0.655, the default of `load_storage` and `save_flatgraph`.
 - **`JoernSchema.from_json(path: Path) -> JoernSchema`** — Loads another Joern version's schema file. Raises `SchemaError` when the file is malformed.
+- **`JoernSchema.property(label: str, name: str) -> PropertySpec | None`** — The `PropertySpec` of a property of a node label, with the fields `type` (a `PropertyType`: `INT`, `STRING`, `BOOL` or `REF`) and `quantity` (a `Quantity`: `ONE`, `OPTION` or `MULTI`), or `None` when the node label lacks the property.
 
 `JoernGraph` methods (also `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants`, `ancestors` of `GraphQuerier`):
 

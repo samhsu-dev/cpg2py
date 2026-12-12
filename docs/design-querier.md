@@ -10,7 +10,7 @@ The generic [graph querier](glossary-graph.md#graph-querier), [node querier](glo
 - **Exceptions**: `CpgError` extends `Exception`; `NodeNotFoundError` extends `CpgError`, raised by `NodeQuerier` and `Storage`; `EdgeNotFoundError` extends `CpgError`, raised by `EdgeQuerier` and `Storage`.
 - **Dependency roles**: Orchestrator: `GraphQuerier`. Data views: `NodeQuerier`, `EdgeQuerier`.
 
-## Class Specifications
+## Class / Type Specifications
 
 ### GraphQuerier[_GenericNode, _GenericEdge]
 
@@ -172,8 +172,8 @@ class MyGraph(GraphQuerier[MyNode, MyEdge]):
 
 
 storage = Storage()
-for nid in ("1", "2", "3"):
-    storage.add_node(nid)
+for node_id in ("1", "2", "3"):
+    storage.add_node(node_id)
 storage.add_edge("1", "2", "CONNECTS")
 storage.add_edge("2", "3", "CONNECTS")
 storage.set_node_property("3", "name:str", "leaf")
@@ -182,7 +182,3 @@ print([n.node_id for n in graph.descendants(graph.node("1"))])  # ['2', '3']
 print([n.node_id for n in graph.descendants(graph.node("1"), max_depth=1)])  # ['2']
 print(graph.first_node(lambda n: n.name == "leaf").node_id)  # 3
 ```
-
-## Open Gaps
-
-None.

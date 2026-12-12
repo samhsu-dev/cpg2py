@@ -172,9 +172,9 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
     """Read an OverflowDB file into a base layer.
 
     Nodes are read in identifier order; edges from the outgoing side of
-    each source node, in file order; the incoming edges of each node in
-    the order of its incoming side. A single-valued, required property
-    a record lacks takes its schema default.
+    each source, in file order; the incoming edges of each node in the
+    order of its incoming side. A property of property quantity ONE
+    that a record lacks takes its schema default.
 
     Raises:
         FormatError: If the file breaks the MVStore or OverflowDB

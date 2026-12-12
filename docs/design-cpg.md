@@ -10,7 +10,7 @@ The [graph querier](glossary-graph.md#graph-querier) for a [code property graph 
 - **Exceptions**: `TopFileNotFoundError` extends `CpgError`, raised by `CpgGraph.top_file_node`; `CpgGraph` raises `NodeNotFoundError` and `EdgeNotFoundError` (defined in [design-querier.md](design-querier.md)).
 - **Dependency roles**: Orchestrator: `CpgGraph`. Data views: `CpgNode`, `CpgEdge`. Helpers: `load_cpg_graph`, `save_tsv`, `get_logger`, `set_log_level`.
 
-## Class Specifications
+## Class / Type Specifications
 
 ### CpgGraph
 
@@ -94,12 +94,12 @@ Methods:
 ## Function Specifications
 
 - **`load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph`** (`cpg2py`) — Responsibility: loads a [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) into a `CpgGraph`.
-  - **Behavior:** runs the phpjoern CSV reader of `src/cpg2py/_loaders.py`, which `load_storage` also runs for a folder of format `PHPJOERN_CSV`, and wraps its storage. The reader reads the node CSV file, then the edge CSV file, into a new `Storage` under [model.md](model.md) Cross-Structure Contracts. The source, target and edge type columns, `start`, `end` and `type` or their `:str` forms, and the edge key column `key:int` follow that contract. It logs a warning to the `cpg2py` logger for a duplicate node, a duplicate edge and each edge endpoint it creates; the level of that logger decides whether the warning is shown.
+  - **Behavior:** runs the phpjoern CSV reader of `src/cpg2py/_loaders.py`, which `load_storage` also runs for a folder of format `PHPJOERN_CSV`, and wraps its storage. The reader reads the node CSV file, then the edge CSV file, into a new `Storage` under [model.md](model.md) Cross-Structure Contracts. The source, target and edge type columns, `start`, `end` and `type` or their `:str` forms, and the edge key column `key:int` follow that contract. It logs a warning to the `cpg2py` logger for a duplicate node, a duplicate edge and each node it creates for a source or target; the level of that logger decides whether the warning is shown.
   - **Input:** `nodes`, the node file; `edges`, the edge file.
   - **Output:** the `CpgGraph` over the new storage.
   - **Errors:** `OSError` when a file cannot be read; `ValueError` for a `key:int` cell that is not an integer.
 - **`save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> None`** (`cpg2py`) — Responsibility: writes a storage as a [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) that `load_cpg_graph` reads back.
-  - **Behavior:** first checks every node and edge and collects the header of each file, then writes the node file and the edge file under [model.md](model.md) Cross-Structure Contracts "Storage → phpjoern CSV pair". Each pass reads every node and edge once.
+  - **Behavior:** first checks every node and edge and collects the header of each file, then writes the node file and the edge file under [model.md](model.md) Cross-Structure Contracts "Storage → phpjoern CSV pair", with the nodes in `Storage.nodes` order and the edges in `Storage.edges` order. A cell holds a `str` value as is, the `str()` text of an `int`, `float` or `bool` value, the `json.dumps` text of any other value, and nothing for `None`. Each pass reads every node and edge once.
   - **Input:** `storage`, the graph, which `save_tsv` leaves unchanged; `node_csv`, the node file; `edge_csv`, the edge file. Existing files are replaced.
   - **Output:** none.
   - **Errors:** `ValueError` for an identifier property that differs from its identifier and `TypeError` for a value that is not JSON-serializable, both before a file is opened; `OSError` when a file cannot be written.

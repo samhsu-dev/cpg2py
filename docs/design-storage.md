@@ -12,9 +12,9 @@ Rules the [storage](glossary-graph.md#storage) obeys: [model.md](model.md). `Gra
 
 Module layout: `src/cpg2py/_abc/storage.py` holds `Storage` and `EdgeId`.
 
-The type alias `EdgeId = tuple[str, str, str, int]` names an [edge identifier](glossary-graph.md#edge-identifier) (source, target, [edge type](glossary-graph.md#edge-type), [edge key](glossary-graph.md#edge-key)). Every `Storage` method with a parameter `edge_id` also accepts the 3-tuple `(source, target, edge type)`, which names edge key `0`; every method that returns edge identifiers returns 4-tuples.
+The type alias `EdgeId = tuple[str, str, str, int]` names an [edge identifier](glossary-graph.md#edge-identifier) ([source](glossary-graph.md#source), [target](glossary-graph.md#target), [edge type](glossary-graph.md#edge-type), [edge key](glossary-graph.md#edge-key)). Every `Storage` method with a parameter `edge_id` also accepts the 3-tuple `(source, target, edge type)`, which names edge key `0`; every method that returns edge identifiers returns 4-tuples.
 
-## Class Specifications
+## Class / Type Specifications
 
 ### Storage
 

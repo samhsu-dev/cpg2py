@@ -106,7 +106,8 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
     """Read a GraphML file into a base layer.
 
     Nodes and edges are read in file order; an edge may precede its
-    nodes. Joern leaves multi-valued properties out of this format.
+    nodes. Joern leaves properties of property quantity MULTI out of
+    this format.
 
     Raises:
         FormatError: If the file breaks the GraphML layout; names the

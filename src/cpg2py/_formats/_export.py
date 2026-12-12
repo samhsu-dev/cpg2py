@@ -31,8 +31,8 @@ class NodeTable:
         """Record a node with the values of each of its properties.
 
         Raises:
-            FormatError: If a single-valued property holds more than
-                one value.
+            FormatError: If a property whose property quantity is not
+                MULTI holds more than one value.
         """
         for name, held in values.items():
             spec = self.schema.property(label, name)
@@ -47,9 +47,8 @@ class NodeTable:
 
     def default(self, label: str, name: str) -> Any:
         """The value a node of label lacking property name takes: the
-        schema default when the schema quantity of the property is
-        single-valued and required, else None (model.md, neo4jcsv and
-        OverflowDB rules)."""
+        schema default when the property quantity of the property is
+        ONE, else None (model.md, neo4jcsv and OverflowDB rules)."""
         spec = self.schema.property(label, name)
         if spec is None or spec.quantity is not Quantity.ONE:
             return None

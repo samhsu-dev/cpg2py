@@ -19,7 +19,7 @@ print(load_storage("graph.json"))  # MultiDiGraph(nodes=2, edges=2)
 
 ## API
 
-An edge identifier `EdgeId` is the tuple `(from, to, type, key)`. The edge key tells parallel edges with the same source, target and edge type apart. Every method with a parameter `edge_id` also accepts `(from, to, type)`, which names edge key `0`. Every method that returns edge identifiers returns 4-tuples.
+An edge identifier `EdgeId` is the tuple `(source, target, edge type, edge key)`. The edge key tells parallel edges, the edges with the same source, target and edge type, apart. Every method with a parameter `edge_id` also accepts `(source, target, edge type)`, which names edge key `0`. Every method that returns edge identifiers returns 4-tuples.
 
 Constructors:
 
@@ -29,7 +29,7 @@ Constructors:
 Structure:
 
 - **`add_node(node_id: str) -> bool`** — Adds a node; `False` when it exists.
-- **`add_edge(source: str, target: str, edge_type: str, key: int | None = None) -> EdgeId`** — Without `key`, adds an edge under the smallest edge key that no edge with the same source, target and type holds. With `key`, adds the edge under that key, or changes nothing when that edge exists. Returns the edge identifier. Raises `NodeNotFoundError` when an endpoint is missing.
+- **`add_edge(source: str, target: str, edge_type: str, key: int | None = None) -> EdgeId`** — Without `key`, adds an edge under the smallest edge key that no edge with the same source, target and type holds. With `key`, adds the edge under that key, or changes nothing when that edge exists. Returns the edge identifier. Raises `NodeNotFoundError` when the source or the target is missing.
 - **`contains_node(node_id: str) -> bool`** / **`contains_edge(edge_id: EdgeId) -> bool`** — Tests membership.
 - **`remove_node(node_id: str) -> bool`** / **`remove_edge(edge_id: EdgeId) -> bool`** — Removes the element; `remove_node` also removes every edge of the node, and `remove_edge` keeps the edge keys of the parallel edges. Returns `False` when the element is absent.
 - **`nodes() -> Iterable[str]`** / **`edges() -> Iterable[EdgeId]`** — Yields every node identifier / edge identifier: the loaded ones first, then the added ones.
@@ -74,4 +74,4 @@ JSON file layout read and written by `save_json` and `load_storage`:
 - Adding or removing a node or edge while iterating `nodes` or `edges` raises `RuntimeError` on the next item.
 - Changing a dictionary that `node_properties` or `edge_properties` returns leaves the storage unchanged; use the `set_*` methods.
 - A self-loop edge appears once in `out_edges` and once in `in_edges`.
-- `load_storage` creates a node with no properties for an edge endpoint missing from `"nodes"`.
+- `load_storage` creates a node with no properties for a source or target missing from `"nodes"`.

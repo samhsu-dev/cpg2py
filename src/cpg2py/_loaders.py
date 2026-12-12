@@ -146,8 +146,8 @@ def save_json(storage: Storage, path: Path | str) -> None:
 def _read_phpjoern_csv(nodes: Path | str, edges: Path | str) -> Storage:
     """Read a phpjoern CSV pair into a new storage.
 
-    Logs one warning for each node row whose node exists, each edge
-    endpoint no node row named, and each edge row whose edge exists.
+    Logs one warning for each node row whose node exists, each source
+    or target no node row named, and each edge row whose edge exists.
 
     Raises:
         OSError: If a file cannot be read.
@@ -174,9 +174,9 @@ def _read_phpjoern_csv(nodes: Path | str, edges: Path | str) -> Storage:
                 _edge_column(edge_props, "type"),
                 int(key_cell) if key_cell else 0,
             )
-            for endpoint in (source, target):
-                if storage.add_node(endpoint):
-                    logger.warning("Node %s does not exist", endpoint)
+            for node_id in (source, target):
+                if storage.add_node(node_id):
+                    logger.warning("Node %s does not exist", node_id)
             if storage.contains_edge(edge_id):
                 logger.warning(
                     "Edge %s -> %s already exists in the graph", source, target
@@ -189,8 +189,8 @@ def _read_phpjoern_csv(nodes: Path | str, edges: Path | str) -> Storage:
 def load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph:
     """Load a phpjoern CSV pair into a CpgGraph.
 
-    Each duplicate node row, duplicate edge row and edge endpoint that
-    no node row named logs one warning to the logger "cpg2py".
+    Each duplicate node row, duplicate edge row and source or target
+    that no node row named logs one warning to the logger "cpg2py".
 
     Args:
         nodes: The node file.
