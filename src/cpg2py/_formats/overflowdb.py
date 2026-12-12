@@ -50,17 +50,19 @@ _SINGLE = (_BOOLEAN, _STRING, *_INTEGRAL, *_FLOATING, _NODE_REF, _CHARACTER)
 class _Names:
     """The strings of stringToIntMappings by index."""
 
-    def __init__(self, store: _mvstore.MVStore) -> None:
-        self.by_index: dict[int, str] = {}
-        for name, index in store.read_map(
-            "stringToIntMappings", object_value, object_value
-        ):
-            self.by_index[index] = name
+    def __init__(self, by_index: dict[int, str]) -> None:
+        self.by_index = by_index
 
     def __call__(self, index: Any, nid: Any) -> str:
         if isinstance(index, int) and index in self.by_index:
             return self.by_index[index]
         raise DecodeError(f"node {nid}: no string with index {index!r}")
+
+
+def _read_names(store: _mvstore.MVStore) -> _Names:
+    """Read the map stringToIntMappings of an MVStore file."""
+    entries = store.read_map("stringToIntMappings", object_value, object_value)
+    return _Names({index: name for name, index in entries})
 
 
 def _is_int(value: Any) -> bool:
@@ -259,7 +261,7 @@ def _read_nodes(
     # and the incoming orders as (target, edge type, sources).
     store = _mvstore.MVStore(data)
     records = store.read_map("nodes", object_value, object_value)
-    names = _Names(store)
+    names = _read_names(store)
     edges: _Edges = []
     incoming: _Incoming = []
     for key, record in records:
