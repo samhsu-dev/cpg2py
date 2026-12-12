@@ -21,8 +21,14 @@ test_load_cpg_graph_key_column_sets_edge_key:
     A key:int cell sets the edge key and is no property; empty is 0.
 test_load_cpg_graph_key_column_not_integer_raises_value_error:
     A key:int cell that is not an integer raises ValueError.
+test_load_cpg_graph_key_column_repeated_key_overwrites_properties:
+    A second row with the same nonzero key adds no edge and its cells
+    replace the properties.
 test_save_tsv_round_trip_keeps_graph_as_text:
     load_cpg_graph reads back the nodes, edges and keys; values as text.
+test_save_tsv_loaded_csv_pair_reads_back_unchanged:
+    A loaded CSV pair, saved and loaded again, gives the same nodes,
+    edges and properties.
 test_save_tsv_headers_put_identifier_columns_first:
     id:int, then start, end, type, key:int lead; others in first use.
 test_save_tsv_all_keys_zero_omits_key_column:
@@ -310,6 +316,21 @@ def test_load_cpg_graph_key_column_not_integer_raises_value_error(
         load_cpg_graph(*pair)
 
 
+def test_load_cpg_graph_key_column_repeated_key_overwrites_properties(
+    tmp_path: Path,
+) -> None:
+    pair = _write_pair(
+        tmp_path,
+        "id:int\n1\n2\n",
+        "start\tend\ttype\tkey:int\tvar\n1\t2\tR\t2\ta\n1\t2\tR\t2\tb\n",
+    )
+
+    storage = load_cpg_graph(*pair).storage
+
+    assert list(storage.edges()) == [("1", "2", "R", 2)]
+    assert storage.edge_property(("1", "2", "R", 2), "var") == "b"
+
+
 # save_tsv
 
 
@@ -363,6 +384,22 @@ def test_save_tsv_round_trip_keeps_graph_as_text(tmp_path: Path) -> None:
         "var": "",
     }
     assert back.edge_property(("1", "2", "PARENT_OF", 0), "var") == "v"
+
+
+def test_save_tsv_loaded_csv_pair_reads_back_unchanged(
+    data_dir: Path, tmp_path: Path
+) -> None:
+    directory = _case(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
+    nodes, edges = str(directory / "nodes.csv"), str(directory / "edges.csv")
+    source = load_cpg_graph(nodes, edges).storage
+
+    save_tsv(source, str(tmp_path / "n.csv"), tmp_path / "e.csv")
+    back = load_cpg_graph(tmp_path / "n.csv", str(tmp_path / "e.csv")).storage
+
+    assert source.node_count() == 2
+    assert _snapshot(back) == _snapshot(source)
+    assert list(back.nodes()) == list(source.nodes())
+    assert list(back.edges()) == list(source.edges())
 
 
 def test_save_tsv_headers_put_identifier_columns_first(tmp_path: Path) -> None:
