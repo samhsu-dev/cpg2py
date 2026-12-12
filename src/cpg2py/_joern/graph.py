@@ -143,7 +143,9 @@ def load_joern_graph(
     Raises:
         FormatError: If the format is not detected or the file breaks
             its layout.
-        ValueError: If format names no GraphFormat.
+        ValueError: If format names no GraphFormat; or for a JSON file
+            or a phpjoern CSV pair, in the cases load_storage lists.
+        KeyError: For a JSON file, in the cases load_storage lists.
         OSError: If the path cannot be read.
     """
     return JoernGraph(load_storage(path, format, schema=schema), schema=schema)

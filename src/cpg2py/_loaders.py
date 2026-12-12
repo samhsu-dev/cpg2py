@@ -178,6 +178,8 @@ def load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph:
 
     Raises:
         OSError: If a file cannot be read.
+        ValueError: If a cell of the column "key:int" is not an
+            integer.
     """
     return CpgGraph(_read_phpjoern_csv(nodes, edges))
 
@@ -306,7 +308,8 @@ def load_storage(
         ValueError: If format names no GraphFormat; or if a JSON file
             is not JSON, lacks "nodes" or "edges", names one edge
             identifier twice, or an "incoming" pair names an edge the
-            file lacks.
+            file lacks; or if a cell of the column "key:int" of a
+            phpjoern CSV pair is not an integer.
         KeyError: If an edge object of a JSON file lacks "from", "to"
             or "type", or an "incoming" pair names an unknown node.
         OSError: If the path cannot be read.
