@@ -51,9 +51,9 @@ class JoernSchema:
         edges: Mapping[str, str | None],
         defaults: Mapping[str, Any],
     ) -> None:
-        """Initialize from node labels in Joern node kind order, with
-        the PropertySpec of each of their properties, from edge types
-        with their edge property name, and from property defaults."""
+        """Initialize from node labels in node kind order, with the
+        PropertySpec of each of their properties, from edge types
+        with their edge property key, and from property defaults."""
         self.version = version
         self.node_labels: tuple[str, ...] = tuple(nodes)
         self.edge_types: tuple[str, ...] = tuple(edges)
@@ -112,8 +112,7 @@ class JoernSchema:
             raise SchemaError([f"{element}: malformed entry: {error}"]) from error
 
     def kind(self, label: str) -> int:
-        """Return the Joern node kind, the position of label in
-        node_labels.
+        """Return the node kind of label, its position in node_labels.
 
         Raises:
             SchemaError: If the schema lacks label.
@@ -132,7 +131,7 @@ class JoernSchema:
         return self.__nodes.get(label, {})
 
     def edge_property(self, edge_type: str) -> str | None:
-        """Return the edge property name of edge_type, or None."""
+        """Return the edge property key of edge_type, or None."""
         return self.__edges.get(edge_type)
 
     def default(self, name: str) -> Any:

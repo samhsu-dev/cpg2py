@@ -45,7 +45,7 @@ Methods:
 - **`nodes(where: NodeCondition = ...) -> Iterable[_GenericNode]`**
   - **Behavior:** iterates the node identifiers of the storage, calls `node` on each and keeps the node queriers the condition accepts.
   - **Input:** `where`, the node condition.
-  - **Output:** the accepted node queriers in storage insertion order.
+  - **Output:** the accepted node queriers in [storage order](glossary-graph.md#storage-order).
 - **`first_node(where: NodeCondition = ...) -> _GenericNode | None`**
   - **Behavior:** takes the first node `nodes` yields.
   - **Input:** `where`, the node condition.
@@ -53,7 +53,7 @@ Methods:
 - **`edges(where: EdgeCondition = ...) -> Iterable[_GenericEdge]`**
   - **Behavior:** iterates the edge identifiers of the storage, calls `edge` on each and keeps the edge queriers the condition accepts.
   - **Input:** `where`, the edge condition.
-  - **Output:** the accepted edge queriers in storage insertion order.
+  - **Output:** the accepted edge queriers in storage order.
 - **`successors(node: _GenericNode, where: EdgeCondition = ...) -> Iterable[_GenericNode]`**
   - **Behavior:** for each outgoing edge of `node` whose edge querier the condition accepts, creates the node querier of its target.
   - **Input:** `node`, the node querier to start from; `where`, the edge condition.

@@ -1,6 +1,6 @@
 # CPG Querier Design
 
-The [graph querier](glossary-graph.md#graph-querier) for a [code property graph (CPG)](glossary-graph.md#code-property-graph-cpg) exported by Joern, its CSV loader and its TSV writer. Base classes: [design-querier.md](design-querier.md); storage: [design-storage.md](design-storage.md); mapping from a [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) to a storage: [model.md](model.md) Cross-Structure Contracts.
+The [graph querier](glossary-graph.md#graph-querier) for a [code property graph (CPG)](glossary-graph.md#code-property-graph-cpg) exported by phpjoern, its CSV loader and its TSV writer. Base classes: [design-querier.md](design-querier.md); storage: [design-storage.md](design-storage.md); mapping from a [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) to a storage: [model.md](model.md) Cross-Structure Contracts.
 
 ## Design Overview
 
@@ -54,14 +54,14 @@ Methods:
   - **Input:** `node`, the node a value flows to; `where`, an additional edge condition.
   - **Output:** the nodes the value flows from.
 - **`top_file_node(node: CpgNode) -> CpgNode`**
-  - **Behavior:** finds the [top file node](glossary-graph.md#top-file-node) of `node` by a depth-first search that reads the storage at each call and keeps no result between calls, so a call after a storage change gives the result of the changed storage. A node is the result when its `type` is `File` or its `flags` contain `TOPLEVEL_FILE`; otherwise the search continues with its predecessors over edges with `CpgEdge.type` in `PARENT_OF`, `ENTRY`, `EXIT`, in incidence order, and returns the first result. It visits each node once, so it ends on a cycle. It logs the failure at level `ERROR`.
+  - **Behavior:** finds the [top file node](glossary-graph.md#top-file-node) of `node` by a depth-first search that reads the storage at each call and keeps no result between calls, so a call after a storage change gives the result of the changed storage. A node is the result when its `type` is `File` or its `flags` contain `TOPLEVEL_FILE`; otherwise the search continues with its predecessors over edges with `CpgEdge.type` in `PARENT_OF`, `ENTRY`, `EXIT`, in the [storage order](glossary-graph.md#storage-order) of its incoming edges, and returns the first result. It visits each node once, so it ends on a cycle. It logs the failure at level `ERROR`.
   - **Input:** `node`, the node to start from.
   - **Output:** the top file node.
   - **Errors:** `NodeNotFoundError` when `node` is not in the storage; `TopFileNotFoundError` when the search reaches no top file node.
 
 ### CpgNode
 
-- **Responsibility**: reads the Joern node properties under typed names. Each accessor returns the first property found among the listed keys (`NodeQuerier.first_property`).
+- **Responsibility**: reads the node properties of a phpjoern CSV pair under typed names. Each accessor returns the first property found among the listed keys (`NodeQuerier.first_property`).
 - **Input and errors**: each accessor is a property with no input and raises `NodeNotFoundError` once the node is removed.
 
 | Accessor | Behavior (keys tried) | Output |
@@ -81,7 +81,7 @@ Methods:
 
 ### CpgEdge
 
-- **Responsibility**: reads the Joern edge properties under typed names.
+- **Responsibility**: reads the edge properties of a phpjoern CSV pair under typed names.
 - **Input and errors**: each accessor is a property with no input and raises `EdgeNotFoundError` once the edge is removed.
 
 | Accessor | Behavior (keys tried) | Output |
