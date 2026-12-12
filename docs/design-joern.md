@@ -19,23 +19,40 @@ Module layout: `src/cpg2py/_joern/` holds `graph.py`, `node.py` and `edge.py`.
 - **Responsibility**: queries a Joern CPG by [node label](glossary-graph.md#node-label), follows its `CALL` edges and adds `CALL` edges.
 - **Construction**: `JoernGraph(storage: Storage, *, schema: JoernSchema | None = None)`, with `schema` passed by keyword; without `schema` the graph querier holds `JoernSchema.bundled()`.
 - **State**: the storage; the [Joern schema](glossary-formats.md#joern-schema) it was created with, read through the property `schema`.
+- **Class attributes**: `EdgeCondition = Callable[[JoernEdge], bool]`, the [edge condition](glossary-graph.md#edge-condition) type of its methods.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 
 Methods:
 
-- **`node(node_id: str) -> JoernNode`** and **`edge(source: str, target: str, edge_type: str, key: int = 0) -> JoernEdge`**
-  - **Behavior:** create the querier.
-  - **Errors:** `NodeNotFoundError`, `EdgeNotFoundError` when the element is absent.
+- **`node(node_id: str) -> JoernNode`**
+  - **Behavior:** creates the node querier.
+  - **Input:** `node_id`, the node identifier.
+  - **Output:** the node querier.
+  - **Errors:** `NodeNotFoundError` when the storage has no such node.
+- **`edge(source: str, target: str, edge_type: str, key: int = 0) -> JoernEdge`**
+  - **Behavior:** creates the edge querier.
+  - **Input:** `source`, `target`, the source and target node identifiers; `edge_type`, the edge type; `key`, the edge key.
+  - **Output:** the edge querier.
+  - **Errors:** `EdgeNotFoundError` when the storage has no such edge.
 - **`nodes_by_label(label: str) -> Iterable[JoernNode]`**
   - **Behavior:** `nodes` with the condition `node.label == label`.
+  - **Input:** `label`, the node label.
   - **Output:** the nodes of that label in storage order.
-- **`calls() -> Iterable[JoernNode]`** and **`methods() -> Iterable[JoernNode]`**
-  - **Behavior:** `nodes_by_label("CALL")` and `nodes_by_label("METHOD")`.
+- **`calls() -> Iterable[JoernNode]`**
+  - **Behavior:** `nodes_by_label("CALL")`.
+  - **Input:** none.
+  - **Output:** the nodes of label `CALL` in storage order.
+- **`methods() -> Iterable[JoernNode]`**
+  - **Behavior:** `nodes_by_label("METHOD")`.
+  - **Input:** none.
+  - **Output:** the nodes of label `METHOD` in storage order.
 - **`callees(call: JoernNode) -> Iterable[JoernNode]`**
   - **Behavior:** `successors` over edges of edge type `CALL`.
+  - **Input:** `call`, the call site.
   - **Output:** the `METHOD` nodes the call site may invoke.
 - **`callers(method: JoernNode) -> Iterable[JoernNode]`**
   - **Behavior:** `predecessors` over edges of edge type `CALL`.
+  - **Input:** `method`, the method.
   - **Output:** the `CALL` nodes that may invoke the method.
 - **`add_call_edge(call: JoernNode, method: JoernNode) -> JoernEdge`**
   - **Behavior:** adds the edge `(call, method, "CALL", 0)` unless an edge with that source, target and edge type exists, in which case it adds nothing.
@@ -50,7 +67,7 @@ Methods:
 ### JoernNode
 
 - **Responsibility**: reads the Joern node properties under typed names.
-- **Input**: each accessor is a property with no input.
+- **Input and errors**: each accessor is a property with no input and raises `NodeNotFoundError` once the node is removed.
 
 | Accessor | Property key | Output |
 |----------|--------------|--------|
@@ -66,6 +83,7 @@ Methods:
 ### JoernEdge
 
 - **Responsibility**: reads the Joern edge property.
+- **Input and errors**: the accessor is a property with no input and raises `EdgeNotFoundError` once the edge is removed.
 
 | Accessor | Property key | Output |
 |----------|--------------|--------|
@@ -78,6 +96,12 @@ Methods:
   - **Input:** `path`, the graph file or folder; `format`, a `GraphFormat` or its value, or `None` to detect it; `schema`, the Joern schema.
   - **Output:** the graph querier.
   - **Errors:** what `load_storage` raises.
+
+## Exception / Error Types
+
+- `NodeNotFoundError`, `EdgeNotFoundError` — a node identifier or an edge identifier names no element of the storage ([design-querier.md](design-querier.md)).
+- `ValueError` — `add_call_edge` is given a `call` not labelled `CALL` or a `method` not labelled `METHOD`.
+- The errors of `save_flatgraph` and `load_storage` pass through `JoernGraph.save` and `load_joern_graph` unchanged ([design-formats.md](design-formats.md) Exception / Error Types).
 
 ## Caller Examples
 
