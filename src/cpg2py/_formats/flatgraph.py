@@ -58,8 +58,16 @@ class _Reader:
         with Malformed(path, f"manifest {key} entry") as reading:
             for index, entry in enumerate(entries):
                 reading.index = index
-                if inout is None or entry["inout"] == inout:
+                if inout is None or self.direction(entry) == inout:
                     step(entry)
+
+    def direction(self, entry: Mapping[str, Any]) -> int:
+        """The direction of an edge entry; FormatError when it is
+        neither INCOMING nor OUTGOING."""
+        inout = entry["inout"]
+        if inout not in (INCOMING, OUTGOING):
+            raise self.fail(f"edge entry direction {inout!r}")
+        return int(inout)
 
     def read(self) -> GraphBase:
         self.each("nodes", self.read_kind)
@@ -81,6 +89,11 @@ class _Reader:
         next node kind."""
         label, count = str(node["nodeLabel"]), int(node["nnodes"])
         deleted = set(node["deletions"] or ())
+        if count < 0 or any(not 0 <= seq < count for seq in deleted):
+            raise self.fail(
+                f"node label {label}: node count {count}, deleted "
+                f"positions {sorted(deleted)}"
+            )
         self.kinds[label] = len(self.counts)
         self.counts.append(count)
         self.props.append(
