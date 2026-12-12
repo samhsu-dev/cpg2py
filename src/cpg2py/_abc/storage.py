@@ -155,7 +155,8 @@ class Storage:
                 storage stays unchanged.
         """
         source, target, edge_type = str(source), str(target), str(edge_type)
-        if key is not None:
+        # A non-negative int is an edge key as it is, as in _edge_id.
+        if key is not None and (type(key) is not int or key < 0):
             key = edge_key(key)
         for node_id in (source, target):
             if not self.contains_node(node_id):
