@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
-from ._export import DECODERS, FileEdges, NodeTable, edge_property_name
+from ._export import DECODERS, FileEdges, NodeTable, single_edge_property
 from .schema import JoernSchema
 
 _ROOT = "graphml"
@@ -83,7 +83,10 @@ class _ElementReader:
                 values.append(value)
         if src is None or dst is None or etype is None:
             raise self.fail(f"edge {src!r} -> {dst!r} without ends or {_EDGE_LABEL}")
-        props = {edge_property_name(self.schema, etype): v for v in values}
+        try:
+            props = single_edge_property(self.schema, etype, values)
+        except ValueError as error:
+            raise self.fail(f"edge {src} -> {dst}: {error}") from error
         self.edges.append((src, dst, etype, props))
 
     def element(self, elem: ET.Element) -> str:

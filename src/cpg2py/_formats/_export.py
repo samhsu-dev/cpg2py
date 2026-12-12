@@ -1,12 +1,13 @@
 """What the neo4jcsv, GraphML, GraphSON and OverflowDB readers share:
 NodeTable with the node property rule, the edge property name and
 FileEdges, which raises the errors of a GraphBuilder as FormatError;
-and the value decoders of the first three. The flatgraph reader shares
-the edge property name, FileEdges.freeze and Malformed."""
+and the value decoders of the first three. The GraphML and GraphSON
+readers share the single edge property rule. The flatgraph reader
+shares the edge property name, FileEdges.freeze and Malformed."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, Callable
 
 from .._abc.base import GraphBase, GraphBuilder
@@ -170,6 +171,24 @@ def edge_property_name(schema: JoernSchema, etype: str) -> str:
     gives, or PROPERTY when it gives none, for an edge type the schema
     lacks and for one it lists without an edge property."""
     return schema.edge_property(etype) or UNKNOWN_EDGE_PROPERTY
+
+
+def single_edge_property(
+    schema: JoernSchema, etype: str, values: Sequence[Any]
+) -> dict[str, Any]:
+    """The edge properties of an edge of etype whose file entry holds
+    values: the one value under the key of edge_property_name, or no
+    property.
+
+    Raises:
+        ValueError: If values holds more than one value, since a Joern
+            edge has a single edge property.
+    """
+    if len(values) > 1:
+        raise ValueError(f"{etype} edge holds {len(values)} edge properties")
+    if values:
+        return {edge_property_name(schema, etype): values[0]}
+    return {}
 
 
 def _boolean(text: str) -> bool:

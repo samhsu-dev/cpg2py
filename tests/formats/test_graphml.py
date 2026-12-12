@@ -26,8 +26,8 @@ test_graphml_read_document_of_other_root_raises_format_error:
     An XML document whose root element is not graphml raises
     FormatError naming the file.
 test_graphml_read_edge_with_two_properties_raises_format_error:
-    Disabled reproduction: an edge that holds two property data
-    elements raises FormatError naming the file.
+    An edge that holds two property data elements raises FormatError
+    naming the file.
 """
 
 from __future__ import annotations
@@ -215,12 +215,6 @@ def test_graphml_read_document_of_other_root_raises_format_error(
     assert excinfo.value.path == str(path)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the GraphML reader stores every property data element of an "
-    "edge under one property key, so the last of two values replaces the "
-    "first",
-)
 def test_graphml_read_edge_with_two_properties_raises_format_error(
     tmp_path: Path, schema: JoernSchema
 ) -> None:

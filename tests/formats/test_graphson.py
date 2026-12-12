@@ -29,8 +29,8 @@ test_graphson_read_edge_without_id_raises_format_error:
     Disabled reproduction: an edge that lacks only its id raises
     FormatError naming the file.
 test_graphson_read_edge_with_two_properties_raises_format_error:
-    Disabled reproduction: an edge that holds two properties raises
-    FormatError naming the file.
+    An edge that holds two properties raises FormatError naming the
+    file.
 """
 
 from __future__ import annotations
@@ -257,11 +257,6 @@ def test_graphson_read_edge_without_id_raises_format_error(
     assert excinfo.value.path == str(path)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the GraphSON reader stores every property of an edge under one "
-    "property key, so the last of two values replaces the first",
-)
 def test_graphson_read_edge_with_two_properties_raises_format_error(
     tmp_path: Path, schema: JoernSchema
 ) -> None:
