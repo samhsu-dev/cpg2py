@@ -12,7 +12,11 @@ from __future__ import annotations
 from ._decode import DecodeError
 
 _LITERAL_MAX = 32
+_LENGTH_SHIFT = 5  # the length is the top 3 bits of the control byte
 _LONG_LENGTH = 7
+_MIN_LENGTH = 2  # the stored length is the length - 2
+_DISTANCE_HIGH_MASK = 0x1F  # the low 5 bits of the control byte
+_BYTE_BITS = 8
 
 
 def expand(data: bytes, size: int) -> bytes:
@@ -35,7 +39,7 @@ def expand(data: bytes, size: int) -> bytes:
             out += data[at : at + run]
             at += run
             continue
-        length = ctrl >> 5
+        length = ctrl >> _LENGTH_SHIFT
         # The bytes after the control byte: a length byte when the
         # length is long, then the distance byte.
         if at + (2 if length == _LONG_LENGTH else 1) > end:
@@ -43,8 +47,9 @@ def expand(data: bytes, size: int) -> bytes:
         if length == _LONG_LENGTH:
             length += data[at]
             at += 1
-        length += 2
-        start = len(out) - ((ctrl & 0x1F) << 8) - data[at] - 1
+        length += _MIN_LENGTH
+        high = (ctrl & _DISTANCE_HIGH_MASK) << _BYTE_BITS
+        start = len(out) - high - data[at] - 1
         at += 1
         if start < 0:
             raise DecodeError(f"LZF back reference before the start at {at}")

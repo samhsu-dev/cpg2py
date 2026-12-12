@@ -4,6 +4,7 @@ flatgraph writer."""
 from __future__ import annotations
 
 import enum
+import os
 from pathlib import Path
 from typing import Callable
 
@@ -49,7 +50,7 @@ def detect_format(path: Path) -> GraphFormat:
         return _detect_folder(path)
     with open(path, "rb") as file:
         head = file.read(_PROBE)
-        file.seek(0, 2)
+        file.seek(0, os.SEEK_END)
         size = file.tell()
         file.seek(max(size - _PROBE, 0))
         tail = file.read()

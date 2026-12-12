@@ -10,6 +10,7 @@ from itertools import repeat
 from typing import Any
 
 _NO_KEY = -1
+_NO_EDGE = -1  # stands for the edge index of a named edge not found yet
 
 
 @dataclass(frozen=True, eq=False)
@@ -304,10 +305,10 @@ class GraphBuilder:
                     map(
                         first.pop,
                         [s * nodes + d for s, d in zip(in_src, in_dst)],
-                        repeat(-1, len(in_src)),
+                        repeat(_NO_EDGE, len(in_src)),
                     )
                 )
-                if -1 in found:
+                if _NO_EDGE in found:
                     for i, e in enumerate(found):
                         if e >= 0:
                             continue

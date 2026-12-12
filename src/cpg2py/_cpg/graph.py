@@ -12,7 +12,11 @@ from .node import CpgNode
 
 logger = get_logger()
 
-_TOP_FILE_EDGE_TYPES = ("PARENT_OF", "ENTRY", "EXIT")
+_PARENT_OF = "PARENT_OF"
+_FLOWS_TO = "FLOWS_TO"
+_TOP_FILE_EDGE_TYPES = (_PARENT_OF, "ENTRY", "EXIT")
+_FILE_TYPE = "File"
+_TOP_FILE_FLAG = "TOPLEVEL_FILE"
 
 
 def _leads_to_top_file(edge: CpgEdge) -> bool:
@@ -84,7 +88,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
             if current.node_id in visited:
                 continue
             visited.add(current.node_id)
-            if current.type == "File" or "TOPLEVEL_FILE" in current.flags:
+            if current.type == _FILE_TYPE or _TOP_FILE_FLAG in current.flags:
                 return current
             above = list(self.predecessors(current, _leads_to_top_file))
             # Reversed, so the first predecessor is searched first.
@@ -104,7 +108,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of child nodes
         """
-        return self.successors(node, lambda e: where(e) and e.type == "PARENT_OF")
+        return self.successors(node, lambda e: where(e) and e.type == _PARENT_OF)
 
     def parents(
         self, node: CpgNode, where: EdgeCondition = _always_true
@@ -118,7 +122,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of parent nodes
         """
-        return self.predecessors(node, lambda e: where(e) and e.type == "PARENT_OF")
+        return self.predecessors(node, lambda e: where(e) and e.type == _PARENT_OF)
 
     def flows_to(
         self, node: CpgNode, where: EdgeCondition = _always_true
@@ -132,7 +136,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of flow successor nodes
         """
-        return self.successors(node, lambda e: where(e) and e.type == "FLOWS_TO")
+        return self.successors(node, lambda e: where(e) and e.type == _FLOWS_TO)
 
     def flows_from(
         self, node: CpgNode, where: EdgeCondition = _always_true
@@ -146,4 +150,4 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of flow predecessor nodes
         """
-        return self.predecessors(node, lambda e: where(e) and e.type == "FLOWS_TO")
+        return self.predecessors(node, lambda e: where(e) and e.type == _FLOWS_TO)

@@ -51,6 +51,7 @@ _PAGE_DEFLATE = 6
 _CHUNK_SHIFT = 38
 _OFFSET_SHIFT = 6
 _OFFSET_MASK = 0xFFFFFFFF
+_POSITION_INNER = 1  # the bit of a page position that marks an inner page
 _PAGE_HEAD = 7  # int32 length, int16 check, at least 1 byte map id
 
 # ObjectDataType type tags of H2 1.4.200.
@@ -334,7 +335,7 @@ class MVStore:
         count = buf.var_int()
         kind = buf.byte()
         inner = bool(kind & _PAGE_INNER)
-        if inner != bool(pos & 1):
+        if inner != bool(pos & _POSITION_INNER):
             raise DecodeError(f"page at {start}: type differs from its position")
         children: list[int] = []
         if inner:

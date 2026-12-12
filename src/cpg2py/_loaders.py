@@ -294,13 +294,13 @@ def save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None:
         ),
     )
     edge_rest = list(edge_cols)
-    id_count = 4 if keyed else 3
+    id_cols = [*_EDGE_ID_COLUMNS, *((_KEY_COLUMN,) if keyed else ())]
     _write_rows(
         edges,
-        [*_EDGE_ID_COLUMNS, *((_KEY_COLUMN,) if keyed else ()), *edge_rest],
+        [*id_cols, *edge_rest],
         (
             [
-                *(str(part) for part in eid[:id_count]),
+                *(str(part) for part in eid[: len(id_cols)]),
                 *_cells(storage.edge_properties(eid), edge_rest),
             ]
             for eid in storage.edges()

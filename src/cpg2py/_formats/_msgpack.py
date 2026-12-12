@@ -41,6 +41,19 @@ _SIZED = {
     0xDE: (">H", "map"),
     0xDF: (">I", "map"),
 }
+# Types held in the first byte: the last first byte of each range, in
+# rising order, and the bits of the first byte that hold the size.
+_POSITIVE_FIXINT_LAST = 0x7F
+_FIXMAP_LAST = 0x8F
+_FIXARRAY_LAST = 0x9F
+_FIXSTR_LAST = 0xBF
+_NEGATIVE_FIXINT_FIRST = 0xE0
+_FIX_COLLECTION_SIZE = 0x0F
+_FIXSTR_SIZE = 0x1F
+_BYTE_VALUES = 0x100  # a negative fixint is its first byte - 256
+_NIL = 0xC0
+_FALSE = 0xC2
+_TRUE = 0xC3
 MAX_DEPTH = 64
 """The deepest nesting of arrays and maps the decoder accepts."""
 
@@ -69,20 +82,20 @@ class Unpacker:
                 deeper than MAX_DEPTH.
         """
         first = self._take(1)[0]
-        if first <= 0x7F:
+        if first <= _POSITIVE_FIXINT_LAST:
             return first
-        if first >= 0xE0:
-            return first - 0x100
-        if first <= 0x8F:
-            return self._map(first & 0x0F)
-        if first <= 0x9F:
-            return self._array(first & 0x0F)
-        if first <= 0xBF:
-            return self._str(first & 0x1F)
-        if first == 0xC0:
+        if first >= _NEGATIVE_FIXINT_FIRST:
+            return first - _BYTE_VALUES
+        if first <= _FIXMAP_LAST:
+            return self._map(first & _FIX_COLLECTION_SIZE)
+        if first <= _FIXARRAY_LAST:
+            return self._array(first & _FIX_COLLECTION_SIZE)
+        if first <= _FIXSTR_LAST:
+            return self._str(first & _FIXSTR_SIZE)
+        if first == _NIL:
             return None
-        if first in (0xC2, 0xC3):
-            return first == 0xC3
+        if first in (_FALSE, _TRUE):
+            return first == _TRUE
         fmt = _FIXED.get(first)
         if fmt is not None:
             return self._unpack(fmt)
