@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from array import array
 from pathlib import Path
-from typing import Any, Iterable, Iterator, Mapping
+from typing import Any, Callable, Iterable, Iterator, Mapping
 
 from .._abc.base import GraphBase, GraphBuilder
 from .._exceptions import FormatError
-from ._export import FileEdges, edge_property_name, malformed
+from ._export import FileEdges, Malformed, edge_property_name
 from ._flatgraph_file import INCOMING, NO_STRING, OUTGOING, FlatgraphFile, node_ref
 from .schema import JoernSchema, PropertyQuantity
 
@@ -35,53 +35,50 @@ class _Reader:
         # Node identifier string of each node ref; the edge entries
         # reuse these strings, whose hashes are then computed once.
         self.ids: dict[int, str] = {}
+        self.builder = GraphBuilder()
 
     def fail(self, message: str) -> FormatError:
         return FormatError(self.file.path, message)
 
-    def entries(self, key: str) -> list[tuple[Any, str]]:
-        """Return each entry of the manifest list key with the name
-        that an error names it by."""
-        with malformed(self.file.path, f"manifest {key}"):
-            found = list(self.file.manifest[key])
-        return [(entry, f"manifest {key} entry {i}") for i, entry in enumerate(found)]
+    def each(
+        self, key: str, step: Callable[[Any], None], inout: int | None = None
+    ) -> None:
+        """Run step on each entry of the manifest list key, or on each
+        of its edge entries of the direction inout."""
+        path = self.file.path
+        with Malformed(path, f"manifest {key}"):
+            entries = list(self.file.manifest[key])
+        with Malformed(path, f"manifest {key} entry") as reading:
+            for index, entry in enumerate(entries):
+                reading.index = index
+                if inout is None or entry["inout"] == inout:
+                    step(entry)
 
     def read(self) -> GraphBase:
-        path = self.file.path
-        for kind, (node, element) in enumerate(self.entries("nodes")):
-            with malformed(path, element):
-                label, count = str(node["nodeLabel"]), int(node["nnodes"])
-                deleted = set(node["deletions"] or ())
-                self.kinds[label] = kind
-                self.counts.append(count)
-                self.props.append(
-                    [
-                        None if seq in deleted else {"label": label}
-                        for seq in range(count)
-                    ]
-                )
-        for entry, element in self.entries("properties"):
-            with malformed(path, element):
-                self.read_property(entry)
+        self.each("nodes", self.read_kind)
+        self.each("properties", self.read_property)
         self.assign_unknown()
-        builder = GraphBuilder()
         ids = self.ids
         for kind, positions in enumerate(self.props):
             for seq, props in enumerate(positions):
                 if props is not None:
                     ref = node_ref(kind, seq)
                     nid = ids[ref] = str(ref)
-                    builder.add_node(nid, props)
-        edges = self.entries("edges")
-        for entry, element in edges:
-            with malformed(path, element):
-                if entry["inout"] == OUTGOING:
-                    self.read_edges(entry, builder)
-        for entry, element in edges:
-            with malformed(path, element):
-                if entry["inout"] == INCOMING:
-                    self.read_in_order(entry, builder)
-        return FileEdges(builder, path).freeze()
+                    self.builder.add_node(nid, props)
+        self.each("edges", self.read_edges, OUTGOING)
+        self.each("edges", self.read_in_order, INCOMING)
+        return FileEdges(self.builder, self.file.path).freeze()
+
+    def read_kind(self, node: Mapping[str, Any]) -> None:
+        """Record the node label, the count and the positions of the
+        next node kind."""
+        label, count = str(node["nodeLabel"]), int(node["nnodes"])
+        deleted = set(node["deletions"] or ())
+        self.kinds[label] = len(self.counts)
+        self.counts.append(count)
+        self.props.append(
+            [None if seq in deleted else {"label": label} for seq in range(count)]
+        )
 
     def counts_of(self, entry: Mapping[str, Any], what: str) -> tuple[int, array[Any]]:
         """Return the kind of the entry's node label and its counts."""
@@ -173,7 +170,7 @@ class _Reader:
             if held:
                 props[name] = held[0]
 
-    def read_edges(self, entry: Mapping[str, Any], builder: GraphBuilder) -> None:
+    def read_edges(self, entry: Mapping[str, Any]) -> None:
         etype = str(entry["edgeLabel"])
         what = f"edges {entry['nodeLabel']}.{etype}"
         kind, qty, neighbors = self.neighbors_of(entry, what)
@@ -188,7 +185,7 @@ class _Reader:
         pname = edge_property_name(self.schema, etype)
         targets = self.names_of(neighbors)
         ids = self.ids
-        add_edge = builder.add_edge
+        add_edge = self.builder.add_edge
         # add_edge copies the props it is given, so edges without a
         # property value share one empty mapping.
         empty: dict[str, Any] = {}
@@ -220,7 +217,7 @@ class _Reader:
             raise self.fail(f"{what}: {sum(qty)} counted, {len(neighbors)} neighbors")
         return kind, qty, neighbors
 
-    def read_in_order(self, entry: Mapping[str, Any], builder: GraphBuilder) -> None:
+    def read_in_order(self, entry: Mapping[str, Any]) -> None:
         """Record the order of the edges of an incoming entry at their
         targets."""
         etype = str(entry["edgeLabel"])
@@ -235,7 +232,7 @@ class _Reader:
             ref = node_ref(kind, seq)
             srcs = sources[at : at + count]
             try:
-                builder.add_in_edges(ids.get(ref) or str(ref), etype, srcs)
+                self.builder.add_in_edges(ids.get(ref) or str(ref), etype, srcs)
             except KeyError as error:
                 raise self.fail(f"{what}: edge of no node {error}") from error
             at += count

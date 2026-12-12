@@ -8,7 +8,7 @@ from typing import Any
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
-from ._export import FileEdges, NodeTable, edge_property_name, malformed
+from ._export import FileEdges, Malformed, NodeTable, edge_property_name
 from .schema import JoernSchema
 
 _GRAPH = "tinker:graph"
@@ -36,7 +36,7 @@ def _values(path: str, prop: Any) -> list[Any]:
 
 
 def _read(path: str, document: Any, schema: JoernSchema) -> GraphBase:
-    with malformed(path, "document"):
+    with Malformed(path, "document"):
         if document["@type"] != _GRAPH:
             raise FormatError(
                 path, f"document type {document['@type']!r}, not {_GRAPH}"
@@ -44,15 +44,11 @@ def _read(path: str, document: Any, schema: JoernSchema) -> GraphBase:
         graph = document["@value"]
         vertices, edges = list(graph["vertices"]), list(graph["edges"])
     table = NodeTable(path, schema)
-    for index, vertex in enumerate(vertices):
-        with malformed(path, f"vertex {index}"):
-            values = {
-                name: _values(path, prop) for name, prop in vertex["properties"].items()
-            }
-            table.add(str(_value(path, vertex["id"])), str(vertex["label"]), values)
+    _add_vertices(table, vertices)
     file_edges = FileEdges(table.builder(), path)
-    for index, edge in enumerate(edges):
-        with malformed(path, f"edge {index}"):
+    with Malformed(path, "edge") as reading:
+        for index, edge in enumerate(edges):
+            reading.index = index
             etype = str(edge["label"])
             props = {
                 edge_property_name(schema, etype): _value(path, prop["@value"])
@@ -62,6 +58,17 @@ def _read(path: str, document: Any, schema: JoernSchema) -> GraphBase:
             dst = str(_value(path, edge["inV"]))
             file_edges.add_edge(src, dst, etype, props)
     return file_edges.freeze()
+
+
+def _add_vertices(table: NodeTable, vertices: list[Any]) -> None:
+    path = table.path
+    with Malformed(path, "vertex") as reading:
+        for index, vertex in enumerate(vertices):
+            reading.index = index
+            values = {
+                name: _values(path, prop) for name, prop in vertex["properties"].items()
+            }
+            table.add(str(_value(path, vertex["id"])), str(vertex["label"]), values)
 
 
 def read(path: Path, schema: JoernSchema) -> GraphBase:

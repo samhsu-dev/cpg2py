@@ -2,12 +2,11 @@
 NodeTable with the node property rule, the edge property name and
 FileEdges, which raises the errors of a GraphBuilder as FormatError;
 and the value decoders of the first three. The flatgraph reader shares
-the edge property name, FileEdges.freeze and malformed."""
+the edge property name, FileEdges.freeze and Malformed."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Iterable, Mapping
 from typing import Any, Callable
 
 from .._abc.base import GraphBase, GraphBuilder
@@ -17,15 +16,31 @@ from .schema import JoernSchema, PropertyQuantity, PropertyType
 UNKNOWN_EDGE_PROPERTY = "PROPERTY"
 
 
-@contextmanager
-def malformed(path: str, element: str) -> Iterator[None]:
-    """Raise a missing key or a value of the wrong type that the block
-    meets while it reads element as a FormatError naming path and
-    element."""
-    try:
-        yield
-    except (KeyError, TypeError, ValueError, AttributeError) as error:
-        raise FormatError(path, f"malformed {element}: {error!r}") from error
+class Malformed:
+    """Context manager that raises a missing key or a value of the
+    wrong type that its block meets while it reads element as a
+    FormatError naming path and element.
+
+    Attributes:
+        index: Set by a block that reads the items of element one by
+            one to the index of the item it reads; the error then names
+            element and this index.
+    """
+
+    def __init__(self, path: str, element: str) -> None:
+        self._path = path
+        self._element = element
+        self.index: int | None = None
+
+    def __enter__(self) -> Malformed:
+        return self
+
+    def __exit__(self, kind: object, error: object, traceback: object) -> None:
+        if isinstance(error, (KeyError, TypeError, ValueError, AttributeError)):
+            element = self._element
+            if self.index is not None:
+                element = f"{element} {self.index}"
+            raise FormatError(self._path, f"malformed {element}: {error!r}") from error
 
 
 class NodeTable:

@@ -17,7 +17,7 @@ from typing import Any, Mapping
 
 from .._exceptions import FormatError
 from . import _zstd
-from ._export import malformed
+from ._export import Malformed
 
 MAGIC = b"FLT GRPH"
 INCOMING = 0
@@ -136,7 +136,7 @@ class FlatgraphFile:
 
     def strings(self) -> list[str]:
         """Decode the string pool."""
-        with malformed(self.path, "manifest string pool"):
+        with Malformed(self.path, "manifest string pool"):
             lengths = self.array(self.manifest["stringPoolLength"], "stringPoolLength")
             pool_bytes = self.array(self.manifest["stringPoolBytes"], "stringPoolBytes")
         data = bytes(pool_bytes)
