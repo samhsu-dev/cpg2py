@@ -393,14 +393,29 @@ def test_save_json_then_load_storage_keeps_incoming_order(
     storage.add_edge("1", "3", "A")
     storage.add_edge("3", "1", "A")
     path = tmp_path / "graph.json"
+    incoming = {
+        "1": [("3", "1", "A", 0)],
+        "2": [("1", "2", "A", 0)],
+        "3": [
+            ("2", "3", "B", 0),
+            ("1", "3", "A", 1),
+            ("0", "3", "A", 0),
+            ("1", "3", "A", 0),
+        ],
+        "0": [],
+    }
+    properties = {
+        ("1", "3", "A", 1): {"w": 2},
+        ("1", "2", "A", 0): {},
+        ("2", "3", "B", 0): {},
+        ("0", "3", "A", 0): {},
+        ("1", "3", "A", 0): {},
+        ("3", "1", "A", 0): {},
+    }
 
     save_json(storage, path)
     restored = load_storage(path)
 
-    def sources(s: Storage) -> dict[str, list[tuple[str, str]]]:
-        return {n: [(e[2], e[0]) for e in s.in_edges(n)] for n in s.nodes()}
-
-    assert sources(restored) == sources(storage)
-    assert {e: restored.edge_properties(e) for e in restored.edges()} == {
-        e: storage.edge_properties(e) for e in storage.edges()
-    }
+    for graph in (storage, restored):
+        assert {n: list(graph.in_edges(n)) for n in graph.nodes()} == incoming
+        assert {e: graph.edge_properties(e) for e in graph.edges()} == properties
