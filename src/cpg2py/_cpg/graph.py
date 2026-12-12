@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from typing import Callable
 
 from .._abc import GraphQuerier
-from .._abc.graph import _always_true
+from .._abc.graph import always_true
 from .._exceptions import TopFileNotFoundError
 from .._logger import get_logger
 from .edge import CpgEdge
@@ -101,7 +101,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         raise TopFileNotFoundError(node.node_id)
 
     def children(
-        self, node: CpgNode, where: EdgeCondition = _always_true
+        self, node: CpgNode, where: EdgeCondition = always_true
     ) -> Iterable[CpgNode]:
         """Return child nodes connected via PARENT_OF edges.
 
@@ -115,7 +115,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         return self.successors(node, lambda e: where(e) and e.type == _PARENT_OF)
 
     def parents(
-        self, node: CpgNode, where: EdgeCondition = _always_true
+        self, node: CpgNode, where: EdgeCondition = always_true
     ) -> Iterable[CpgNode]:
         """Return parent nodes connected via PARENT_OF edges.
 
@@ -129,7 +129,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         return self.predecessors(node, lambda e: where(e) and e.type == _PARENT_OF)
 
     def flows_to(
-        self, node: CpgNode, where: EdgeCondition = _always_true
+        self, node: CpgNode, where: EdgeCondition = always_true
     ) -> Iterable[CpgNode]:
         """Return successor nodes connected via FLOWS_TO edges.
 
@@ -143,7 +143,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         return self.successors(node, lambda e: where(e) and e.type == _FLOWS_TO)
 
     def flows_from(
-        self, node: CpgNode, where: EdgeCondition = _always_true
+        self, node: CpgNode, where: EdgeCondition = always_true
     ) -> Iterable[CpgNode]:
         """Return predecessor nodes connected via FLOWS_TO edges.
 

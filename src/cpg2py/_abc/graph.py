@@ -19,7 +19,7 @@ _NodeCondition = Callable[[_GenericNode], bool]
 _EdgeCondition = Callable[[_GenericEdge], bool]
 
 
-def _always_true(_: object) -> bool:
+def always_true(_: object) -> bool:
     """Accept every node or edge; the default query condition."""
     return True
 
@@ -104,7 +104,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
 
     def nodes(
         self,
-        where: _NodeCondition[_GenericNode] = _always_true,
+        where: _NodeCondition[_GenericNode] = always_true,
     ) -> Iterable[_GenericNode]:
         """Return all nodes matching the condition.
 
@@ -121,7 +121,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
 
     def first_node(
         self,
-        where: _NodeCondition[_GenericNode] = _always_true,
+        where: _NodeCondition[_GenericNode] = always_true,
     ) -> _GenericNode | None:
         """Return the first node matching the condition.
 
@@ -135,7 +135,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
 
     def edges(
         self,
-        where: _EdgeCondition[_GenericEdge] = _always_true,
+        where: _EdgeCondition[_GenericEdge] = always_true,
     ) -> Iterable[_GenericEdge]:
         """Return all edges matching the condition.
 
@@ -153,7 +153,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
     def successors(
         self,
         node: _GenericNode,
-        where: _EdgeCondition[_GenericEdge] = _always_true,
+        where: _EdgeCondition[_GenericEdge] = always_true,
     ) -> Iterable[_GenericNode]:
         """Return the targets of the outgoing edges of node.
 
@@ -171,7 +171,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
     def predecessors(
         self,
         node: _GenericNode,
-        where: _EdgeCondition[_GenericEdge] = _always_true,
+        where: _EdgeCondition[_GenericEdge] = always_true,
     ) -> Iterable[_GenericNode]:
         """Return the sources of the incoming edges of node.
 
@@ -213,7 +213,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
     def descendants(
         self,
         node: _GenericNode,
-        where: _EdgeCondition[_GenericEdge] = _always_true,
+        where: _EdgeCondition[_GenericEdge] = always_true,
         max_depth: int | None = None,
     ) -> Iterable[_GenericNode]:
         """Return the descendants of node in BFS order, node excluded.
@@ -236,7 +236,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
     def ancestors(
         self,
         node: _GenericNode,
-        where: _EdgeCondition[_GenericEdge] = _always_true,
+        where: _EdgeCondition[_GenericEdge] = always_true,
         max_depth: int | None = None,
     ) -> Iterable[_GenericNode]:
         """Return the ancestors of node in BFS order, node excluded.
