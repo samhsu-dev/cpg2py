@@ -113,15 +113,20 @@ test_storage_base_layer_remove_node_cascades_to_edges:
     Removing a base node removes its base edges from every listing.
 test_storage_base_layer_remove_edge_keeps_parallel_edge:
     Removing a base edge keeps the parallel base edge and its key.
+test_storage_loaded_file_readded_node_holds_only_new_edge:
+    A node of a loaded file that is removed and added again has none
+    of its base or added edges; an edge added then has edge key 0 and
+    no properties.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Callable
 
 import pytest
 
-from cpg2py import EdgeNotFoundError, NodeNotFoundError
+from cpg2py import EdgeNotFoundError, NodeNotFoundError, load_storage
 from cpg2py._abc import Storage
 from cpg2py._abc.storage import EdgeId
 
@@ -822,3 +827,28 @@ def test_storage_base_layer_remove_edge_keeps_parallel_edge(
     assert based_storage.edge_count() == 2
     with pytest.raises(EdgeNotFoundError):
         based_storage.set_edge_property(("1", "2", "A", 0), "w", 9)
+
+
+def test_storage_loaded_file_readded_node_holds_only_new_edge(
+    data_dir: Path,
+) -> None:
+    # The file holds the nodes 1 and 2 and the edge (1, 2, T, 0) with
+    # the property k.
+    storage = load_storage(data_dir / "load_storage_json_populates" / "graph.json")
+    storage.set_edge_property(("1", "2", "T"), "k", "w")
+    storage.add_edge("1", "2", "T")
+    storage.add_edge("2", "1", "T")
+    storage.add_edge("2", "2", "L")
+
+    storage.remove_node("2")
+    storage.add_node("2")
+    added = storage.add_edge("1", "2", "T")
+
+    assert added == ("1", "2", "T", 0)
+    assert storage.edge_properties(added) == {}
+    assert list(storage.edges()) == [added]
+    assert list(storage.out_edges("1")) == [added]
+    assert list(storage.in_edges("2")) == [added]
+    assert list(storage.out_edges("2")) == []
+    assert list(storage.in_edges("1")) == []
+    assert storage.node_properties("2") == {}
