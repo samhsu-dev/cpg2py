@@ -100,5 +100,7 @@ def test_msgpack_value_reads_values_in_sequence() -> None:
 def test_msgpack_value_broken_data_raises_decode_error(
     data: bytes, message: str
 ) -> None:
-    with pytest.raises(DecodeError, match=message):
+    with pytest.raises(DecodeError) as excinfo:
         Unpacker(data).value()
+
+    assert message in excinfo.value.args[0]

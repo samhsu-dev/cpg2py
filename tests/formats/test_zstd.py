@@ -30,10 +30,14 @@ def test_zstd_compress_then_decompress_returns_data(data: bytes) -> None:
 def test_zstd_decompress_wrong_size_raises_format_error() -> None:
     frame = _zstd.compress(b"abcdef")
 
-    with pytest.raises(FormatError, match="6"):
+    with pytest.raises(FormatError) as excinfo:
         _zstd.decompress(frame, 5)
+
+    assert excinfo.value.message == "zstd frame holds 6 bytes instead of 5"
 
 
 def test_zstd_decompress_not_a_frame_raises_format_error() -> None:
-    with pytest.raises(FormatError):
+    with pytest.raises(FormatError) as excinfo:
         _zstd.decompress(b"not a zstd frame", 16)
+
+    assert excinfo.value.message.startswith("not a zstd frame")

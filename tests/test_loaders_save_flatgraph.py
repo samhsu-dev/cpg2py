@@ -51,9 +51,10 @@ def test_save_flatgraph_positional_schema_raises_type_error(
     loaded = load_storage(tiny_fg)
     out = tmp_path / "cpg.bin"
 
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError) as excinfo:
         save_flatgraph(loaded, out, JoernSchema.bundled())  # type: ignore[misc]
 
+    assert "positional" in excinfo.value.args[0]
     assert not out.exists()
 
 

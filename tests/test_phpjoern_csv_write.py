@@ -34,6 +34,7 @@ test_save_tsv_value_holding_itself_raises_type_error:
 from __future__ import annotations
 
 import csv
+import errno
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -176,8 +177,9 @@ def test_save_tsv_identifier_property_conflict_raises_value_error(
     else:
         storage.set_edge_property(("1", "2", "PARENT_OF"), key, value)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as excinfo:
         save_tsv(storage, tmp_path / "n.csv", tmp_path / "e.csv")
+    assert f"property '{key}' is '{value}', not" in excinfo.value.args[0]
     assert list(tmp_path.iterdir()) == []
 
 
@@ -191,14 +193,17 @@ def test_save_tsv_value_not_json_serializable_raises_type_error(
     else:
         storage.set_edge_property(("2", "3", "FLOWS_TO"), "bad", object())
 
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError) as excinfo:
         save_tsv(storage, tmp_path / "n.csv", tmp_path / "e.csv")
+    assert "not JSON serializable" in excinfo.value.args[0]
     assert list(tmp_path.iterdir()) == []
 
 
 def test_save_tsv_unwritable_path_raises_os_error(tmp_path: Path) -> None:
-    with pytest.raises(OSError):
+    with pytest.raises(OSError) as excinfo:
         save_tsv(_sample(), tmp_path / "absent" / "n.csv", tmp_path / "e.csv")
+
+    assert excinfo.value.errno == errno.ENOENT
 
 
 def test_save_tsv_cell_of_131073_characters_reads_back_unchanged(
@@ -224,7 +229,8 @@ def test_save_tsv_value_holding_itself_raises_type_error(tmp_path: Path) -> None
     storage = _sample()
     storage.set_node_property("3", "bad", value)
 
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError) as excinfo:
         save_tsv(storage, tmp_path / "n.csv", tmp_path / "e.csv")
 
+    assert excinfo.value.args[0].startswith("value is not JSON serializable")
     assert list(tmp_path.iterdir()) == []

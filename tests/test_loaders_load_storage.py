@@ -30,6 +30,7 @@ test_load_storage_export_folder_without_its_file_raises_os_error:
 
 from __future__ import annotations
 
+import errno
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -95,8 +96,10 @@ def test_load_storage_names_its_second_parameter_graph_format(
 
 
 def test_load_storage_json_missing_file_raises_os_error(tmp_path: Path) -> None:
-    with pytest.raises(OSError):
+    with pytest.raises(OSError) as excinfo:
         load_storage(tmp_path / "absent.json", "json")
+
+    assert excinfo.value.errno == errno.ENOENT
 
 
 def test_load_storage_passes_schema_to_reader(tiny_fg: Path) -> None:
@@ -130,16 +133,21 @@ def test_load_storage_passes_schema_to_reader(tiny_fg: Path) -> None:
 def test_load_storage_unknown_format_name_raises_value_error(
     tiny_fg: Path, name: str
 ) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as excinfo:
         load_storage(tiny_fg, name)
+
+    assert repr(name) in excinfo.value.args[0]
 
 
 def test_load_storage_undetectable_raises_format_error(tmp_path: Path) -> None:
     path = tmp_path / "plain.txt"
     path.write_text("not a graph", encoding="utf-8")
 
-    with pytest.raises(FormatError):
+    with pytest.raises(FormatError) as excinfo:
         load_storage(path)
+
+    assert excinfo.value.path == str(path)
+    assert excinfo.value.message == "matches no graph file format"
 
 
 @pytest.mark.parametrize(

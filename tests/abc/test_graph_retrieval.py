@@ -78,8 +78,10 @@ def edge_raising_graph(graph_type: type[_Graph]) -> type[_Graph]:
 def test_graph_querier_instantiation_raises_type_error(
     storage: Storage,
 ) -> None:
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError) as excinfo:
         GraphQuerier(storage)
+
+    assert "abstract" in excinfo.value.args[0]
 
 
 def test_graph_querier_storage_returns_constructor_storage(
@@ -118,8 +120,10 @@ def test_graph_querier_node_error_propagates_from_every_caller(
 ) -> None:
     graph = node_raising_graph(tree_storage)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError) as excinfo:
         list(query(graph))
+
+    assert excinfo.value.args == ("3",)
 
 
 @pytest.mark.parametrize(
@@ -137,8 +141,10 @@ def test_graph_querier_edge_error_propagates_from_every_caller(
 ) -> None:
     graph = edge_raising_graph(tree_storage)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError) as excinfo:
         list(query(graph))
+
+    assert excinfo.value.args == ("T",)
 
 
 @pytest.mark.parametrize(

@@ -138,8 +138,10 @@ def test_node_querier_first_property_removed_node_raises_node_not_found(
 ) -> None:
     storage.remove_node("1")
 
-    with pytest.raises(NodeNotFoundError):
+    with pytest.raises(NodeNotFoundError) as excinfo:
         node.first_property("name")
+
+    assert excinfo.value.node_id == "1"
 
 
 def test_node_querier_first_property_no_name_removed_node_returns_none(
@@ -171,8 +173,10 @@ def test_node_querier_get_property_second_name_raises_type_error(
 ) -> None:
     storage.set_node_properties("1", {"b": "second"})
 
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError) as excinfo:
         node.get_property("x", "b")  # type: ignore[call-arg]
+
+    assert "positional" in excinfo.value.args[0]
 
 
 def test_node_querier_get_property_removed_node_raises_node_not_found(
@@ -180,8 +184,10 @@ def test_node_querier_get_property_removed_node_raises_node_not_found(
 ) -> None:
     storage.remove_node("1")
 
-    with pytest.raises(NodeNotFoundError):
+    with pytest.raises(NodeNotFoundError) as excinfo:
         node.get_property("name")
+
+    assert excinfo.value.node_id == "1"
 
 
 def test_node_querier_set_property_existing_node_sets_value(
@@ -197,8 +203,10 @@ def test_node_querier_set_property_removed_node_raises_node_not_found(
 ) -> None:
     storage.remove_node("1")
 
-    with pytest.raises(NodeNotFoundError):
+    with pytest.raises(NodeNotFoundError) as excinfo:
         node.set_property("name", "main")
+
+    assert excinfo.value.node_id == "1"
 
 
 @pytest.mark.parametrize(
@@ -223,5 +231,7 @@ def test_node_querier_set_properties_removed_node_raises_node_not_found(
 ) -> None:
     storage.remove_node("1")
 
-    with pytest.raises(NodeNotFoundError):
+    with pytest.raises(NodeNotFoundError) as excinfo:
         node.set_properties({"a": 1})
+
+    assert excinfo.value.node_id == "1"

@@ -32,6 +32,7 @@ test_read_graph_json_and_phpjoern_raise_format_error:
 
 from __future__ import annotations
 
+import errno
 from pathlib import Path
 
 import pytest
@@ -76,8 +77,9 @@ def test_graph_format_values_name_formats() -> None:
         "PHPJOERN_CSV": "phpjoern-csv",
     }
     assert GraphFormat("phpjoern-csv") is GraphFormat.PHPJOERN_CSV
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as excinfo:
         GraphFormat("csv")
+    assert "'csv'" in excinfo.value.args[0]
 
 
 def test_detect_format_phpjoern_folder_is_phpjoern_csv(tmp_path: Path) -> None:
@@ -129,8 +131,10 @@ def test_detect_format_unmatched_folder_raises_format_error(
 
 
 def test_detect_format_missing_path_raises_os_error(tmp_path: Path) -> None:
-    with pytest.raises(OSError):
+    with pytest.raises(OSError) as excinfo:
         detect_format(tmp_path / "missing.bin")
+
+    assert excinfo.value.errno == errno.ENOENT
 
 
 _SAMPLES = [
@@ -173,8 +177,10 @@ def test_read_graph_flatgraph_returns_base_layer(
 def test_read_graph_unknown_format_name_raises_value_error(
     tiny_fg: Path, schema: JoernSchema
 ) -> None:
-    with pytest.raises(ValueError, match="cpgbin"):
+    with pytest.raises(ValueError) as excinfo:
         read_graph(tiny_fg, "cpgbin", schema)
+
+    assert "cpgbin" in excinfo.value.args[0]
 
 
 @pytest.mark.parametrize(
@@ -202,5 +208,8 @@ def test_read_graph_empty_file_raises_format_error(
 def test_read_graph_json_and_phpjoern_raise_format_error(
     tmp_path: Path, schema: JoernSchema, fmt: GraphFormat
 ) -> None:
-    with pytest.raises(FormatError):
+    with pytest.raises(FormatError) as excinfo:
         read_graph(tmp_path, fmt, schema)
+
+    assert excinfo.value.path == str(tmp_path)
+    assert excinfo.value.message == f"no reader for format '{fmt.value}'"

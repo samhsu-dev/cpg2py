@@ -147,8 +147,10 @@ def test_flatgraph_read_several_values_of_single_property_raises(
     storage.set_node_properties("a", {"label": "LOCAL", "NAME": ["x", "y"]})
     write_flatgraph(storage, tmp_path / "cpg.bin", schema)
 
-    with pytest.raises(FormatError, match="LOCAL.NAME"):
+    with pytest.raises(FormatError) as excinfo:
         flatgraph.read(tmp_path / "cpg.bin", schema)
+
+    assert "LOCAL.NAME" in excinfo.value.message
 
 
 @pytest.mark.parametrize(

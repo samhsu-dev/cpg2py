@@ -87,8 +87,10 @@ def test_graph_builder_add_edge_missing_endpoint_raises_key_error(
     builder = GraphBuilder()
     builder.add_node("1", {})
 
-    with pytest.raises(KeyError):
+    with pytest.raises(KeyError) as excinfo:
         builder.add_edge(src, dst, "T", {})
+
+    assert excinfo.value.args == ("9",)
 
 
 def test_graph_builder_freeze_orders_out_edges_by_source_stably() -> None:
@@ -140,8 +142,10 @@ def test_graph_builder_freeze_repeated_key_raises_value_error() -> None:
     builder.add_edge("0", "1", "R", {}, key=0)
     builder.add_edge("0", "1", "R", {}, key=0)
 
-    with pytest.raises(ValueError, match="duplicate"):
+    with pytest.raises(ValueError) as excinfo:
         builder.freeze()
+
+    assert "duplicate" in excinfo.value.args[0]
 
 
 def test_graph_builder_freeze_builds_in_edges_by_target() -> None:
@@ -251,8 +255,10 @@ def test_graph_builder_add_in_edges_unmatched_raises_value_error(
     builder = _builder(3, [("0", "2", "R"), ("1", "0", "R")])
     builder.add_in_edges("2", etype, srcs)
 
-    with pytest.raises(ValueError, match="add_in_edges"):
+    with pytest.raises(ValueError) as excinfo:
         builder.freeze()
+
+    assert "add_in_edges" in excinfo.value.args[0]
 
 
 @pytest.mark.parametrize(
@@ -294,6 +300,8 @@ def test_graph_builder_add_in_edges_missing_node_raises_key_error(
 ) -> None:
     builder = _builder(2, [("0", "1", "R")])
 
-    with pytest.raises(KeyError):
+    with pytest.raises(KeyError) as excinfo:
         builder.add_in_edges(dst, "R", srcs)
+
+    assert excinfo.value.args == ("9",)
     assert _in_edges(builder.freeze(), 1) == [(0, "R", 0)]

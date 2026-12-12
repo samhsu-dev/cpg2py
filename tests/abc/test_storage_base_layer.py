@@ -100,8 +100,9 @@ def test_storage_base_layer_remove_node_cascades_to_edges(
     assert based_storage.remove_node("2") is True
 
     assert based_storage.contains_node("2") is False
-    with pytest.raises(NodeNotFoundError):
+    with pytest.raises(NodeNotFoundError) as excinfo:
         based_storage.node_properties("2")
+    assert excinfo.value.node_id == "2"
     assert list(based_storage.edges()) == []
     assert list(based_storage.out_edges("1")) == []
     assert based_storage.node_count() == 2
@@ -119,8 +120,9 @@ def test_storage_base_layer_remove_edge_keeps_parallel_edge(
     assert based_storage.remove_edge(("1", "2", "A", 0)) is False
     assert list(based_storage.out_edges("1")) == [("1", "2", "A", 1)]
     assert based_storage.edge_count() == 2
-    with pytest.raises(EdgeNotFoundError):
+    with pytest.raises(EdgeNotFoundError) as excinfo:
         based_storage.set_edge_property(("1", "2", "A", 0), "w", 9)
+    assert excinfo.value.key == 0
 
 
 def test_storage_loaded_file_readded_node_holds_only_new_edge(

@@ -175,8 +175,10 @@ def test_edge_querier_first_property_removed_edge_raises_edge_not_found(
 ) -> None:
     storage_with_single_edge.remove_edge(("1", "2", "T"))
 
-    with pytest.raises(EdgeNotFoundError):
+    with pytest.raises(EdgeNotFoundError) as excinfo:
         edge.first_property("w")
+
+    assert excinfo.value.key == 0
 
 
 def test_edge_querier_first_property_no_name_removed_edge_returns_none(
@@ -213,8 +215,10 @@ def test_edge_querier_get_property_second_name_raises_type_error(
 ) -> None:
     storage_with_single_edge.set_edge_property(("1", "2", "T"), "b", "second")
 
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError) as excinfo:
         edge.get_property("x", "b")  # type: ignore[call-arg]
+
+    assert "positional" in excinfo.value.args[0]
 
 
 def test_edge_querier_get_property_removed_edge_raises_edge_not_found(
@@ -222,8 +226,10 @@ def test_edge_querier_get_property_removed_edge_raises_edge_not_found(
 ) -> None:
     storage_with_single_edge.remove_edge(("1", "2", "T"))
 
-    with pytest.raises(EdgeNotFoundError):
+    with pytest.raises(EdgeNotFoundError) as excinfo:
         edge.get_property("w")
+
+    assert excinfo.value.key == 0
 
 
 def test_edge_querier_set_property_existing_edge_sets_value(
@@ -239,8 +245,10 @@ def test_edge_querier_set_property_removed_edge_raises_edge_not_found(
 ) -> None:
     storage_with_single_edge.remove_edge(("1", "2", "T"))
 
-    with pytest.raises(EdgeNotFoundError):
+    with pytest.raises(EdgeNotFoundError) as excinfo:
         edge.set_property("w", 1)
+
+    assert excinfo.value.key == 0
 
 
 @pytest.mark.parametrize(
@@ -270,5 +278,7 @@ def test_edge_querier_set_properties_removed_edge_raises_edge_not_found(
 ) -> None:
     storage_with_single_edge.remove_edge(("1", "2", "T"))
 
-    with pytest.raises(EdgeNotFoundError):
+    with pytest.raises(EdgeNotFoundError) as excinfo:
         edge.set_properties({"a": 1})
+
+    assert excinfo.value.key == 0

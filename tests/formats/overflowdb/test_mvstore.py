@@ -97,8 +97,10 @@ def test_mvstore_object_value_decodes_each_tag(data: bytes, expected: Any) -> No
 def test_mvstore_object_value_broken_data_raises_decode_error(
     data: bytes, message: str
 ) -> None:
-    with pytest.raises(DecodeError, match=message):
+    with pytest.raises(DecodeError) as excinfo:
         object_value(Buffer(data))
+
+    assert message in excinfo.value.args[0]
 
 
 def _leaf(odb: Any, keys: range, value: str) -> bytes:
@@ -128,8 +130,10 @@ def test_mvstore_read_map_absent_map_raises_decode_error(odb: Any) -> None:
     chunk = odb.Chunk(1, 2)
     store = MVStore.parse(odb.file([(2, chunk.encode(1, chunk.meta({"z": (7, 0)})))]))
 
-    with pytest.raises(DecodeError, match="no map absent"):
+    with pytest.raises(DecodeError) as excinfo:
         store.read_map("absent", object_value, object_value)
+
+    assert excinfo.value.args == ("no map absent",)
 
 
 def test_mvstore_reads_newest_complete_chunk(odb: Any) -> None:
@@ -219,8 +223,10 @@ def _without_version(odb: Any) -> bytes:
 def test_mvstore_broken_file_raises_decode_error(
     odb: Any, make: Callable[[Any], bytes], message: str
 ) -> None:
-    with pytest.raises(DecodeError, match=message):
+    with pytest.raises(DecodeError) as excinfo:
         MVStore.parse(make(odb))
+
+    assert message in excinfo.value.args[0]
 
 
 @pytest.mark.parametrize("own_first", [False, True])
@@ -234,9 +240,11 @@ def test_mvstore_inner_page_naming_itself_raises_decode_error(
     assert chunk.page(2, 1, odb.long(1), children) == own
     store = MVStore.parse(odb.file([(2, chunk.encode(1, chunk.meta({"m": (2, own)})))]))
 
-    with pytest.raises(DecodeError, match="occurs twice"):
+    with pytest.raises(DecodeError) as excinfo:
         # islice stops a walk without cycle check after 100 entries.
         list(itertools.islice(store.read_map("m", object_value, object_value), 100))
+
+    assert "occurs twice" in excinfo.value.args[0]
 
 
 @pytest.mark.parametrize("misstate", [-1, 1])
@@ -250,8 +258,10 @@ def test_mvstore_deflate_page_expanding_to_another_size_raises_decode_error(
         odb.file([(2, chunk.encode(1, chunk.meta({"m": (2, page)})))])
     )
 
-    with pytest.raises(DecodeError, match="expands to"):
+    with pytest.raises(DecodeError) as excinfo:
         list(store.read_map("m", object_value, object_value))
+
+    assert "expands to" in excinfo.value.args[0]
 
 
 def test_mvstore_reads_joern_sample(tiny_odb_partial: Path) -> None:

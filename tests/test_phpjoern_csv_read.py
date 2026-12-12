@@ -20,6 +20,7 @@ test_load_storage_phpjoern_csv_matches_load_cpg_graph:
 
 from __future__ import annotations
 
+import errno
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -98,8 +99,10 @@ def test_load_cpg_graph_missing_file_raises_os_error(
     files = {"nodes.csv": directory / "nodes.csv", "edges.csv": directory / "edges.csv"}
     files[missing] = tmp_path / "absent.csv"
 
-    with pytest.raises(OSError):
+    with pytest.raises(OSError) as excinfo:
         load_cpg_graph(files["nodes.csv"], files["edges.csv"])
+
+    assert excinfo.value.errno == errno.ENOENT
 
 
 # load_cpg_graph: edge columns

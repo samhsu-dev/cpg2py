@@ -34,6 +34,7 @@ test_save_json_value_holding_itself_raises_type_error:
 
 from __future__ import annotations
 
+import errno
 import json
 from collections.abc import Callable
 from pathlib import Path
@@ -109,15 +110,19 @@ def test_save_json_unserializable_value_raises_type_error(
     storage.add_node("1")
     storage.set_node_property("1", "k", object())
 
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError) as excinfo:
         save_json(storage, tmp_path / "graph.json")
+
+    assert "not JSON serializable" in excinfo.value.args[0]
 
 
 def test_save_json_unwritable_path_raises_os_error(
     storage: Storage, tmp_path: Path
 ) -> None:
-    with pytest.raises(OSError):
+    with pytest.raises(OSError) as excinfo:
         save_json(storage, tmp_path / "missing_dir" / "graph.json")
+
+    assert excinfo.value.errno == errno.ENOENT
 
 
 def test_save_json_base_layer_writes_merged_state(
@@ -280,5 +285,7 @@ def test_save_json_value_holding_itself_raises_type_error(
     storage.add_node("1")
     storage.set_node_property("1", "k", value)
 
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError) as excinfo:
         save_json(storage, tmp_path / "graph.json")
+
+    assert excinfo.value.args[0].startswith("value is not JSON serializable")
