@@ -235,8 +235,7 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
     file_edges = FileEdges(table.builder(), name)
     for src, dst, etype, props in edges:
         file_edges.add_edge(src, dst, etype, props)
-    for dst, etype, srcs in incoming:
-        file_edges.add_in_edges(dst, etype, srcs)
+    file_edges.add_in_edges(incoming)
     return file_edges.freeze()
 
 

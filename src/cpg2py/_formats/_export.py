@@ -134,19 +134,23 @@ class FileEdges:
                 self.__path, f"{etype} edge {src} -> {dst}: no node {error}"
             ) from error
 
-    def add_in_edges(self, dst: str, etype: str, srcs: Iterable[str]) -> None:
-        """Record that the next incoming edges of dst are edges of
-        etype from srcs, in that order.
+    def add_in_edges(self, groups: Iterable[tuple[str, str, Iterable[str]]]) -> None:
+        """Record, for each (dst, etype, srcs) of groups, that the next
+        incoming edges of dst are edges of etype from srcs, in that
+        order.
 
         Raises:
             FormatError: If dst or a source names no node.
         """
-        try:
-            self.__builder.add_in_edges(dst, etype, srcs)
-        except KeyError as error:
-            raise FormatError(
-                self.__path, f"incoming {etype} edge {error.args[0]} -> {dst}: no node"
-            ) from error
+        add_in_edges = self.__builder.add_in_edges
+        for dst, etype, srcs in groups:
+            try:
+                add_in_edges(dst, etype, srcs)
+            except KeyError as error:
+                raise FormatError(
+                    self.__path,
+                    f"incoming {etype} edge {error.args[0]} -> {dst}: no node",
+                ) from error
 
     def freeze(self) -> GraphBase:
         """Create the GraphBase of the builder.
