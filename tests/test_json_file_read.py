@@ -25,7 +25,7 @@ import pytest
 
 from cpg2py import Storage, load_storage
 
-Snapshot = Callable[[Storage], "dict[str, Any]"]
+Snapshot = Callable[[Storage], dict[str, Any]]
 
 
 def _read_json_case(data_dir: Path, behaviour: str) -> Any:

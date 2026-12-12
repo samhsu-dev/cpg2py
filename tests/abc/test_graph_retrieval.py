@@ -46,7 +46,7 @@ from cpg2py._abc import (
 )
 
 _Graph = GraphQuerier[NodeQuerier, EdgeQuerier]
-_NodeIds = Callable[[object], "list[str]"]
+_NodeIds = Callable[[object], list[str]]
 
 
 @pytest.fixture

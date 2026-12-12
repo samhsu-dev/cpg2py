@@ -41,9 +41,9 @@ from cpg2py._formats.schema import JoernSchema
 from cpg2py._loaders import load_storage, save_json
 
 _Read = Callable[[Path, JoernSchema], Storage]
-_Write = Callable[[Storage, Path, JoernSchema], "dict[str, str]"]
+_Write = Callable[[Storage, Path, JoernSchema], dict[str, str]]
 _NodeId = Callable[[JoernSchema, str, int], str]
-_Identifiers = Callable[[Storage, JoernSchema, int], "list[str]"]
+_Identifiers = Callable[[Storage, JoernSchema, int], list[str]]
 
 
 def _file_edges(path: Path, inout: int) -> Counter[tuple[str, str, str, Any]]:

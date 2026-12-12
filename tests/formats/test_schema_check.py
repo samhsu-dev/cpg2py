@@ -183,7 +183,7 @@ def test_schema_check_limit_keeps_first_problems_nodes_before_edges(
 
     problems = excinfo.value.problems
     assert len(problems) == limit
-    for problem, word in zip(problems, in_order):
+    for problem, word in zip(problems, in_order, strict=False):
         assert word in problem
 
 

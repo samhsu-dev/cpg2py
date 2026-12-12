@@ -36,7 +36,7 @@ _EDGES = "start\tend\ttype\n1\t2\tT\n"
 
 def _pair(folder: Path, nodes: str | bytes, edges: str | bytes) -> tuple[Path, Path]:
     paths = folder / "nodes.csv", folder / "rels.csv"
-    for path, data in zip(paths, (nodes, edges)):
+    for path, data in zip(paths, (nodes, edges), strict=True):
         path.write_bytes(data.encode("utf-8") if isinstance(data, str) else data)
     return paths
 

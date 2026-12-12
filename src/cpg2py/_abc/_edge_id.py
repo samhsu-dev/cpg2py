@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Any, Union
+from typing import Any
 
 from ._edge_key import edge_key
 
 EdgeId = tuple[str, str, str, int]
 """Edge identifier: (source, target, edge type, edge key)."""
 
-# Evaluated at import, where Python before 3.10 has no `X | Y` of types.
-EdgeArg = Union[EdgeId, tuple[str, str, str]]
+EdgeArg = EdgeId | tuple[str, str, str]
 """Edge identifier argument: an EdgeId, or a 3-tuple naming edge key
 0."""
 

@@ -40,7 +40,7 @@ from cpg2py._formats._flatgraph_file import read_file
 from cpg2py._formats.schema import JoernSchema
 
 _Read = Callable[[Path, JoernSchema], Storage]
-_Write = Callable[[Storage, Path, JoernSchema], "dict[str, str]"]
+_Write = Callable[[Storage, Path, JoernSchema], dict[str, str]]
 _NodeId = Callable[[JoernSchema, str, int], str]
 _Snapshot = Callable[[Storage], Any]
 

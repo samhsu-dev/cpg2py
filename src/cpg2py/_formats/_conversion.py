@@ -3,9 +3,7 @@ files share."""
 
 from __future__ import annotations
 
-from typing import TypeVar
-
-_Self = TypeVar("_Self", bound="ErrorConversion")
+from typing import Self
 
 # The errors that code reading a parsed document raises for a missing
 # key or a value of the wrong type.
@@ -17,7 +15,7 @@ class ErrorConversion:
     wrong type that its block meets as the error converted returns for
     it. Every other error leaves the block as it is."""
 
-    def __enter__(self: _Self) -> _Self:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, kind: object, error: object, traceback: object) -> None:

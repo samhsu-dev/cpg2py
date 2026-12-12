@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Iterator, Mapping
+from importlib.resources import files
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -238,14 +238,7 @@ def _bundled() -> JoernSchema:
     """Load the bundled schema once."""
     schema = _cache.get(_BUNDLED)
     if schema is None:
-        if sys.version_info >= (3, 9):
-            from importlib.resources import files
-
-            text = files(__package__).joinpath(_BUNDLED).read_text(encoding="utf-8")
-        else:  # pragma: no cover
-            from importlib.resources import read_text
-
-            text = read_text(__package__, _BUNDLED, encoding="utf-8")
+        text = files(__package__).joinpath(_BUNDLED).read_text(encoding="utf-8")
         schema = _cache[_BUNDLED] = JoernSchema._from_dict(json.loads(text))
     return schema
 

@@ -165,7 +165,7 @@ class _Reader:
             for _, name, kind, by_seq in self.unknown
             if any(
                 len(held) > 1 and props is not None
-                for held, props in zip(by_seq, self.props[kind])
+                for held, props in zip(by_seq, self.props[kind], strict=True)
             )
         }
         for found in self.unknown:
@@ -178,7 +178,7 @@ class _Reader:
     def assign_lists(self, name: str, kind: int, by_seq: Iterable[list[Any]]) -> None:
         """Put the values of each position into its properties as a
         list."""
-        for held, props in zip(by_seq, self.props[kind]):
+        for held, props in zip(by_seq, self.props[kind], strict=True):
             if props is not None:
                 props[name] = held
 
@@ -186,7 +186,7 @@ class _Reader:
         """Put the value of each position that holds one into its
         properties; FormatError for a position that holds several."""
         what, name, kind, by_seq = found
-        for seq, (held, props) in enumerate(zip(by_seq, self.props[kind])):
+        for seq, (held, props) in enumerate(zip(by_seq, self.props[kind], strict=True)):
             if props is None:
                 continue
             if len(held) > 1:
@@ -266,7 +266,7 @@ class _Reader:
         """Return the node identifier string of each node ref."""
         names = list(map(self.ids.get, refs))
         if None in names:
-            return [name or str(ref) for name, ref in zip(names, refs)]
+            return [name or str(ref) for name, ref in zip(names, refs, strict=False)]
         return names  # type: ignore[return-value]
 
 
