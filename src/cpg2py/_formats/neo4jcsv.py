@@ -98,19 +98,28 @@ def _read_nodes(header: Path, table: NodeTable) -> None:
     path = str(file.data)
     for line, row in file.rows():
         nid, label = row[at_id], row[at_label]
-        values: dict[str, list[Any]] = {}
-        for i, column in columns:
-            cell = row[i]
-            if cell:
-                try:
-                    values[column.name] = column.values(cell)
-                except ValueError as error:
-                    raise FormatError(path, f"row {line}: {error}") from error
-                continue
-            default = table.default(label, column.name)
-            if default is not None:
-                values[column.name] = [default]
+        try:
+            values = _node_values(row, label, columns, table)
+        except ValueError as error:
+            raise FormatError(path, f"row {line}: {error}") from error
         table.add(nid, label, values)
+
+
+def _node_values(
+    row: list[str], label: str, columns: list[tuple[int, _Column]], table: NodeTable
+) -> dict[str, list[Any]]:
+    """Return the values of each property column of a node row; an
+    empty cell takes the schema default of the node label. ValueError
+    for a cell its column type cannot decode."""
+    values: dict[str, list[Any]] = {}
+    for i, column in columns:
+        if row[i]:
+            values[column.name] = column.values(row[i])
+            continue
+        default = table.default(label, column.name)
+        if default is not None:
+            values[column.name] = [default]
+    return values
 
 
 def _read_edges(header: Path, builder: GraphBuilder, schema: JoernSchema) -> None:
