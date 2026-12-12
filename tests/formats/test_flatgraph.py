@@ -82,6 +82,14 @@ test_flatgraph_read_takes_edge_property_from_outgoing_entry:
     outgoing entry leaves the read values those of the outgoing one.
 test_flatgraph_write_non_ascii_string_round_trips:
     The string pool stores UTF-8 bytes.
+test_flatgraph_write_empty_storage_reads_back_empty:
+    An empty storage writes a file that reads back with no node and
+    no edge, and no identifier changes.
+test_flatgraph_write_moved_node_keeps_self_loop_and_limit_values:
+    A node that moves to a position of its own kind reads back under
+    its new identifier with its self-loop under edge key 0, its
+    values at both ends of the 32-bit range, a long non-ASCII string
+    and the schema defaults; the written storage stays unchanged.
 test_flatgraph_write_multi_valued_count_zero_reads_as_list:
     A node lacking a multi-valued property another node of its label
     holds reads back with an empty list, and an empty list no node of
@@ -754,6 +762,49 @@ def test_flatgraph_write_non_ascii_string_round_trips(
     back = _read(tmp_path / "cpg.bin", schema)
     assert back.node_property(call, "CODE") == '$t = "héllo 世界"'
     assert _snapshot(back) == _snapshot(tiny)
+
+
+def test_flatgraph_write_empty_storage_reads_back_empty(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    renamed = _write(Storage(), tmp_path / "cpg.bin", schema)
+
+    back = _read(tmp_path / "cpg.bin", schema)
+    assert renamed == {}
+    assert _snapshot(back) == {"nodes": {}, "edges": {}}
+
+
+def test_flatgraph_write_moved_node_keeps_self_loop_and_limit_values(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    old, new = _nid(schema, "CALL", 3), _nid(schema, "METHOD", 0)
+    text = "é世" * 70_000
+    props = {
+        "label": "METHOD",
+        "CODE": text,
+        "LINE_NUMBER": 2**31 - 1,
+        "COLUMN_NUMBER": -(2**31),
+    }
+    storage = Storage()
+    storage.add_node(old)
+    storage.set_node_properties(old, props)
+    storage.add_edge(old, old, "CALL", 6)
+    schema.check(storage)
+
+    renamed = _write(storage, tmp_path / "cpg.bin", schema)
+
+    back = _read(tmp_path / "cpg.bin", schema)
+    assert renamed == {old: new}
+    assert list(back.nodes()) == [new]
+    assert list(back.edges()) == [(new, new, "CALL", 0)]
+    read = back.node_properties(new)
+    assert {key: read[key] for key in props} == props
+    assert read["NAME"] == "<empty>"
+    assert read["IS_EXTERNAL"] is False
+    assert _snapshot(storage) == {
+        "nodes": {old: props},
+        "edges": {(old, old, "CALL", 6): {}},
+    }
 
 
 def test_flatgraph_write_multi_valued_count_zero_reads_as_list(
