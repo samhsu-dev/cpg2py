@@ -28,6 +28,8 @@ test_graph_querier_negative_max_depth_raises_value_error_at_call:
 
 from __future__ import annotations
 
+from typing import Callable
+
 import pytest
 
 from cpg2py._abc import (
@@ -37,26 +39,8 @@ from cpg2py._abc import (
     Storage,
 )
 
-
-class _Graph(GraphQuerier[NodeQuerier, EdgeQuerier]):
-    """Concrete querier over the node and edge base classes."""
-
-    def node(self, node_id: str) -> NodeQuerier:
-        return NodeQuerier(self.storage, node_id)
-
-    def edge(
-        self, source: str, target: str, edge_type: str, key: int = 0
-    ) -> EdgeQuerier:
-        return EdgeQuerier(self.storage, source, target, edge_type, key)
-
-
-def _ids(nodes: object) -> list[str]:
-    return [n.node_id for n in nodes]
-
-
-@pytest.fixture
-def tree(tree_storage: Storage) -> _Graph:
-    return _Graph(tree_storage)
+_Graph = GraphQuerier[NodeQuerier, EdgeQuerier]
+_NodeIds = Callable[[object], "list[str]"]
 
 
 @pytest.fixture
@@ -70,62 +54,64 @@ def chain_storage(storage: Storage) -> Storage:
 
 
 def test_graph_querier_descendants_returns_breadth_first_order(
-    tree: _Graph,
+    tree: _Graph, node_ids: _NodeIds
 ) -> None:
     found = tree.descendants(tree.node("1"))
 
-    assert _ids(found) == ["2", "3", "4", "5"]
+    assert node_ids(found) == ["2", "3", "4", "5"]
 
 
 def test_graph_querier_descendants_cycle_terminates_without_source(
-    tree_storage: Storage,
+    tree_storage: Storage, graph_type: type[_Graph], node_ids: _NodeIds
 ) -> None:
     tree_storage.add_edge("4", "1", "T")
-    graph = _Graph(tree_storage)
+    graph = graph_type(tree_storage)
 
     found = graph.descendants(graph.node("1"))
 
-    assert _ids(found) == ["2", "3", "4", "5"]
+    assert node_ids(found) == ["2", "3", "4", "5"]
 
 
 def test_graph_querier_descendants_leaf_returns_empty(
-    tree: _Graph,
+    tree: _Graph, node_ids: _NodeIds
 ) -> None:
-    assert _ids(tree.descendants(tree.node("5"))) == []
+    assert node_ids(tree.descendants(tree.node("5"))) == []
 
 
 def test_graph_querier_descendants_condition_limits_traversal(
-    tree: _Graph,
+    tree: _Graph, node_ids: _NodeIds
 ) -> None:
     only_t = tree.descendants(
         tree.node("1"),
         lambda e: e.edge_type == "T",
     )
 
-    assert _ids(only_t) == ["2", "3", "4"]
+    assert node_ids(only_t) == ["2", "3", "4"]
 
 
 def test_graph_querier_ancestors_returns_breadth_first_order(
-    tree: _Graph,
+    tree: _Graph, node_ids: _NodeIds
 ) -> None:
     found = tree.ancestors(tree.node("4"))
 
-    assert _ids(found) == ["2", "3", "1"]
+    assert node_ids(found) == ["2", "3", "1"]
 
 
-def test_graph_querier_ancestors_root_returns_empty(tree: _Graph) -> None:
-    assert _ids(tree.ancestors(tree.node("1"))) == []
+def test_graph_querier_ancestors_root_returns_empty(
+    tree: _Graph, node_ids: _NodeIds
+) -> None:
+    assert node_ids(tree.ancestors(tree.node("1"))) == []
 
 
 def test_graph_querier_ancestors_condition_limits_traversal(
-    tree: _Graph,
+    tree: _Graph, node_ids: _NodeIds
 ) -> None:
     only_u = tree.ancestors(
         tree.node("5"),
         lambda e: e.edge_type == "U",
     )
 
-    assert _ids(only_u) == ["2"]
+    assert node_ids(only_u) == ["2"]
 
 
 @pytest.mark.parametrize(
@@ -140,13 +126,17 @@ def test_graph_querier_ancestors_condition_limits_traversal(
     ],
 )
 def test_graph_querier_descendants_max_depth_limits_distance(
-    chain_storage: Storage, max_depth: int | None, expected: list[str]
+    chain_storage: Storage,
+    graph_type: type[_Graph],
+    node_ids: _NodeIds,
+    max_depth: int | None,
+    expected: list[str],
 ) -> None:
-    graph = _Graph(chain_storage)
+    graph = graph_type(chain_storage)
 
     found = graph.descendants(graph.node("1"), max_depth=max_depth)
 
-    assert _ids(found) == expected
+    assert node_ids(found) == expected
 
 
 @pytest.mark.parametrize(
@@ -159,24 +149,28 @@ def test_graph_querier_descendants_max_depth_limits_distance(
     ],
 )
 def test_graph_querier_ancestors_max_depth_limits_distance(
-    chain_storage: Storage, max_depth: int | None, expected: list[str]
+    chain_storage: Storage,
+    graph_type: type[_Graph],
+    node_ids: _NodeIds,
+    max_depth: int | None,
+    expected: list[str],
 ) -> None:
-    graph = _Graph(chain_storage)
+    graph = graph_type(chain_storage)
 
     found = graph.ancestors(graph.node("5"), max_depth=max_depth)
 
-    assert _ids(found) == expected
+    assert node_ids(found) == expected
 
 
 def test_graph_querier_max_depth_counts_the_shortest_path(
-    chain_storage: Storage,
+    chain_storage: Storage, graph_type: type[_Graph], node_ids: _NodeIds
 ) -> None:
     chain_storage.add_edge("1", "3", "T")
-    graph = _Graph(chain_storage)
+    graph = graph_type(chain_storage)
 
     found = graph.descendants(graph.node("1"), max_depth=1)
 
-    assert _ids(found) == ["2", "3"]
+    assert node_ids(found) == ["2", "3"]
 
 
 @pytest.mark.parametrize("method", ["descendants", "ancestors"])

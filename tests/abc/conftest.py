@@ -4,7 +4,31 @@ from __future__ import annotations
 
 import pytest
 
-from cpg2py._abc import Storage
+from cpg2py._abc import EdgeQuerier, GraphQuerier, NodeQuerier, Storage
+
+
+class _Graph(GraphQuerier[NodeQuerier, EdgeQuerier]):
+    """Concrete querier over the node and edge base classes."""
+
+    def node(self, node_id: str) -> NodeQuerier:
+        return NodeQuerier(self.storage, node_id)
+
+    def edge(
+        self, source: str, target: str, edge_type: str, key: int = 0
+    ) -> EdgeQuerier:
+        return EdgeQuerier(self.storage, source, target, edge_type, key)
+
+
+@pytest.fixture
+def graph_type() -> type[GraphQuerier[NodeQuerier, EdgeQuerier]]:
+    """The concrete querier over the node and edge base classes."""
+    return _Graph
+
+
+@pytest.fixture
+def tree(tree_storage: Storage) -> GraphQuerier[NodeQuerier, EdgeQuerier]:
+    """The concrete querier over tree_storage."""
+    return _Graph(tree_storage)
 
 
 @pytest.fixture

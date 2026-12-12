@@ -31,8 +31,6 @@ test_load_storage_phpjoern_csv_matches_load_cpg_graph:
 
 from __future__ import annotations
 
-import copy
-import json
 import logging
 import shutil
 from pathlib import Path
@@ -43,23 +41,8 @@ import pytest
 from cpg2py import CpgGraph, GraphFormat, load_cpg_graph, load_storage
 from cpg2py._abc import Storage
 
-
-def _case(data_dir: Path, behaviour: str, case: str | None = None) -> Path:
-    """Return the data directory of a behaviour or one of its cases."""
-    base = data_dir / behaviour
-    return base if case is None else base / case
-
-
-def _expected(directory: Path) -> Any:
-    return json.loads((directory / "expected.json").read_text(encoding="utf-8"))
-
-
-def _snapshot(storage: Storage) -> tuple[dict[str, Any], dict[Any, Any]]:
-    """Return a copy of every node and edge of a storage with its
-    properties, which a later change of the storage leaves as it is."""
-    nodes = {nid: storage.node_properties(nid) for nid in storage.nodes()}
-    edges = {eid: storage.edge_properties(eid) for eid in storage.edges()}
-    return copy.deepcopy((nodes, edges))
+_CaseDir = Callable[..., Path]
+_ExpectedJson = Callable[[Path], Any]
 
 
 def _load(directory: Path) -> CpgGraph:
@@ -87,18 +70,22 @@ def _edge_ids(storage: Storage) -> list[list[str | int]]:
 )
 def test_load_cpg_graph_loads_csv_builds_nodes_and_edges(
     data_dir: Path,
+    case_dir: _CaseDir,
+    expected_json: _ExpectedJson,
     graph_snapshot: Callable[[Storage], dict[str, Any]],
     case: str,
 ) -> None:
-    directory = _case(data_dir, "load_cpg_graph_loads_csv", case)
+    directory = case_dir(data_dir, "load_cpg_graph_loads_csv", case)
 
     graph = _load(directory)
 
-    assert graph_snapshot(graph.storage) == _expected(directory)
+    assert graph_snapshot(graph.storage) == expected_json(directory)
 
 
-def test_load_cpg_graph_loads_csv_returns_cpg_graph(data_dir: Path) -> None:
-    directory = _case(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
+def test_load_cpg_graph_loads_csv_returns_cpg_graph(
+    data_dir: Path, case_dir: _CaseDir
+) -> None:
+    directory = case_dir(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
 
     graph = _load(directory)
 
@@ -115,13 +102,13 @@ def test_load_cpg_graph_loads_csv_returns_cpg_graph(data_dir: Path) -> None:
     ],
 )
 def test_load_cpg_graph_skips_rows_without_id_node_is_not_added(
-    data_dir: Path, case: str
+    data_dir: Path, case_dir: _CaseDir, expected_json: _ExpectedJson, case: str
 ) -> None:
-    directory = _case(data_dir, "load_cpg_graph_skips_rows_without_id", case)
+    directory = case_dir(data_dir, "load_cpg_graph_skips_rows_without_id", case)
 
     graph = _load(directory)
 
-    assert sorted(graph.storage.nodes()) == _expected(directory)["nodes"]
+    assert sorted(graph.storage.nodes()) == expected_json(directory)["nodes"]
 
 
 # load_cpg_graph: warnings
@@ -137,10 +124,14 @@ def test_load_cpg_graph_skips_rows_without_id_node_is_not_added(
     ],
 )
 def test_load_cpg_graph_warns_logs_each_anomaly(
-    data_dir: Path, caplog: pytest.LogCaptureFixture, case: str
+    data_dir: Path,
+    case_dir: _CaseDir,
+    expected_json: _ExpectedJson,
+    caplog: pytest.LogCaptureFixture,
+    case: str,
 ) -> None:
-    directory = _case(data_dir, "load_cpg_graph_warns", case)
-    expected = _expected(directory)
+    directory = case_dir(data_dir, "load_cpg_graph_warns", case)
+    expected = expected_json(directory)
 
     with caplog.at_level(logging.WARNING, logger="cpg2py"):
         graph = _load(directory)
@@ -165,10 +156,14 @@ def test_load_cpg_graph_warns_logs_each_anomaly(
     ],
 )
 def test_load_cpg_graph_warns_logger_above_warning_shows_nothing(
-    data_dir: Path, caplog: pytest.LogCaptureFixture, case: str
+    data_dir: Path,
+    case_dir: _CaseDir,
+    expected_json: _ExpectedJson,
+    caplog: pytest.LogCaptureFixture,
+    case: str,
 ) -> None:
-    directory = _case(data_dir, "load_cpg_graph_warns", case)
-    expected = _expected(directory)
+    directory = case_dir(data_dir, "load_cpg_graph_warns", case)
+    expected = expected_json(directory)
 
     with caplog.at_level(logging.ERROR, logger="cpg2py"):
         graph = _load(directory)
@@ -189,9 +184,9 @@ def test_load_cpg_graph_warns_logger_above_warning_shows_nothing(
     ],
 )
 def test_load_cpg_graph_missing_file_raises_os_error(
-    data_dir: Path, tmp_path: Path, missing: str
+    data_dir: Path, tmp_path: Path, case_dir: _CaseDir, missing: str
 ) -> None:
-    directory = _case(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
+    directory = case_dir(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
     files = {"nodes.csv": directory / "nodes.csv", "edges.csv": directory / "edges.csv"}
     files[missing] = tmp_path / "absent.csv"
 
@@ -213,13 +208,13 @@ def test_load_cpg_graph_missing_file_raises_os_error(
     ],
 )
 def test_load_cpg_graph_typed_edge_columns_reads_endpoints(
-    data_dir: Path, case: str
+    data_dir: Path, case_dir: _CaseDir, expected_json: _ExpectedJson, case: str
 ) -> None:
-    directory = _case(data_dir, "load_cpg_graph_typed_edge_columns", case)
+    directory = case_dir(data_dir, "load_cpg_graph_typed_edge_columns", case)
 
     graph = _load(directory)
 
-    assert _edge_ids(graph.storage) == _expected(directory)["edges"]
+    assert _edge_ids(graph.storage) == expected_json(directory)["edges"]
 
 
 # load_cpg_graph: edge key column
@@ -284,13 +279,17 @@ def test_load_cpg_graph_key_column_repeated_key_overwrites_properties(
 
 @pytest.mark.parametrize("fmt", [None, "phpjoern-csv", GraphFormat.PHPJOERN_CSV])
 def test_load_storage_phpjoern_csv_matches_load_cpg_graph(
-    data_dir: Path, tmp_path: Path, fmt: GraphFormat | str | None
+    data_dir: Path,
+    tmp_path: Path,
+    case_dir: _CaseDir,
+    storage_copy: Callable[[Storage], Any],
+    fmt: GraphFormat | str | None,
 ) -> None:
-    source = _case(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
+    source = case_dir(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
     shutil.copy(source / "nodes.csv", tmp_path / "nodes.csv")
     shutil.copy(source / "edges.csv", tmp_path / "rels.csv")
 
     loaded = load_storage(tmp_path, fmt)
 
     assert loaded.node_count() > 0
-    assert _snapshot(loaded) == _snapshot(_load(source).storage)
+    assert storage_copy(loaded) == storage_copy(_load(source).storage)

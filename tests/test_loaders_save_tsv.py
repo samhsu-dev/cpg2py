@@ -31,28 +31,13 @@ test_save_tsv_value_holding_itself_raises_type_error:
 
 from __future__ import annotations
 
-import copy
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import pytest
 
 from cpg2py import load_cpg_graph, save_tsv
 from cpg2py._abc import Storage
-
-
-def _case(data_dir: Path, behaviour: str, case: str | None = None) -> Path:
-    """Return the data directory of a behaviour or one of its cases."""
-    base = data_dir / behaviour
-    return base if case is None else base / case
-
-
-def _snapshot(storage: Storage) -> tuple[dict[str, Any], dict[Any, Any]]:
-    """Return a copy of every node and edge of a storage with its
-    properties, which a later change of the storage leaves as it is."""
-    nodes = {nid: storage.node_properties(nid) for nid in storage.nodes()}
-    edges = {eid: storage.edge_properties(eid) for eid in storage.edges()}
-    return copy.deepcopy((nodes, edges))
 
 
 def _sample() -> Storage:
@@ -108,19 +93,22 @@ def test_save_tsv_round_trip_keeps_graph_as_text(tmp_path: Path) -> None:
 
 
 def test_save_tsv_loaded_csv_pair_reads_back_unchanged(
-    data_dir: Path, tmp_path: Path
+    data_dir: Path,
+    tmp_path: Path,
+    case_dir: Callable[..., Path],
+    storage_copy: Callable[[Storage], Any],
 ) -> None:
-    directory = _case(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
+    directory = case_dir(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
     nodes, edges = str(directory / "nodes.csv"), str(directory / "edges.csv")
     source = load_cpg_graph(nodes, edges).storage
-    expected, node_order = _snapshot(source), list(source.nodes())
+    expected, node_order = storage_copy(source), list(source.nodes())
 
     save_tsv(source, str(tmp_path / "n.csv"), tmp_path / "e.csv")
     back = load_cpg_graph(tmp_path / "n.csv", str(tmp_path / "e.csv")).storage
 
     assert len(node_order) == 2
-    assert _snapshot(source) == expected
-    assert _snapshot(back) == expected
+    assert storage_copy(source) == expected
+    assert storage_copy(back) == expected
     assert list(back.nodes()) == node_order
     assert list(back.edges()) == list(source.edges())
 

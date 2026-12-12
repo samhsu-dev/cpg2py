@@ -24,8 +24,6 @@ test_load_storage_export_folder_reads_its_export_file:
 
 from __future__ import annotations
 
-import copy
-import json
 from pathlib import Path
 from typing import Any, Callable
 
@@ -36,40 +34,20 @@ from cpg2py._abc import Storage
 from cpg2py._formats import read_graph
 
 
-def _case(data_dir: Path, behaviour: str, case: str | None = None) -> Path:
-    """Return the data directory of a behaviour or one of its cases."""
-    base = data_dir / behaviour
-    return base if case is None else base / case
-
-
-def _expected(directory: Path) -> Any:
-    return json.loads((directory / "expected.json").read_text(encoding="utf-8"))
-
-
-def _tiny_fg(data_dir: Path) -> Path:
-    return data_dir / "tiny-fg.bin"
-
-
-def _snapshot(storage: Storage) -> tuple[dict[str, Any], dict[Any, Any]]:
-    """Return a copy of every node and edge of a storage with its
-    properties, which a later change of the storage leaves as it is."""
-    nodes = {nid: storage.node_properties(nid) for nid in storage.nodes()}
-    edges = {eid: storage.edge_properties(eid) for eid in storage.edges()}
-    return copy.deepcopy((nodes, edges))
-
-
 @pytest.mark.parametrize("fmt", [None, "flatgraph", GraphFormat.FLATGRAPH])
 def test_load_storage_flatgraph_reads_base_layer(
-    data_dir: Path, fmt: GraphFormat | str | None
+    tiny_fg: Path,
+    storage_copy: Callable[[Storage], Any],
+    fmt: GraphFormat | str | None,
 ) -> None:
-    path = _tiny_fg(data_dir)
+    path = tiny_fg
     expected = Storage(read_graph(path, GraphFormat.FLATGRAPH, JoernSchema.bundled()))
 
     loaded = load_storage(str(path), fmt)
 
     assert isinstance(loaded, Storage)
     assert loaded.node_count() == 193
-    assert _snapshot(loaded) == _snapshot(expected)
+    assert storage_copy(loaded) == storage_copy(expected)
 
 
 @pytest.mark.parametrize("fmt", [None, "json", GraphFormat.JSON])
@@ -82,16 +60,18 @@ def test_load_storage_flatgraph_reads_base_layer(
 )
 def test_load_storage_json_reads_graph(
     data_dir: Path,
+    case_dir: Callable[..., Path],
+    expected_json: Callable[[Path], Any],
     graph_snapshot: Callable[[Storage], dict[str, Any]],
     as_type: Callable[[Path], Any],
     fmt: GraphFormat | str | None,
 ) -> None:
-    directory = _case(data_dir, "load_storage_json_populates")
+    directory = case_dir(data_dir, "load_storage_json_populates")
 
     loaded = load_storage(as_type(directory / "graph.json"), fmt)
 
     assert isinstance(loaded, Storage)
-    assert graph_snapshot(loaded) == _expected(directory)["graph"]
+    assert graph_snapshot(loaded) == expected_json(directory)["graph"]
 
 
 def test_load_storage_json_missing_file_raises_os_error(tmp_path: Path) -> None:
@@ -99,7 +79,7 @@ def test_load_storage_json_missing_file_raises_os_error(tmp_path: Path) -> None:
         load_storage(tmp_path / "absent.json", "json")
 
 
-def test_load_storage_passes_schema_to_reader(data_dir: Path) -> None:
+def test_load_storage_passes_schema_to_reader(tiny_fg: Path) -> None:
     bundled = JoernSchema.bundled()
     without_reaching_def = JoernSchema(
         bundled.version,
@@ -113,8 +93,8 @@ def test_load_storage_passes_schema_to_reader(data_dir: Path) -> None:
     )
     eid = ("30064771072", "124554051584", "REACHING_DEF", 0)
 
-    default = load_storage(_tiny_fg(data_dir))
-    given = load_storage(_tiny_fg(data_dir), schema=without_reaching_def)
+    default = load_storage(tiny_fg)
+    given = load_storage(tiny_fg, schema=without_reaching_def)
 
     assert list(default.edge_properties(eid)) == ["VARIABLE"]
     assert list(given.edge_properties(eid)) == ["PROPERTY"]
@@ -128,10 +108,10 @@ def test_load_storage_passes_schema_to_reader(data_dir: Path) -> None:
     ],
 )
 def test_load_storage_unknown_format_name_raises_value_error(
-    data_dir: Path, name: str
+    tiny_fg: Path, name: str
 ) -> None:
     with pytest.raises(ValueError):
-        load_storage(_tiny_fg(data_dir), name)
+        load_storage(tiny_fg, name)
 
 
 def test_load_storage_undetectable_raises_format_error(tmp_path: Path) -> None:

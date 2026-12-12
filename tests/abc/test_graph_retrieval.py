@@ -45,44 +45,34 @@ from cpg2py._abc import (
     Storage,
 )
 
-
-class _Graph(GraphQuerier[NodeQuerier, EdgeQuerier]):
-    """Concrete querier over the node and edge base classes."""
-
-    def node(self, node_id: str) -> NodeQuerier:
-        return NodeQuerier(self.storage, node_id)
-
-    def edge(
-        self, source: str, target: str, edge_type: str, key: int = 0
-    ) -> EdgeQuerier:
-        return EdgeQuerier(self.storage, source, target, edge_type, key)
-
-
-class _NodeRaisingGraph(_Graph):
-    """Querier whose node() raises for the node 3."""
-
-    def node(self, node_id: str) -> NodeQuerier:
-        if node_id == "3":
-            raise RuntimeError(node_id)
-        return super().node(node_id)
-
-
-class _EdgeRaisingGraph(_Graph):
-    """Querier whose edge() raises for every edge."""
-
-    def edge(
-        self, source: str, target: str, edge_type: str, key: int = 0
-    ) -> EdgeQuerier:
-        raise RuntimeError(edge_type)
-
-
-def _ids(nodes: object) -> list[str]:
-    return [n.node_id for n in nodes]
+_Graph = GraphQuerier[NodeQuerier, EdgeQuerier]
+_NodeIds = Callable[[object], "list[str]"]
 
 
 @pytest.fixture
-def tree(tree_storage: Storage) -> _Graph:
-    return _Graph(tree_storage)
+def node_raising_graph(graph_type: type[_Graph]) -> type[_Graph]:
+    """Querier class whose node() raises for the node 3."""
+
+    class NodeRaisingGraph(graph_type):
+        def node(self, node_id: str) -> NodeQuerier:
+            if node_id == "3":
+                raise RuntimeError(node_id)
+            return super().node(node_id)
+
+    return NodeRaisingGraph
+
+
+@pytest.fixture
+def edge_raising_graph(graph_type: type[_Graph]) -> type[_Graph]:
+    """Querier class whose edge() raises for every edge."""
+
+    class EdgeRaisingGraph(graph_type):
+        def edge(
+            self, source: str, target: str, edge_type: str, key: int = 0
+        ) -> EdgeQuerier:
+            raise RuntimeError(edge_type)
+
+    return EdgeRaisingGraph
 
 
 def test_graph_querier_instantiation_raises_type_error(
@@ -92,21 +82,23 @@ def test_graph_querier_instantiation_raises_type_error(
         GraphQuerier(storage)
 
 
-def test_graph_querier_storage_returns_constructor_storage(storage: Storage) -> None:
-    assert _Graph(storage).storage is storage
+def test_graph_querier_storage_returns_constructor_storage(
+    storage: Storage, graph_type: type[_Graph]
+) -> None:
+    assert graph_type(storage).storage is storage
 
 
 def test_graph_querier_nodes_default_yields_all_in_insertion_order(
-    tree: _Graph,
+    tree: _Graph, node_ids: _NodeIds
 ) -> None:
-    assert _ids(tree.nodes()) == ["1", "2", "3", "4", "5"]
+    assert node_ids(tree.nodes()) == ["1", "2", "3", "4", "5"]
 
 
 def test_graph_querier_nodes_condition_yields_accepted_nodes(
-    tree: _Graph,
+    tree: _Graph, node_ids: _NodeIds
 ) -> None:
-    assert _ids(tree.nodes(lambda n: int(n.node_id) % 2 == 0)) == ["2", "4"]
-    assert _ids(tree.nodes(lambda n: False)) == []
+    assert node_ids(tree.nodes(lambda n: int(n.node_id) % 2 == 0)) == ["2", "4"]
+    assert node_ids(tree.nodes(lambda n: False)) == []
 
 
 @pytest.mark.parametrize(
@@ -120,9 +112,11 @@ def test_graph_querier_nodes_condition_yields_accepted_nodes(
     ],
 )
 def test_graph_querier_node_error_propagates_from_every_caller(
-    tree_storage: Storage, query: Callable[[_Graph], object]
+    tree_storage: Storage,
+    node_raising_graph: type[_Graph],
+    query: Callable[[_Graph], object],
 ) -> None:
-    graph = _NodeRaisingGraph(tree_storage)
+    graph = node_raising_graph(tree_storage)
 
     with pytest.raises(RuntimeError):
         list(query(graph))
@@ -137,9 +131,11 @@ def test_graph_querier_node_error_propagates_from_every_caller(
     ],
 )
 def test_graph_querier_edge_error_propagates_from_every_caller(
-    tree_storage: Storage, query: Callable[[_Graph], object]
+    tree_storage: Storage,
+    edge_raising_graph: type[_Graph],
+    query: Callable[[_Graph], object],
 ) -> None:
-    graph = _EdgeRaisingGraph(tree_storage)
+    graph = edge_raising_graph(tree_storage)
 
     with pytest.raises(RuntimeError):
         list(query(graph))
@@ -177,7 +173,7 @@ def test_graph_querier_edges_default_yields_all_in_insertion_order(
 
 
 def test_graph_querier_parallel_edges_pass_their_edge_keys(
-    tree_storage: Storage, tree: _Graph
+    tree_storage: Storage, tree: _Graph, node_ids: _NodeIds
 ) -> None:
     eid = tree_storage.add_edge("1", "2", "T")
     tree_storage.set_edge_property(eid, "w", 1)
@@ -187,10 +183,12 @@ def test_graph_querier_parallel_edges_pass_their_edge_keys(
         0,
         1,
     ]
-    assert _ids(
+    assert node_ids(
         tree.successors(tree.node("1"), lambda e: e.get_property("w") == 1)
     ) == ["2"]
-    assert _ids(tree.predecessors(tree.node("2"), lambda e: e.edge_key == 1)) == ["1"]
+    assert node_ids(tree.predecessors(tree.node("2"), lambda e: e.edge_key == 1)) == [
+        "1"
+    ]
 
 
 @pytest.mark.parametrize(
@@ -209,7 +207,7 @@ def test_graph_querier_edges_condition_yields_accepted_edges(
 
 
 def test_graph_querier_conditions_are_accepted_by_keyword_where(
-    tree: _Graph,
+    tree: _Graph, node_ids: _NodeIds
 ) -> None:
     def is_u(edge: EdgeQuerier) -> bool:
         return edge.edge_type == "U"
@@ -219,17 +217,17 @@ def test_graph_querier_conditions_are_accepted_by_keyword_where(
 
     two, five = tree.node("2"), tree.node("5")
 
-    assert _ids(tree.nodes(where=is_five)) == ["5"]
-    assert _ids([tree.first_node(where=is_five)]) == ["5"]
+    assert node_ids(tree.nodes(where=is_five)) == ["5"]
+    assert node_ids([tree.first_node(where=is_five)]) == ["5"]
     assert [e.edge_id for e in tree.edges(where=is_u)] == [("2", "5", "U", 0)]
-    assert _ids(tree.successors(two, where=is_u)) == ["5"]
-    assert _ids(tree.predecessors(five, where=is_u)) == ["2"]
-    assert _ids(tree.descendants(two, where=is_u)) == ["5"]
-    assert _ids(tree.ancestors(five, where=is_u)) == ["2"]
+    assert node_ids(tree.successors(two, where=is_u)) == ["5"]
+    assert node_ids(tree.predecessors(five, where=is_u)) == ["2"]
+    assert node_ids(tree.descendants(two, where=is_u)) == ["5"]
+    assert node_ids(tree.ancestors(five, where=is_u)) == ["2"]
 
 
 def test_graph_querier_generators_read_storage_when_iterated(
-    tree_storage: Storage, tree: _Graph
+    tree_storage: Storage, tree: _Graph, node_ids: _NodeIds
 ) -> None:
     five = tree.node("5")
     nodes, edges = tree.nodes(), tree.edges()
@@ -238,10 +236,10 @@ def test_graph_querier_generators_read_storage_when_iterated(
     tree_storage.add_node("6")
     tree_storage.add_edge("5", "6", "T")
 
-    assert _ids(nodes) == ["1", "2", "3", "4", "5", "6"]
+    assert node_ids(nodes) == ["1", "2", "3", "4", "5", "6"]
     assert [e.edge_id for e in edges][-1] == ("5", "6", "T", 0)
-    assert _ids(successors) == ["6"]
-    assert _ids(descendants) == ["6"]
+    assert node_ids(successors) == ["6"]
+    assert node_ids(descendants) == ["6"]
 
 
 def test_graph_querier_first_node_stops_at_first_accepted_node(

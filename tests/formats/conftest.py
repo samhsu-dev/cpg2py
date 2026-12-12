@@ -16,12 +16,6 @@ from cpg2py._formats.schema import JoernSchema
 
 
 @pytest.fixture(scope="session")
-def tiny_fg(data_dir: Path) -> Path:
-    """Flatgraph file of tests/data/tiny-src by Joern 4.0.655."""
-    return data_dir / "tiny-fg.bin"
-
-
-@pytest.fixture(scope="session")
 def tiny_exp(data_dir: Path) -> Path:
     """Exports of tiny-fg.bin by joern-export, one folder per format."""
     return data_dir / "tiny-exp"

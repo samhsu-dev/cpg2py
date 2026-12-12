@@ -15,6 +15,8 @@ test_graph_querier_removed_start_node_has_no_neighbours:
 
 from __future__ import annotations
 
+from typing import Callable
+
 import pytest
 
 from cpg2py._abc import (
@@ -24,26 +26,8 @@ from cpg2py._abc import (
     Storage,
 )
 
-
-class _Graph(GraphQuerier[NodeQuerier, EdgeQuerier]):
-    """Concrete querier over the node and edge base classes."""
-
-    def node(self, node_id: str) -> NodeQuerier:
-        return NodeQuerier(self.storage, node_id)
-
-    def edge(
-        self, source: str, target: str, edge_type: str, key: int = 0
-    ) -> EdgeQuerier:
-        return EdgeQuerier(self.storage, source, target, edge_type, key)
-
-
-def _ids(nodes: object) -> list[str]:
-    return [n.node_id for n in nodes]
-
-
-@pytest.fixture
-def tree(tree_storage: Storage) -> _Graph:
-    return _Graph(tree_storage)
+_Graph = GraphQuerier[NodeQuerier, EdgeQuerier]
+_NodeIds = Callable[[object], "list[str]"]
 
 
 @pytest.mark.parametrize(
@@ -56,7 +40,11 @@ def tree(tree_storage: Storage) -> _Graph:
     ],
 )
 def test_graph_querier_successors_yields_targets_of_accepted_out_edges(
-    tree: _Graph, nid: str, edge_type: str | None, expected: list[str]
+    tree: _Graph,
+    node_ids: _NodeIds,
+    nid: str,
+    edge_type: str | None,
+    expected: list[str],
 ) -> None:
     if edge_type is None:
         found = tree.successors(tree.node(nid))
@@ -66,7 +54,7 @@ def test_graph_querier_successors_yields_targets_of_accepted_out_edges(
             lambda e: e.edge_type == edge_type,
         )
 
-    assert _ids(found) == expected
+    assert node_ids(found) == expected
 
 
 @pytest.mark.parametrize(
@@ -79,7 +67,11 @@ def test_graph_querier_successors_yields_targets_of_accepted_out_edges(
     ],
 )
 def test_graph_querier_predecessors_yields_sources_of_accepted_in_edges(
-    tree: _Graph, nid: str, edge_type: str | None, expected: list[str]
+    tree: _Graph,
+    node_ids: _NodeIds,
+    nid: str,
+    edge_type: str | None,
+    expected: list[str],
 ) -> None:
     if edge_type is None:
         found = tree.predecessors(tree.node(nid))
@@ -89,36 +81,36 @@ def test_graph_querier_predecessors_yields_sources_of_accepted_in_edges(
             lambda e: e.edge_type == edge_type,
         )
 
-    assert _ids(found) == expected
+    assert node_ids(found) == expected
 
 
 def test_graph_querier_self_loop_parallel_edges_and_cycle_traversal(
-    storage: Storage,
+    storage: Storage, graph_type: type[_Graph], node_ids: _NodeIds
 ) -> None:
     for nid in ("1", "2", "3"):
         storage.add_node(nid)
     for src, dst in (("1", "1"), ("1", "2"), ("1", "2"), ("2", "3"), ("3", "1")):
         storage.add_edge(src, dst, "T")
-    graph = _Graph(storage)
+    graph = graph_type(storage)
     one = graph.node("1")
 
-    assert _ids(graph.successors(one)) == ["1", "2", "2"]
-    assert _ids(graph.predecessors(one)) == ["1", "3"]
-    assert _ids(graph.descendants(one)) == ["2", "3"]
-    assert _ids(graph.ancestors(one)) == ["3", "2"]
-    assert _ids(graph.descendants(one, max_depth=0)) == []
-    assert _ids(graph.descendants(one, max_depth=1)) == ["2"]
-    assert _ids(graph.ancestors(one, max_depth=1)) == ["3"]
+    assert node_ids(graph.successors(one)) == ["1", "2", "2"]
+    assert node_ids(graph.predecessors(one)) == ["1", "3"]
+    assert node_ids(graph.descendants(one)) == ["2", "3"]
+    assert node_ids(graph.ancestors(one)) == ["3", "2"]
+    assert node_ids(graph.descendants(one, max_depth=0)) == []
+    assert node_ids(graph.descendants(one, max_depth=1)) == ["2"]
+    assert node_ids(graph.ancestors(one, max_depth=1)) == ["3"]
 
 
 @pytest.mark.parametrize(
     "method", ["successors", "predecessors", "descendants", "ancestors"]
 )
 def test_graph_querier_removed_start_node_has_no_neighbours(
-    tree_storage: Storage, tree: _Graph, method: str
+    tree_storage: Storage, tree: _Graph, node_ids: _NodeIds, method: str
 ) -> None:
     two = tree.node("2")
 
     tree_storage.remove_node("2")
 
-    assert _ids(getattr(tree, method)(two)) == []
+    assert node_ids(getattr(tree, method)(two)) == []
