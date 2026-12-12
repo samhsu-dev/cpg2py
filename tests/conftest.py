@@ -48,16 +48,16 @@ def data_dir() -> Path:
 def graph_snapshot() -> Callable[[Storage], dict[str, Any]]:
     """Return a function that lists the nodes and edges of a storage."""
 
-    def snapshot(target: Storage) -> dict[str, Any]:
-        nodes = {nid: target.node_properties(nid) for nid in sorted(target.nodes())}
+    def snapshot(storage: Storage) -> dict[str, Any]:
+        nodes = {nid: storage.node_properties(nid) for nid in sorted(storage.nodes())}
         edges = [
             {
                 "from": eid[0],
                 "to": eid[1],
                 "type": eid[2],
-                "props": target.edge_properties(eid),
+                "props": storage.edge_properties(eid),
             }
-            for eid in sorted(target.edges())
+            for eid in sorted(storage.edges())
         ]
         return {"nodes": nodes, "edges": edges}
 

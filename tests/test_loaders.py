@@ -112,8 +112,8 @@ def _load(directory: Path) -> CpgGraph:
     return load_cpg_graph(directory / "nodes.csv", directory / "edges.csv")
 
 
-def _edge_ids(target: Storage) -> list[list[str | int]]:
-    return [list(eid) for eid in sorted(target.edges())]
+def _edge_ids(storage: Storage) -> list[list[str | int]]:
+    return [list(eid) for eid in sorted(storage.edges())]
 
 
 # load_cpg_graph: loading
@@ -456,10 +456,10 @@ def _tiny_fg(data_dir: Path) -> Path:
     return data_dir / "tiny-fg.bin"
 
 
-def _snapshot(target: Storage) -> tuple[dict[str, Any], dict[Any, Any]]:
+def _snapshot(storage: Storage) -> tuple[dict[str, Any], dict[Any, Any]]:
     """Return every node and edge of a storage with its properties."""
-    nodes = {nid: target.node_properties(nid) for nid in target.nodes()}
-    edges = {eid: target.edge_properties(eid) for eid in target.edges()}
+    nodes = {nid: storage.node_properties(nid) for nid in storage.nodes()}
+    edges = {eid: storage.edge_properties(eid) for eid in storage.edges()}
     return nodes, edges
 
 
