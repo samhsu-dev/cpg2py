@@ -259,7 +259,7 @@ def _read_nodes(
     # Adds the node of each record of the file data to table and
     # returns the edges as (source, target, edge type, edge properties)
     # and the incoming orders as (target, edge type, sources).
-    store = _mvstore.MVStore(data)
+    store = _mvstore.MVStore.parse(data)
     records = store.read_map("nodes", object_value, object_value)
     names = _read_names(store)
     edges: _Edges = []

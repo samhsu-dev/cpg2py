@@ -93,59 +93,81 @@ def _inflate(packed: bytes, size: int, start: int) -> bytes:
     return body
 
 
+def _chunk_at(data: bytes, at: int) -> tuple[int, int, int] | None:
+    """Return (chunk id, version, meta map root) of a complete chunk
+    at offset at: a header whose block is at, and a footer with the
+    same id and version at the end of its blocks."""
+    if not data.startswith(b"chunk:", at):
+        return None
+    head = _fields(data[at : at + BLOCK])
+    try:
+        if int(head["block"], 16) * BLOCK != at:
+            return None
+        end = at + int(head["len"], 16) * BLOCK
+        found = (
+            int(head["chunk"], 16),
+            int(head["version"], 16),
+            int(head["root"], 16),
+        )
+        foot = _fields(data[end - _FOOTER : end])
+    except (KeyError, ValueError):
+        return None
+    if foot.get("chunk") != head["chunk"] or foot.get("version") != head["version"]:
+        return None
+    return found
+
+
+def _complete_chunks(data: bytes) -> tuple[dict[int, int], int]:
+    # Returns the file offset of each complete chunk by chunk id, and
+    # the meta map root of the complete chunk with the highest version.
+    chunks: dict[int, int] = {}
+    # (version, meta map root) of the newest complete chunk.
+    newest: tuple[int, int] | None = None
+    for at in range(2 * BLOCK, len(data), BLOCK):
+        chunk = _chunk_at(data, at)
+        if chunk is None:
+            continue
+        chunk_id, version, root = chunk
+        chunks[chunk_id] = at
+        if newest is None or version > newest[0]:
+            newest = version, root
+    if newest is None:
+        raise DecodeError("MVStore file holds no complete chunk")
+    return chunks, newest[1]
+
+
 class MVStore:
     """The maps of one MVStore file held in memory.
 
-    Raises:
-        DecodeError: If the data has no MVStore file header, holds no
-            complete chunk, or a page breaks the layout.
+    Attributes:
+        data: The bytes of the file.
+        chunks: File offset of each complete chunk by chunk id.
+        meta: The entries of the meta map.
     """
 
-    def __init__(self, data: bytes) -> None:
+    def __init__(
+        self, data: bytes, chunks: dict[int, int], meta: dict[str, str]
+    ) -> None:
+        self.data = data
+        self.chunks = chunks
+        self.meta = meta
+
+    @classmethod
+    def parse(cls, data: bytes) -> MVStore:
+        """Return the maps of the MVStore file with the bytes data.
+
+        Raises:
+            DecodeError: If the data has no MVStore file header, holds
+                no complete chunk, or a page of the meta map breaks
+                the layout.
+        """
         if not data.startswith(MAGIC):
             raise DecodeError("no MVStore file header H:2,")
-        self.data = data
-        # Chunk id -> file offset of the chunk.
-        self.chunks: dict[int, int] = {}
-        # (version, meta map root) of the newest complete chunk.
-        newest: tuple[int, int] | None = None
-        for at in range(2 * BLOCK, len(data), BLOCK):
-            chunk = self._chunk_at(at)
-            if chunk is None:
-                continue
-            chunk_id, version, root = chunk
-            self.chunks[chunk_id] = at
-            if newest is None or version > newest[0]:
-                newest = version, root
-        if newest is None:
-            raise DecodeError("MVStore file holds no complete chunk")
+        chunks, root = _complete_chunks(data)
         meta_id = 0
-        self.meta: dict[str, str] = dict(
-            self.entries(newest[1], meta_id, string_value, string_value)
-        )
-
-    def _chunk_at(self, at: int) -> tuple[int, int, int] | None:
-        """Return (chunk id, version, meta map root) of a complete chunk
-        at offset at: a header whose block is at, and a footer with the
-        same id and version at the end of its blocks."""
-        if not self.data.startswith(b"chunk:", at):
-            return None
-        head = _fields(self.data[at : at + BLOCK])
-        try:
-            if int(head["block"], 16) * BLOCK != at:
-                return None
-            end = at + int(head["len"], 16) * BLOCK
-            found = (
-                int(head["chunk"], 16),
-                int(head["version"], 16),
-                int(head["root"], 16),
-            )
-            foot = _fields(self.data[end - _FOOTER : end])
-        except (KeyError, ValueError):
-            return None
-        if foot.get("chunk") != head["chunk"] or foot.get("version") != head["version"]:
-            return None
-        return found
+        pages = cls(data, chunks, {})
+        meta = dict(pages.entries(root, meta_id, string_value, string_value))
+        return cls(data, chunks, meta)
 
     def read_map(
         self, name: str, keys: Decoder, values: Decoder

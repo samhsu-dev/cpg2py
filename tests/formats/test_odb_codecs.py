@@ -236,7 +236,7 @@ def test_mvstore_read_map_walks_inner_and_compressed_pages(odb: Any) -> None:
     inner = chunk.page(5, 2, odb.long(3) + odb.long(6), [plain, lzf, deflate])
     empty = chunk.page(6, 0, b"")
     root = chunk.meta({"m": (5, inner), "e": (6, empty), "z": (7, 0)})
-    store = MVStore(odb.file([(2, chunk.encode(1, root))]))
+    store = MVStore.parse(odb.file([(2, chunk.encode(1, root))]))
 
     found = list(store.read_map("m", object_value, object_value))
 
@@ -248,7 +248,7 @@ def test_mvstore_read_map_walks_inner_and_compressed_pages(odb: Any) -> None:
 
 def test_mvstore_read_map_absent_map_raises_decode_error(odb: Any) -> None:
     chunk = odb.Chunk(1, 2)
-    store = MVStore(odb.file([(2, chunk.encode(1, chunk.meta({"z": (7, 0)})))]))
+    store = MVStore.parse(odb.file([(2, chunk.encode(1, chunk.meta({"z": (7, 0)})))]))
 
     with pytest.raises(DecodeError, match="no map absent"):
         store.read_map("absent", object_value, object_value)
@@ -277,7 +277,7 @@ def test_mvstore_reads_newest_complete_chunk(odb: Any) -> None:
         ]
     )
 
-    store = MVStore(data)
+    store = MVStore.parse(data)
 
     assert set(store.chunks) == {1, 2}
     assert list(store.read_map("m", object_value, object_value)) == [(1, "new")]
@@ -343,7 +343,7 @@ def test_mvstore_broken_file_raises_decode_error(
     odb: Any, make: Callable[[Any], bytes], message: str
 ) -> None:
     with pytest.raises(DecodeError, match=message):
-        MVStore(make(odb))
+        MVStore.parse(make(odb))
 
 
 @pytest.mark.parametrize("own_first", [False, True])
@@ -355,7 +355,7 @@ def test_mvstore_inner_page_naming_itself_raises_decode_error(
     own = 1 << 38 | len(chunk.body) << 6 | 1
     children = [own, leaf] if own_first else [leaf, own]
     assert chunk.page(2, 1, odb.long(1), children) == own
-    store = MVStore(odb.file([(2, chunk.encode(1, chunk.meta({"m": (2, own)})))]))
+    store = MVStore.parse(odb.file([(2, chunk.encode(1, chunk.meta({"m": (2, own)})))]))
 
     with pytest.raises(DecodeError, match="occurs twice"):
         # islice stops a walk without cycle check after 100 entries.
@@ -369,14 +369,16 @@ def test_mvstore_deflate_page_expanding_to_another_size_raises_decode_error(
     chunk = odb.Chunk(1, 2)
     body = odb.long(1) + odb.blob(bytes(1000))
     page = chunk.page(2, 1, body, compress="deflate", misstate=misstate)
-    store = MVStore(odb.file([(2, chunk.encode(1, chunk.meta({"m": (2, page)})))]))
+    store = MVStore.parse(
+        odb.file([(2, chunk.encode(1, chunk.meta({"m": (2, page)})))])
+    )
 
     with pytest.raises(DecodeError, match="expands to"):
         list(store.read_map("m", object_value, object_value))
 
 
 def test_mvstore_reads_joern_sample(tiny_odb_partial: Path) -> None:
-    store = MVStore(tiny_odb_partial.read_bytes())
+    store = MVStore.parse(tiny_odb_partial.read_bytes())
 
     names = {k: v for k, v in store.meta.items() if k.startswith("name.")}
     strings = dict(store.read_map("stringToIntMappings", object_value, object_value))
