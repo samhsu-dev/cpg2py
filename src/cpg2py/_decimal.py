@@ -8,12 +8,19 @@ _STEP = 600
 
 
 def decimal_int(text: str) -> int:
-    """Return the int of text, which str.isdecimal accepts.
+    """Return the int of text, one or more decimal digits.
 
     Python refuses int(text) for a text of more digits than
     sys.get_int_max_str_digits; such a text is converted in steps of
     fewer digits, in time quadratic in its length.
+
+    Raises:
+        ValueError: If str.isdecimal refuses text: the empty text, or
+            a text with a sign, a space, an underscore or any other
+            character that is not a decimal digit.
     """
+    if not text.isdecimal():
+        raise ValueError(f"not decimal digits: {text[:40]!r}")
     try:
         return int(text)
     except ValueError:
