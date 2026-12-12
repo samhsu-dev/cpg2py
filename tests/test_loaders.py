@@ -81,6 +81,9 @@ test_load_storage_export_folder_reads_its_export_file:
     Disabled reproduction: load_storage of a folder whose only graph
     file is export.xml or export.json reads the 193 nodes and 910
     edges of that file.
+test_save_tsv_cell_of_131073_characters_reads_back_unchanged:
+    Disabled reproduction: a string value of 131073 characters that
+    save_tsv wrote comes back from load_cpg_graph unchanged.
 """
 
 from __future__ import annotations
@@ -677,3 +680,23 @@ def test_load_storage_export_folder_reads_its_export_file(
 
     assert loaded.node_count() == 193
     assert loaded.edge_count() == 910
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="the phpjoern CSV reader keeps the field size limit of the csv "
+    "module, 131072 characters, and raises csv.Error for a longer cell",
+)
+def test_save_tsv_cell_of_131073_characters_reads_back_unchanged(
+    tmp_path: Path,
+) -> None:
+    text = "a" * 131073
+    storage = Storage()
+    storage.add_node("1")
+    storage.set_node_property("1", "code", text)
+    nodes, edges = tmp_path / "n.csv", tmp_path / "e.csv"
+
+    save_tsv(storage, nodes, edges)
+    loaded = load_cpg_graph(nodes, edges)
+
+    assert loaded.storage.node_property("1", "code") == text
