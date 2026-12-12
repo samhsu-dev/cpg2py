@@ -43,6 +43,9 @@ test_save_json_then_load_storage_keeps_flatgraph_sample:
 test_save_json_then_load_storage_keeps_incoming_order:
     After changes in both layers, every node gets its incoming order
     and every edge its key and properties back.
+test_save_json_value_holding_itself_raises_type_error:
+    Disabled reproduction: a list value that holds itself raises
+    TypeError.
 """
 
 from __future__ import annotations
@@ -442,3 +445,20 @@ def test_save_json_then_load_storage_keeps_incoming_order(
     for graph in (storage, restored):
         assert {n: list(graph.in_edges(n)) for n in graph.nodes()} == incoming
         assert {e: graph.edge_properties(e) for e in graph.edges()} == properties
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="save_json raises the ValueError of json.dumps for a value that "
+    "holds itself",
+)
+def test_save_json_value_holding_itself_raises_type_error(
+    storage: Storage, tmp_path: Path
+) -> None:
+    value: list[Any] = []
+    value.append(value)
+    storage.add_node("1")
+    storage.set_node_property("1", "k", value)
+
+    with pytest.raises(TypeError):
+        save_json(storage, tmp_path / "graph.json")
