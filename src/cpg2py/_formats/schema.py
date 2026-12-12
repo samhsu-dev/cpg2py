@@ -202,22 +202,23 @@ class JoernSchema:
         return problems
 
     def __edge_problems(self, storage: Storage, eid: EdgeId) -> list[str]:
-        etype, edge = eid[2], _shown(eid)
+        # The text of eid is built only where a problem names it.
+        etype = eid[2]
         if etype not in self.__edges:
-            return [f"edge {edge}: unknown edge type '{etype}'"]
+            return [f"edge {_shown(eid)}: unknown edge type '{etype}'"]
         expected = self.__edges[etype]
         allowed = f"'{expected}'" if expected is not None else "none"
         problems = []
         for name, value in storage.edge_properties(eid).items():
             if name != expected:
                 problems.append(
-                    f"edge {edge}: edge property '{name}' is not the edge"
-                    f" property of {etype}, which is {allowed}"
+                    f"edge {_shown(eid)}: edge property '{name}' is not the"
+                    f" edge property of {etype}, which is {allowed}"
                 )
             elif not isinstance(value, str):
                 problems.append(
-                    f"edge {edge}: edge property '{name}' must be string,"
-                    f" got {_shown(value)}"
+                    f"edge {_shown(eid)}: edge property '{name}' must be"
+                    f" string, got {_shown(value)}"
                 )
         return problems
 
