@@ -3,9 +3,23 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any, Generic, TypeVar
 
 _Id = TypeVar("_Id")
+
+
+@dataclass(frozen=True, eq=False)
+class BaseProperties:
+    """Properties of the nodes, or of the edges, of a base layer.
+
+    Attributes:
+        keys: Property keys of each base element, by its index.
+        cols: Base values of each property key, by element index.
+    """
+
+    keys: list[tuple[str, ...]]
+    cols: dict[str, dict[int, Any]]
 
 
 class DeltaProperties(Generic[_Id]):
@@ -21,16 +35,14 @@ class DeltaProperties(Generic[_Id]):
 
     def __init__(
         self,
-        keys: list[tuple[str, ...]],
-        cols: dict[str, dict[int, Any]],
+        base: BaseProperties,
         base_index: Callable[[_Id], int | None],
         not_found: Callable[[_Id], Exception],
     ) -> None:
         """Initialize with no added, changed or removed element.
 
         Args:
-            keys: Property keys of each base element, by its index.
-            cols: Base values of each property key, by element index.
+            base: Properties of the base elements.
             base_index: Returns the index of a base element, and None
                 for an identifier that names no base element.
             not_found: Returns the error to raise for an element that
@@ -39,8 +51,8 @@ class DeltaProperties(Generic[_Id]):
         self.added: dict[_Id, dict[str, Any]] = {}
         self.changed: dict[int, dict[str, Any]] = {}
         self.removed: set[int] = set()
-        self._keys = keys
-        self._cols = cols
+        self._keys = base.keys
+        self._cols = base.cols
         self._base_index = base_index
         self._not_found = not_found
 

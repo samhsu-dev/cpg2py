@@ -19,7 +19,7 @@ Routing file: [glossary.md](glossary.md).
 ### Base layer
 - **Definition:** The immutable part of a storage, filled once when the storage is created from a file on disk, kept in columns per property and in compressed sparse row arrays per edge direction.
 - **Example:** `load_storage("cpg.bin")` → a storage whose base layer holds every node and edge of the file.
-- **Source:** `src/cpg2py/_abc/base.py` `GraphBase`; `src/cpg2py/_abc/base.py` `GraphBuilder`
+- **Source:** `src/cpg2py/_abc/_graph_base.py` `GraphBase`; `src/cpg2py/_abc/base.py` `GraphBuilder`
 
 ### Delta layer
 - **Definition:** The part of a storage that records every change after creation: added nodes and edges, removed nodes and edges, and changed properties; a storage reads as the merge of its optional base layer and its delta layer.
@@ -29,7 +29,7 @@ Routing file: [glossary.md](glossary.md).
 ### Storage order
 - **Definition:** The order in which a storage yields its nodes, its edges, or the outgoing or the incoming edges of one node: the elements of the base layer in the order the base layer holds them, then the added elements in addition order.
 - **Example:** a storage read from a file with the nodes `"1"` and `"2"`, after `add_node("0")` → `nodes()` yields `"1"`, `"2"`, `"0"`.
-- **Source:** `src/cpg2py/_abc/storage.py` `nodes`; `src/cpg2py/_abc/storage.py` `edges`; `src/cpg2py/_abc/storage.py` `out_edges`; `src/cpg2py/_abc/storage.py` `in_edges`
+- **Source:** `src/cpg2py/_abc/_storage_reads.py` `nodes`; `src/cpg2py/_abc/_storage_reads.py` `edges`; `src/cpg2py/_abc/_storage_reads.py` `out_edges`; `src/cpg2py/_abc/_storage_reads.py` `in_edges`
 
 ### Property
 - **Definition:** A key-value pair with a string key, attached to one node or one edge of a storage.
@@ -69,7 +69,7 @@ Routing file: [glossary.md](glossary.md).
 ### Edge identifier
 - **Definition:** The 4-tuple of source node identifier, target node identifier, edge type and edge key that names one edge of a storage; a triple names the edge with edge key `0`.
 - **Example:** edge CSV row `1	2	PARENT_OF` under header `start	end	type` → `("1", "2", "PARENT_OF", 0)`.
-- **Source:** `src/cpg2py/_abc/storage.py` `EdgeId`; `src/cpg2py/_abc/edge.py` `edge_id`
+- **Source:** `src/cpg2py/_abc/_edge_id.py` `EdgeId`; `src/cpg2py/_abc/edge.py` `edge_id`
 
 ### Node label
 - **Definition:** The name Joern gives the category of code element that a node is, stored as the property `label` of the node.

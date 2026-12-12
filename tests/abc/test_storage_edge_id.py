@@ -1,5 +1,5 @@
 """Tests of the edge identifier check of Storage
-(cpg2py._abc.storage).
+(cpg2py._abc._edge_id).
 
 test_storage_edge_id_malformed_value_raises_value_error:
     Each method with a parameter edge_id raises ValueError for a tuple
