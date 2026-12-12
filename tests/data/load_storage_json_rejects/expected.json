@@ -1,10 +1,10 @@
 {
-  "only_edges": {"error": "ValueError", "match": "nodes.*edges"},
-  "only_nodes": {"error": "ValueError", "match": "nodes.*edges"},
-  "empty_object": {"error": "ValueError", "match": "nodes.*edges"},
-  "malformed_json": {"error": "JSONDecodeError", "match": null},
-  "edge_without_from": {"error": "KeyError", "match": "from"},
-  "edge_without_to": {"error": "KeyError", "match": "to"},
-  "edge_without_type": {"error": "KeyError", "match": "type"},
-  "duplicate_edge": {"error": "ValueError", "match": "duplicate"}
+  "only_edges": {"match": "nodes"},
+  "only_nodes": {"match": "edges"},
+  "empty_object": {"match": "nodes"},
+  "malformed_json": {"match": "not JSON"},
+  "edge_without_from": {"match": "edge 0.*from"},
+  "edge_without_to": {"match": "edge 0.*to"},
+  "edge_without_type": {"match": "edge 0.*type"},
+  "duplicate_edge": {"match": "duplicate"}
 }

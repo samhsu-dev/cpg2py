@@ -170,14 +170,18 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
     each in file name order; the cypher files are not read.
 
     Raises:
-        FormatError: If a file breaks the neo4jcsv layout; names the
+        FormatError: If the folder holds no node header file, or a
+            file breaks the neo4jcsv layout; names the folder or the
             file and the broken element.
         OSError: If path is no folder that can be listed, or a file
             cannot be read.
     """
     names = sorted(os.listdir(path))
     table = NodeTable(str(path), schema)
-    for name in _header_names(names, "nodes_"):
+    node_headers = _header_names(names, "nodes_")
+    if not node_headers:
+        raise FormatError(str(path), "no file named nodes_<label>_header.csv")
+    for name in node_headers:
         _read_nodes(path / name, table)
     builder = table.builder()
     for name in _header_names(names, "edges_"):

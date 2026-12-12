@@ -5,8 +5,6 @@ test_load_cpg_graph_loads_csv_builds_nodes_and_edges:
     Each CSV column becomes a property of its node or edge.
 test_load_cpg_graph_loads_csv_returns_cpg_graph:
     The result is a CpgGraph over a new storage.
-test_load_cpg_graph_skips_rows_without_id_node_is_not_added:
-    A node row without an identifier adds no node.
 test_load_cpg_graph_warns_logs_each_anomaly:
     Each duplicate node, duplicate edge and created edge endpoint logs
     one warning to the cpg2py logger.
@@ -86,23 +84,6 @@ def test_load_cpg_graph_loads_csv_returns_cpg_graph(
     assert isinstance(graph, CpgGraph)
     assert graph.node("1").name == "node1"
     assert graph.edge("1", "2", "PARENT_OF").variable == "x"
-
-
-@pytest.mark.parametrize(
-    "case",
-    [
-        "short_row",  # row with fewer cells than the header
-        "no_id_column",  # neither id:int nor id in the header
-    ],
-)
-def test_load_cpg_graph_skips_rows_without_id_node_is_not_added(
-    data_dir: Path, case_dir: _CaseDir, expected_json: _ExpectedJson, case: str
-) -> None:
-    directory = case_dir(data_dir, "load_cpg_graph_skips_rows_without_id", case)
-
-    graph = _load(directory)
-
-    assert sorted(graph.storage.nodes()) == expected_json(directory)["nodes"]
 
 
 # load_cpg_graph: warnings
@@ -196,7 +177,6 @@ def test_load_cpg_graph_missing_file_raises_os_error(
     [
         "plain_headers",  # start, end, type
         "str_headers",  # start:str, end:str, type:str
-        "no_edge_columns",  # neither header: each part is "None"
         "both_forms",  # plain and :str header per column: plain wins
         "mixed_forms",  # start and type plain, end:str
     ],

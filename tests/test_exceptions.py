@@ -25,6 +25,9 @@ test_exceptions_top_file_not_found_custom_message_replaces_default:
     A given message replaces the default one.
 test_exceptions_format_error_names_path_and_message:
     FormatError keeps the path and message and names both.
+test_exceptions_format_error_is_value_error:
+    FormatError derives from ValueError; the other concrete
+    exceptions do not.
 test_exceptions_schema_error_lists_problems:
     SchemaError keeps the problem list and its message names each one.
 """
@@ -61,6 +64,13 @@ def test_exceptions_subclass_inherits_from_cpg_error(
 
 def test_exceptions_cpg_error_derives_from_exception() -> None:
     assert issubclass(CpgError, Exception)
+
+
+def test_exceptions_format_error_is_value_error() -> None:
+    others = (NodeNotFoundError, EdgeNotFoundError, TopFileNotFoundError, SchemaError)
+
+    assert issubclass(FormatError, ValueError)
+    assert [issubclass(error, ValueError) for error in others] == [False] * 4
 
 
 def test_exceptions_concrete_error_is_caught_as_cpg_error() -> None:

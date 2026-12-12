@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from csv import DictReader, writer
+from csv import Error as CsvError
+from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from ._abc import Storage
 from ._abc._edge_key import edge_key
 from ._abc.storage import EdgeId
 from ._csv_cells import LongCells
+from ._exceptions import FormatError
 from ._json_values import Serializing
 from ._logger import get_logger
 
@@ -20,35 +23,85 @@ logger = get_logger()
 _NODE_ID_COLUMN = "id:int"
 _EDGE_ID_COLUMNS = ("start", "end", "type")
 _KEY_COLUMN = "key:int"
+# The two forms of each column a header row must name.
+_NODE_COLUMNS = ((_NODE_ID_COLUMN, "id"),)
+_EDGE_COLUMNS = tuple((name, f"{name}:str") for name in _EDGE_ID_COLUMNS)
 
 
-def _edge_column(row: Mapping[str, str | None], name: str) -> str:
-    # The cell under name, else under "<name>:str"; "None" without both.
+def _edge_column(row: Mapping[str, str], name: str) -> str:
+    # The cell under name, else under "<name>:str"; the header row
+    # names one of the two.
     value = row.get(name)
-    if value is None:
-        value = row.get(f"{name}:str")
-    return str(value)
+    return row[f"{name}:str"] if value is None else value
+
+
+def _last_column(
+    path: str, header: Sequence[str] | None, required: Iterable[tuple[str, str]]
+) -> str:
+    """Return the last column of a header row that names one column
+    of each required pair.
+
+    Raises:
+        FormatError: If the file has no header row, or the header row
+            names neither column of a pair.
+    """
+    if not header:
+        raise FormatError(path, "no header row")
+    for first, second in required:
+        if first not in header and second not in header:
+            message = f"the header row names neither {first!r} nor {second!r}"
+            raise FormatError(path, message)
+    return header[-1]
+
+
+def _read_rows(
+    path: Path | str,
+    required: Iterable[tuple[str, str]],
+    add: Callable[[dict[str, Any]], None],
+) -> None:
+    """Call add with each row of a tab-separated file.
+
+    Raises:
+        FormatError: If the file breaks the layout, or add raises
+            ValueError for a row; names the file and the line.
+        OSError: If the file cannot be read.
+    """
+    with LongCells(), open(path, encoding="utf-8", newline="") as file:
+        reader = DictReader(file, delimiter="\t")
+        try:
+            last = _last_column(str(path), reader.fieldnames, required)
+            for row in reader:
+                if None in row or row[last] is None:
+                    raise ValueError("another number of cells than the header row")
+                add(row)
+        except FormatError:
+            raise
+        except UnicodeDecodeError as error:
+            raise FormatError(str(path), f"not UTF-8 text: {error}") from error
+        except (ValueError, CsvError) as error:
+            where = f"line {reader.line_num}"
+            raise FormatError(str(path), f"{where}: {error}") from error
 
 
 def read_storage(nodes: Path | str, edges: Path | str) -> Storage:
+    """Read a phpjoern CSV pair into a new storage.
+
+    Raises:
+        FormatError: If a file breaks the layout of its kind; names
+            the file and the line.
+        OSError: If a file cannot be read.
+    """
     storage = Storage()
-    with LongCells(), open(nodes, encoding="utf-8", newline="") as node_file:
-        for node_props in DictReader(node_file, delimiter="\t"):
-            _add_node_row(storage, node_props)
-    with LongCells(), open(edges, encoding="utf-8", newline="") as edge_file:
-        for edge_props in DictReader(edge_file, delimiter="\t"):
-            _add_edge_row(storage, edge_props)
+    _read_rows(nodes, _NODE_COLUMNS, partial(_add_node_row, storage))
+    _read_rows(edges, _EDGE_COLUMNS, partial(_add_edge_row, storage))
     return storage
 
 
 def _add_node_row(storage: Storage, row: dict[str, Any]) -> None:
-    """Add the node of one node row; a row without identifier adds
-    none."""
+    """Add the node of one node row."""
     nid = row.get(_NODE_ID_COLUMN)
     if nid is None:
-        nid = row.get("id")
-    if nid is None:
-        return
+        nid = row["id"]
     if not storage.add_node(nid):
         logger.warning("Node %s already exists in the graph", nid)
     storage.set_node_properties(nid, row)

@@ -76,7 +76,7 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 
 **neo4jcsv folder → storage** (`joern-export --format neo4jcsv`)
 
-- The folder holds one header file and one data file per node label and per edge type. A node header names `:ID`, `:LABEL` and the property columns as `NAME:type`, where `type` is `int`, `boolean`, `string` or a list type `string[]`; an edge header names `:START_ID`, `:END_ID`, `:TYPE` and the edge property column.
+- The folder holds one header file and one data file per node label and per edge type, and at least one node header file `nodes_<label>_header.csv`; a folder without one is an error. A node header names `:ID`, `:LABEL` and the property columns as `NAME:type`, where `type` is `int`, `boolean`, `string` or a list type `string[]`; an edge header names `:START_ID`, `:END_ID`, `:TYPE` and the edge property column.
 - A list cell separates its values with `;`. An empty node property cell means the property is absent, except for a property of property quantity `ONE`, which takes the schema default. An empty edge property cell of a `string` column is the empty string, since Joern writes the edge property of every edge of its edge type.
 - A node identifier is the `:ID` cell; it equals the flatgraph node identifier of the same node.
 
@@ -93,15 +93,17 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 
 **phpjoern node CSV file → storage**
 
-- The file is UTF-8, tab-separated, with a header row.
-- Each row with an `id:int` or `id` column value becomes one node; `id:int` wins when both are present. A row with neither column is skipped.
+- The file is UTF-8, tab-separated, with a header row that names the column `id:int` or `id`. A file without a header row, or whose header row names neither column, is an error.
+- Every row holds as many cells as the header row; a row with fewer or more cells is an error. A line without any character is no row.
+- Each row becomes one node whose node identifier is its `id:int` cell, or its `id` cell when the header row lacks `id:int`.
 - Every column of the row, the identifier column included, becomes a property of the node with the column header as key and the cell text as value.
 - A second row with the same node identifier adds no node; its columns overwrite the properties of the same keys.
 
 **phpjoern edge CSV file → storage**
 
-- The file is UTF-8, tab-separated, with a header row.
-- Each row names the source, target and edge type from the columns `start`, `end` and `type`. A row with no cell under one of these headers takes that part from `start:str`, `end:str` or `type:str` instead.
+- The file is UTF-8, tab-separated, with a header row that names a source column `start` or `start:str`, a target column `end` or `end:str` and an edge type column `type` or `type:str`. A file without a header row, or whose header row lacks one of the three, is an error.
+- Every row holds as many cells as the header row; a row with fewer or more cells is an error. A line without any character is no row.
+- Each row names the source, target and edge type by its cells under `start`, `end` and `type`; a part whose plain column the header row lacks comes from `start:str`, `end:str` or `type:str`.
 - A source or target that no node row created becomes a node with no properties.
 - A row with a non-empty cell under `key:int` takes that integer as its edge key; every other row takes edge key `0`. The cell holds decimal digits only, of any count; any other non-empty `key:int` cell is an error.
 - Every column of the row except `key:int` becomes a property of the edge; a second row with the same source, target, edge type and edge key adds no edge and overwrites the properties of the same keys.
@@ -119,11 +121,11 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 
 - The file is UTF-8 JSON with the two top-level keys `"nodes"` and `"edges"` and the optional top-level key `"incoming"`.
 - `"nodes"` maps each node identifier to an object of its properties.
-- `"edges"` is an array of objects with keys `"from"`, `"to"`, `"type"`, an optional `"key"` (the edge key) and an optional `"props"` object of edge properties. A `"key"` is a non-negative JSON integer of any size, a JSON number whose value is such an integer, or a string of decimal digits; any other `"key"` except `null` is an error. An edge object without `"key"`, or with `"key": null`, states no edge key.
+- `"edges"` is an array of objects with keys `"from"`, `"to"`, `"type"`, each a string or a JSON integer that is read as its decimal text, an optional `"key"` (the edge key) and an optional `"props"` object of edge properties. A `"key"` is a non-negative JSON integer of any size, a JSON number whose value is such an integer, or a string of decimal digits; any other `"key"` except `null` is an error. An edge object without `"key"`, or with `"key": null`, states no edge key.
 - Reading keeps every stated edge key. The edge objects that state no edge key take their edge keys in `"edges"` order: each takes the smallest edge key that no edge object of the file with the same source, target and edge type states and that no earlier edge object took.
-- `"incoming"` maps a node identifier to an array of `[edge type, source node identifier]` pairs, one per incoming edge it names, in the order of the incoming edges of that node.
+- `"incoming"` maps a node identifier to an array of `[edge type, source node identifier]` pairs, one per incoming edge it names, in the order of the incoming edges of that node; each pair is an array of two items, each a string or a JSON integer that is read as its decimal text.
 - Property values are JSON-serializable.
 - Example: `{"nodes": {"1": {"name": "a"}, "2": {}}, "edges": [{"from": "1", "to": "2", "type": "CONNECTS", "key": 0, "props": {}}]}`.
-- Reading a file gives a new storage; an invalid file raises an error and gives no storage. An edge whose `"from"` or `"to"` names no entry of `"nodes"` creates that node with no properties.
+- Reading a file gives a new storage; an invalid file raises an error and gives no storage. A file is invalid when it is not UTF-8 text, is not JSON, nests its values deeper than the JSON decoder of Python reads, or holds a value of another JSON type than this layout states at that place: `null` in place of an object, an array in place of an object, a boolean in place of a string. An edge whose `"from"` or `"to"` names no entry of `"nodes"` creates that node with no properties.
 - Reading gives the incoming edges of a node in this order: first the edges its `"incoming"` pairs name, in pair order, where the k-th pair of one source and edge type names the k-th such edge in `"edges"` order; then its other incoming edges ordered by the position of their source in `"nodes"`, edges of one source in `"edges"` order. A pair that names a node no entry of `"nodes"` or `"edges"` names is an error, and so is a pair without an edge left to name.
 - Writing lists in `"incoming"` the incoming edges of each node whose incoming order differs from the order reading gives without its pairs, and leaves the key out when no node differs. Reading a written file gives each node its incoming order back, with the edges of the same source, target and edge type in `"edges"` order.

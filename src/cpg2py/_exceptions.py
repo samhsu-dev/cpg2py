@@ -51,9 +51,9 @@ class EdgeNotFoundError(CpgError):
         super().__init__(message)
 
 
-class FormatError(CpgError):
+class FormatError(CpgError, ValueError):
     """Raised when a path matches no graph file format, or a file breaks
-    the layout of its format.
+    the layout of its format; also a ValueError.
 
     Attributes:
         path: The file or folder.

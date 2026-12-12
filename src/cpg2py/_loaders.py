@@ -45,9 +45,11 @@ def load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph:
         edges: The edge file.
 
     Raises:
+        FormatError: If a file is not UTF-8 text, has no header row,
+            lacks the node identifier column or an edge column, holds
+            a row of another number of cells than its header row, or
+            a cell of the column "key:int" is no edge key.
         OSError: If a file cannot be read.
-        ValueError: If a cell of the column "key:int" is not an
-            integer.
     """
     return CpgGraph(_phpjoern_csv.read_storage(nodes, edges))
 
@@ -91,14 +93,9 @@ def load_storage(
 
     Raises:
         FormatError: If the format is not detected or the file breaks
-            its layout.
-        ValueError: If format names no GraphFormat; or if a JSON file
-            is not JSON, lacks "nodes" or "edges", names one edge
-            identifier twice, or an "incoming" pair names an edge the
-            file lacks; or if a cell of the column "key:int" of a
-            phpjoern CSV pair is not an integer.
-        KeyError: If an edge object of a JSON file lacks "from", "to"
-            or "type", or an "incoming" pair names an unknown node.
+            the layout of its format, whichever the format; it is a
+            ValueError.
+        ValueError: If format names no GraphFormat.
         OSError: If the path cannot be read.
     """
     path = Path(path)

@@ -103,7 +103,7 @@ All names are imported from `cpg2py`.
 | `GraphQuerier`, `NodeQuerier`, `EdgeQuerier` | base classes of the `Cpg` and `Joern` classes above, and of queriers for other graph schemas |
 | `NodeQuerier` members | `node_id`, `properties`, `get_property`, `first_property`, `set_property`, `set_properties` |
 | `EdgeQuerier` members | `edge_id`, `source_id`, `target_id`, `edge_type`, `edge_key`, `properties`, `get_property`, `first_property`, `set_property`, `set_properties` |
-| `CpgError` | base exception; `NodeNotFoundError`, `EdgeNotFoundError`, `TopFileNotFoundError`, `FormatError`, `SchemaError` extend it |
+| `CpgError` | base exception; `NodeNotFoundError`, `EdgeNotFoundError`, `TopFileNotFoundError`, `FormatError`, `SchemaError` extend it; `FormatError`, raised for a file that breaks the layout of its graph file format, is also a `ValueError` |
 
 Full API: [docs/design-joern.md](docs/design-joern.md), [docs/design-formats.md](docs/design-formats.md), [docs/design-cpg.md](docs/design-cpg.md), [docs/design-storage.md](docs/design-storage.md), [docs/design-querier.md](docs/design-querier.md).
 
