@@ -124,9 +124,9 @@ class JoernSchema:
         """Return the specs of every property of label."""
         return self.__nodes.get(label, {})
 
-    def edge_property(self, etype: str) -> str | None:
-        """Return the edge property name of etype, or None."""
-        return self.__edges.get(etype)
+    def edge_property(self, edge_type: str) -> str | None:
+        """Return the edge property name of edge_type, or None."""
+        return self.__edges.get(edge_type)
 
     def default(self, name: str) -> Any:
         """Return the default of property name, or None."""

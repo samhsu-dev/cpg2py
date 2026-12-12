@@ -5,7 +5,7 @@
 ## Design Overview
 
 - **Classes**: `GraphFormat`, `JoernSchema`, `PropertySpec`, `PropertyType`, `Quantity`, `FlatgraphWriter`
-- **Relationships**: `detect_format` returns a `GraphFormat`; `read_graph` selects the reader module of a `GraphFormat`; every reader fills a `GraphBuilder` and returns its `GraphBase`; `JoernSchema` contains one `PropertySpec` per (node label, property); `FlatgraphWriter` reads a `Storage` and a `JoernSchema`; `load_storage`, `save_flatgraph` and `load_joern_graph` call these; `load_storage` and `save_json` read and write the JSON file.
+- **Relationships**: `detect_format` returns a `GraphFormat`; `read_graph` selects the reader module of a `GraphFormat`; every reader fills a `GraphBuilder` and returns its `GraphBase`; `JoernSchema` contains one `PropertySpec` per (node label, property); `FlatgraphWriter` reads a `Storage` and a `JoernSchema`; `load_storage`, `save_flatgraph` and `load_joern_graph` call these; `load_storage` and `save_json` read and write the [JSON file](glossary-formats.md#json-file).
 - **Abstract**: none; each reader is a module function `read(path: Path, schema: JoernSchema) -> GraphBase`.
 - **Exceptions**: `FormatError` extends `CpgError`, raised by `detect_format` and every reader; `SchemaError` extends `CpgError`, raised by `JoernSchema.check` and `save_flatgraph`.
 - **Dependency roles**: Data holders: `PropertySpec`, `GraphFormat`, `PropertyType`, `Quantity`. Schema: `JoernSchema`. Codecs: `cpg2py._formats.zstd`, `_lzf`, `_msgpack`, `_mvstore`. Readers: `flatgraph`, `overflowdb`, `neo4jcsv`, `graphml`, `graphson` modules, and the JSON reader and phpjoern CSV reader of `src/cpg2py/_loaders.py`. Writers: `FlatgraphWriter`, `save_json`, `save_tsv`. Orchestrators: `load_storage`, `save_flatgraph`.
@@ -21,12 +21,12 @@ Module layout: `src/cpg2py/_loaders.py` holds `load_storage`, `save_json`, `save
 
 ### PropertyType and Quantity
 
-- **`PropertyType`** (`str` enum): `INT`, `STRING`, `BOOL`, `REF`; the Python value type is `int` (not `bool`) within the signed 32-bit range, `str`, `bool` and a node identifier `str`.
-- **`Quantity`** (`str` enum): `ONE` (single value, required), `OPTION` (single value, may be absent), `MULTI` (list value).
+- **`PropertyType`** (`str` enum): the [property type](glossary-formats.md#property-type) `INT`, `STRING`, `BOOL`, `REF`; the Python value type is `int` (not `bool`) within the signed 32-bit range, `str`, `bool` and a node identifier `str`.
+- **`Quantity`** (`str` enum): the [property quantity](glossary-formats.md#property-quantity) `ONE` (single value, required), `OPTION` (single value, may be absent), `MULTI` (list value).
 
 ### PropertySpec
 
-- **Responsibility**: the type and quantity of one property of one node label.
+- **Responsibility**: the property type and property quantity of one property of one node label.
 - **Fields**: `type: PropertyType`, `quantity: Quantity`; frozen.
 
 ### JoernSchema
@@ -38,13 +38,13 @@ Module layout: `src/cpg2py/_loaders.py` holds `load_storage`, `save_json`, `save
   - **Output:** the schema of Joern 4.0.655.
 - **`from_json(path: Path) -> JoernSchema`** (class method)
   - **Behavior:** loads a schema file written by the schema dump script in the layout `{"version": str, "nodes": {LABEL: {PROP: {"type", "quantity"}}}, "edges": {LABEL: {"property": name | null}}, "defaults": {PROP: value}}`.
-  - **Errors:** `SchemaError` when a key is missing or a type or quantity name is unknown.
+  - **Errors:** `SchemaError` when a key is missing or the name of a property type or property quantity is unknown.
 - **`kind(label: str) -> int`**
   - **Output:** the position of `label` in `node_labels`.
   - **Errors:** `SchemaError` for an unknown label.
 - **`property(label: str, name: str) -> PropertySpec | None`**
   - **Output:** the spec, or `None` when the label lacks the property.
-- **`edge_property(etype: str) -> str | None`**
+- **`edge_property(edge_type: str) -> str | None`**
   - **Output:** the edge property name of the edge type, or `None`.
 - **`default(name: str) -> Any`**
   - **Output:** the default of the property, or `None` when Joern defines none.
@@ -64,7 +64,7 @@ Module layout: `src/cpg2py/_loaders.py` holds `load_storage`, `save_json`, `save
     4. Writes the string pool, then the manifest with `version` `0`, the 8-byte offset of the manifest after `FLT GRPH`, into a temporary file in the target directory, and renames it onto `path`.
   - **Input:** `path`, the target file. The writer relies on the storage passing `JoernSchema.check` and does not check it again.
   - **Output:** the map from each node identifier that changed to its new identifier.
-  - **Errors:** `OSError` when the file cannot be written; the target stays unchanged.
+  - **Errors:** `OSError` when the file cannot be written; the file at `path` stays unchanged.
 
 ## Function Specifications
 
@@ -77,10 +77,10 @@ Module layout: `src/cpg2py/_loaders.py` holds `load_storage`, `save_json`, `save
   - **Behavior:** calls `read` of the module for `fmt`, a `GraphFormat` or its value; for `JSON` and `PHPJOERN_CSV` it reports `FormatError`, since `load_storage` reads those with the JSON reader and the phpjoern CSV reader of its own module.
   - **Errors:** `FormatError` when the file breaks the layout of its format; `ValueError` for a format name that no `GraphFormat` has; `OSError` when it cannot be read.
 - **Reader `read(path: Path, schema: JoernSchema) -> GraphBase`** (one per module `flatgraph`, `overflowdb`, `neo4jcsv`, `graphml`, `graphson`) — Responsibility: maps one file of its format to a base layer under [model.md](model.md) Cross-Structure Contracts.
-  - **Behavior:** decodes the file, adds every node with its `label` and properties to a `GraphBuilder`, then every edge from its outgoing side, and freezes the builder; the flatgraph reader records the order of each incoming entry, and the OverflowDB reader the order of each incoming edge label group of a record, with `GraphBuilder.add_in_edges` before it freezes, and neither keeps the edge property values of the incoming side. A property value list follows `schema.property(label, name)`; a property the schema lacks follows the rule for unknown properties of the shared rules. The neo4jcsv reader for an empty cell and the OverflowDB reader for a property the record lacks take the value `NodeTable.default(label, name)` gives: the schema default of a single-valued, required property. The edge property of an edge type the schema lacks gets the key `PROPERTY`.
+  - **Behavior:** decodes the file, adds every node with its `label` and properties to a `GraphBuilder`, then every edge from its outgoing side, and freezes the builder; the flatgraph reader records the order of each incoming entry, and the OverflowDB reader the order of each incoming edge label group of a record, with `GraphBuilder.add_in_edges` before it freezes, and neither keeps the edge property values of the incoming side. A property value list follows `schema.property(label, name)`; a property the schema lacks follows the rule for unknown properties of the shared rules. The neo4jcsv reader for an empty cell and the OverflowDB reader for a property the record lacks take the value `NodeTable.default(label, name)` gives: the schema default of a property of property quantity `ONE`. The edge property of an edge type the schema lacks gets the key `PROPERTY`.
   - **Errors:** `FormatError` naming the file and the broken element.
 - **`load_storage(path: Path | str, format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> Storage`** (`cpg2py`) — Responsibility: reads any graph file format into a new storage.
-  - **Behavior:** takes `format`, or `detect_format(path)` when it is `None`. `JSON` goes through the JSON reader: it reads the file into a new `GraphBuilder` under [model.md](model.md) Cross-Structure Contracts "Storage ↔ JSON file"; an edge whose endpoint has no node entry creates that node with no properties; an edge object with `"key"` keeps that edge key; the pairs of each `"incoming"` entry go to `GraphBuilder.add_in_edges`, one call per run of pairs of one edge type, so that the named edges come first in pair order. `PHPJOERN_CSV` reads `nodes.csv` and `rels.csv` of the folder with the phpjoern CSV reader `load_cpg_graph` uses ([design-cpg.md](design-cpg.md)). The other formats go through `read_graph` with `schema` or `JoernSchema.bundled()`, and the base layer becomes a new `Storage`.
+  - **Behavior:** takes `format`, or `detect_format(path)` when it is `None`. `JSON` goes through the JSON reader: it reads the file into a new `GraphBuilder` under [model.md](model.md) Cross-Structure Contracts "Storage ↔ JSON file"; an edge whose source or target has no node entry creates that node with no properties; an edge object with `"key"` keeps that edge key; the pairs of each `"incoming"` entry go to `GraphBuilder.add_in_edges`, one call per run of pairs of one edge type, so that the named edges come first in pair order. `PHPJOERN_CSV` reads `nodes.csv` and `rels.csv` of the folder with the phpjoern CSV reader `load_cpg_graph` uses ([design-cpg.md](design-cpg.md)). The other formats go through `read_graph` with `schema` or `JoernSchema.bundled()`, and the base layer becomes a new `Storage`.
   - **Input:** `path`, the graph file or folder; `format`, a `GraphFormat` or its value; `schema`, the Joern schema of the reader, which the JSON reader and the phpjoern CSV reader do not use.
   - **Output:** the storage.
   - **Errors:** `FormatError` when no format is detected or the file breaks its layout; `OSError` when the path cannot be read; `ValueError` for an unknown format name. For a JSON file: `json.JSONDecodeError` (a `ValueError`) on invalid JSON; `ValueError` when `"nodes"` or `"edges"` is missing, two edge objects name the same edge identifier, or an `"incoming"` pair has no edge left to name; `KeyError` when an edge object lacks `"from"`, `"to"` or `"type"`, or an `"incoming"` pair names a node that no entry of `"nodes"` or `"edges"` names. For a phpjoern CSV pair: `ValueError` for a `key:int` cell that is not an integer.
