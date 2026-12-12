@@ -14,6 +14,8 @@ test_node_querier_first_property_falsy_value_is_returned:
     A falsy value that is not None counts as found.
 test_node_querier_first_property_removed_node_raises_node_not_found:
     first_property raises NodeNotFoundError once the node is removed.
+test_node_querier_first_property_no_name_removed_node_returns_none:
+    first_property without a name returns None for a removed node.
 test_node_querier_get_property_reads_one_key:
     get_property gives the value of one key, None when it is absent.
 test_node_querier_get_property_second_name_raises_type_error:
@@ -117,6 +119,7 @@ def test_node_querier_first_property_returns_first_non_none(
         0,  # zero
         "",  # empty string
         False,  # boolean false
+        [],  # empty list
     ],
 )
 def test_node_querier_first_property_falsy_value_is_returned(
@@ -134,6 +137,14 @@ def test_node_querier_first_property_removed_node_raises_node_not_found(
 
     with pytest.raises(NodeNotFoundError):
         node.first_property("name")
+
+
+def test_node_querier_first_property_no_name_removed_node_returns_none(
+    storage: Storage, node: NodeQuerier
+) -> None:
+    storage.remove_node("1")
+
+    assert node.first_property() is None
 
 
 @pytest.mark.parametrize(
