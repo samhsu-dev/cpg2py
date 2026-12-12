@@ -23,6 +23,10 @@ def _edge_id(edge_id: _EdgeArg | tuple[Any, ...]) -> EdgeId:
     return (str(edge_id[0]), str(edge_id[1]), str(edge_id[2]), key)
 
 
+def _edge_not_found(edge: EdgeId) -> EdgeNotFoundError:
+    return EdgeNotFoundError(*edge)
+
+
 class Storage:
     """Directed multigraph of a base layer and a delta layer.
 
@@ -36,16 +40,16 @@ class Storage:
             base = GraphBuilder().freeze()
         self.__base = base
         self.__type_index = {t: i for i, t in enumerate(base.types)}
-        self.__removed_nodes: set[int] = set()
         self.__node_delta: DeltaProperties[str] = DeltaProperties(
-            base.node_keys, base.node_cols, self.__node_index
+            base.node_keys, base.node_cols, base.index.get, NodeNotFoundError
         )
         self.__added_nodes = self.__node_delta.added
-        self.__removed_edges: set[int] = set()
+        self.__removed_nodes = self.__node_delta.removed
         self.__edge_delta: DeltaProperties[EdgeId] = DeltaProperties(
-            base.edge_keys, base.edge_cols, self.__edge_index
+            base.edge_keys, base.edge_cols, self.__base_edge, _edge_not_found
         )
         self.__added_edges = self.__edge_delta.added
+        self.__removed_edges = self.__edge_delta.removed
         self.__added_out: dict[str, list[EdgeId]] = {}
         self.__added_in: dict[str, list[EdgeId]] = {}
         self.__changes = 0
@@ -57,18 +61,6 @@ class Storage:
         idx = self.__base.index.get(nid)
         if idx is None or idx in self.__removed_nodes:
             return None
-        return idx
-
-    def __node_index(self, nid: str) -> int:
-        idx = self.__base_node(nid)
-        if idx is None:
-            raise NodeNotFoundError(nid)
-        return idx
-
-    def __edge_index(self, eid: EdgeId) -> int:
-        idx = self.__base_edge(eid)
-        if idx is None:
-            raise EdgeNotFoundError(*eid)
         return idx
 
     def __base_edge(self, eid: EdgeId) -> int | None:

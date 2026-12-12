@@ -108,7 +108,7 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
         Raises:
             EdgeNotFoundError: If the edge was removed.
         """
-        return first_not_none(self.get_property(name) for name in names)
+        return first_not_none(self.get_property, names)
 
     def set_property(self, name: str, value: Any) -> None:
         """Set single edge property value.

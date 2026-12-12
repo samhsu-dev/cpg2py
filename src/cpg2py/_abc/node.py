@@ -75,7 +75,7 @@ class NodeQuerier(abc.ABC):  # noqa: B024
         Raises:
             NodeNotFoundError: If the node was removed.
         """
-        return first_not_none(self.get_property(name) for name in names)
+        return first_not_none(self.get_property, names)
 
     def set_property(self, name: str, value: Any) -> None:
         """Set single node property value.

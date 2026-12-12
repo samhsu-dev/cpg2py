@@ -3,9 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, Callable
 
 
-def first_not_none(values: Iterable[Any]) -> Any | None:
-    """Return the first value that is not None, else None."""
-    return next((value for value in values if value is not None), None)
+def first_not_none(
+    get: Callable[[str], Any | None], names: Iterable[str]
+) -> Any | None:
+    """Return the first get(name) that is not None, in the order of
+    names, else None."""
+    for name in names:
+        value = get(name)
+        if value is not None:
+            return value
+    return None
