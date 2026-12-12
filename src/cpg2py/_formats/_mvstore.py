@@ -265,29 +265,26 @@ class MVStore:
             return None
         return found
 
-    def map_id(self, name: str) -> int | None:
-        """Return the id of the map name, or None when the file has no
-        such map.
-
-        Raises:
-            DecodeError: If the meta map gives an id that is not
-                hexadecimal.
-        """
-        found = self.meta.get(f"name.{name}")
-        return None if found is None else _hex(found, f"name.{name}")
-
     def read_map(
         self, name: str, keys: Decoder, values: Decoder
     ) -> Iterator[tuple[Any, Any]]:
-        """Yield every (key, value) of the map name in key order; none
-        when the file has no such map or the map is empty."""
-        map_id = self.map_id(name)
-        if map_id is None:
-            return
+        """Return an iterator over every (key, value) of the map name
+        in key order; it yields none when the map is empty.
+
+        Raises:
+            DecodeError: If the file has no map name, or the meta map
+                gives it an id or a root that is not hexadecimal;
+                while iterating, as entries raises.
+        """
+        found = self.meta.get(f"name.{name}")
+        if found is None:
+            raise DecodeError(f"no map {name}")
+        map_id = _hex(found, f"name.{name}")
         entry = f"root.{map_id:x}"
         root = _hex(self.meta.get(entry, "0"), entry)
-        if root:
-            yield from self.entries(root, map_id, keys, values)
+        if not root:
+            return iter(())
+        return self.entries(root, map_id, keys, values)
 
     def entries(
         self, pos: int, map_id: int, keys: Decoder, values: Decoder

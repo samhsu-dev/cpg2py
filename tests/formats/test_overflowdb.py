@@ -25,7 +25,8 @@ test_overflowdb_read_incoming_order:
     record, edge label after edge label, and parallel edges take
     their places in edge key order.
 test_overflowdb_read_broken_file_raises_format_error:
-    A file without the map nodes, a meta map entry that is not
+    A file without the map nodes or the map stringToIntMappings, a
+    meta map entry that is not
     hexadecimal, a record that is no byte array, a record of another
     node, a record nested too deep, an unknown string index, an unknown
     value type, a property value that is no [value type id, value]
@@ -370,6 +371,11 @@ def _without_nodes(odb: Any) -> bytes:
     return bytes(odb.file([(2, chunk.encode(1, chunk.meta({})))]))
 
 
+def _without_strings(odb: Any) -> bytes:
+    chunk = odb.Chunk(1, 2)
+    return bytes(odb.file([(2, chunk.encode(1, chunk.meta({"nodes": (2, 0)})))]))
+
+
 def _string_record(odb: Any) -> bytes:
     chunk = odb.Chunk(1, 2)
     nodes = chunk.page(2, 1, odb.long(1) + odb.string("x"))
@@ -401,6 +407,7 @@ def _meta_text(name_value: str, root_value: str) -> Any:
     ("make", "message"),
     [
         (_without_nodes, "no map nodes"),
+        (_without_strings, "no map stringToIntMappings"),
         (_string_record, "not a byte array"),
         (_graph(2, 1, {}, 0, 0), "names node 2"),
         (_graph(1, 99, {}, 0, 0), "no string with index 99"),

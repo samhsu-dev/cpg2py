@@ -25,8 +25,11 @@ test_mvstore_object_value_broken_data_raises_decode_error:
     rejected.
 test_mvstore_read_map_walks_inner_and_compressed_pages:
     A map whose root is an inner page yields the entries of its plain,
-    LZF and Deflate leaf pages in key order; a missing or empty map
-    yields nothing.
+    LZF and Deflate leaf pages in key order; an empty map yields
+    nothing.
+test_mvstore_read_map_absent_map_raises_decode_error:
+    A map the meta map does not name is rejected when read_map is
+    called, before any entry is read.
 test_mvstore_reads_newest_complete_chunk:
     The meta map comes from the complete chunk with the highest
     version; a chunk with another footer, a misplaced header or an
@@ -240,7 +243,14 @@ def test_mvstore_read_map_walks_inner_and_compressed_pages(odb: Any) -> None:
     assert [v for _, v in found] == ["plain"] * 3 + ["a" * 15] * 3 + ["d" * 15] * 2
     assert list(store.read_map("e", object_value, object_value)) == []
     assert list(store.read_map("z", object_value, object_value)) == []
-    assert list(store.read_map("absent", object_value, object_value)) == []
+
+
+def test_mvstore_read_map_absent_map_raises_decode_error(odb: Any) -> None:
+    chunk = odb.Chunk(1, 2)
+    store = MVStore(odb.file([(2, chunk.encode(1, chunk.meta({"z": (7, 0)})))]))
+
+    with pytest.raises(DecodeError, match="no map absent"):
+        store.read_map("absent", object_value, object_value)
 
 
 def test_mvstore_reads_newest_complete_chunk(odb: Any) -> None:

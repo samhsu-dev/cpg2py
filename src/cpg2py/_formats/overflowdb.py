@@ -185,15 +185,12 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
         data = file.read()
     try:
         store = _mvstore.MVStore(data)
-        if store.map_id("nodes") is None:
-            raise DecodeError("no map nodes")
+        records = store.read_map("nodes", _mvstore.object_value, _mvstore.object_value)
         names = _Names(store)
         table = NodeTable(name, schema)
         edges: list[tuple[str, str, str, dict[str, Any]]] = []
         incoming: list[tuple[str, str, list[str]]] = []
-        for key, record in store.read_map(
-            "nodes", _mvstore.object_value, _mvstore.object_value
-        ):
+        for key, record in records:
             nid, label, values, out, into = _record(key, record, names, schema)
             # Once per node over the properties of its node label.
             for pname in schema.properties(label):
