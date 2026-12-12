@@ -124,7 +124,7 @@ Text form:
 - **`repr(storage)`**
   - **Behavior:** formats the node count and the edge count.
   - **Input:** none.
-  - **Output:** `MultiDiGraph(nodes=<node count>, edges=<edge count>)`.
+  - **Output:** `Storage(nodes=<node count>, edges=<edge count>)`.
 
 ## Exception / Error Types
 

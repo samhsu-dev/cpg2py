@@ -49,7 +49,7 @@ def test_storage_base_layer_reads_nodes_edges_and_props(
         ("1", "2", "A", 1),
     ]
     assert list(based_storage.predecessors("3")) == ["2"]
-    assert repr(based_storage) == "MultiDiGraph(nodes=3, edges=3)"
+    assert repr(based_storage) == "Storage(nodes=3, edges=3)"
 
 
 def test_storage_base_layer_elements_count_as_held(

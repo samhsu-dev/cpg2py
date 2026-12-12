@@ -14,7 +14,7 @@ first = storage.add_edge("1", "2", "PARENT_OF")  # ('1', '2', 'PARENT_OF', 0)
 storage.set_edge_property(first, "type", "PARENT_OF")
 print(storage.add_edge("1", "2", "PARENT_OF"))  # ('1', '2', 'PARENT_OF', 1)
 save_json(storage, "graph.json")
-print(load_storage("graph.json"))  # MultiDiGraph(nodes=2, edges=2)
+print(load_storage("graph.json"))  # Storage(nodes=2, edges=2)
 ```
 
 ## API

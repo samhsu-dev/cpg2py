@@ -35,7 +35,7 @@ test_storage_nodes_returns_insertion_order:
 test_storage_edges_returns_insertion_order:
     edges lists the edge identifiers in insertion order.
 test_storage_repr_reports_node_and_edge_counts:
-    repr gives MultiDiGraph(nodes=<n>, edges=<m>).
+    repr gives Storage(nodes=<n>, edges=<m>).
 test_storage_counts_follow_changes:
     node_count and edge_count follow additions and removals.
 """
@@ -241,7 +241,7 @@ def test_storage_edges_returns_insertion_order(
 def test_storage_repr_reports_node_and_edge_counts(
     storage_with_single_edge: Storage,
 ) -> None:
-    assert repr(storage_with_single_edge) == "MultiDiGraph(nodes=2, edges=1)"
+    assert repr(storage_with_single_edge) == "Storage(nodes=2, edges=1)"
 
 
 def test_storage_counts_follow_changes(storage_with_single_edge: Storage) -> None:

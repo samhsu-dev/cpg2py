@@ -300,8 +300,8 @@ class Storage:
         return self.__edge_delta.value(_edge_id(edge_id), str(name))
 
     def __repr__(self) -> str:
-        """Return a string representation of the graph."""
-        return f"MultiDiGraph(nodes={self.node_count()}, edges={self.edge_count()})"
+        """Return the class name with the node and edge counts."""
+        return f"Storage(nodes={self.node_count()}, edges={self.edge_count()})"
 
     # Graph contents
 
