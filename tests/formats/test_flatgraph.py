@@ -101,6 +101,10 @@ test_flatgraph_write_unwritable_target_raises_os_error:
 test_flatgraph_write_directory_target_raises_and_leaves_no_temp:
     A target that is a directory raises OSError after the temporary
     file exists; the target is unchanged and no temporary file stays.
+test_flatgraph_read_manifest_value_out_of_range_raises_format_error:
+    Disabled reproduction: a negative node count, a deleted position
+    below 0 or past the node count, or an edge direction other than 0
+    and 1 raises FormatError naming the file.
 """
 
 from __future__ import annotations
@@ -876,3 +880,30 @@ def test_flatgraph_write_directory_target_raises_and_leaves_no_temp(
 
     assert [p.name for p in target.iterdir()] == ["kept"]
     assert sorted(p.name for p in tmp_path.iterdir()) == ["cpg.bin"]
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="the flatgraph reader does not check the range of a node count, "
+    "of a deleted position or of an edge direction, and skips an edge "
+    "entry of an unknown direction",
+)
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda m: m["nodes"][0].update(nnodes=-1),  # a node kind without nodes
+        lambda m: m["nodes"][5].update(deletions=[-1]),
+        lambda m: m["nodes"][5].update(deletions=[7]),  # its node count is 2
+        lambda m: [e.update(inout=3) for e in m["edges"] if e["edgeLabel"] == "BINDS"],
+    ],
+)
+def test_flatgraph_read_manifest_value_out_of_range_raises_format_error(
+    tiny_fg: Path, tmp_path: Path, schema: JoernSchema, change: Any
+) -> None:
+    path = tmp_path / "cpg.bin"
+    path.write_bytes(_break_manifest(tiny_fg.read_bytes(), change))
+
+    with pytest.raises(FormatError) as excinfo:
+        flatgraph.read(path, schema)
+
+    assert excinfo.value.path == str(path)
