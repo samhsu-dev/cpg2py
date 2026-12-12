@@ -31,6 +31,13 @@ test_load_storage_json_incoming_bad_pair_raises:
     edges than the file holds raises ValueError.
 test_save_json_then_load_storage_restores_graph:
     A saved graph loads back equal.
+test_save_json_then_load_storage_empty_storage_stays_empty:
+    An empty storage loads back with no node and no edge.
+test_save_json_then_load_storage_keeps_property_value:
+    A node and an edge property value loads back equal, with its type.
+test_save_json_then_load_storage_keeps_flatgraph_sample:
+    The flatgraph sample, saved as JSON, loads back with the same
+    nodes, edges, edge keys and properties in the same order.
 test_save_json_then_load_storage_keeps_incoming_order:
     After changes in both layers, every node gets its incoming order
     and every edge its key and properties back.
@@ -314,6 +321,66 @@ def test_save_json_then_load_storage_restores_graph(
     restored = load_storage(path)
 
     assert graph_snapshot(restored) == graph_snapshot(storage_with_single_edge)
+
+
+def test_save_json_then_load_storage_empty_storage_stays_empty(
+    storage: Storage, tmp_path: Path
+) -> None:
+    path = tmp_path / "graph.json"
+    save_json(storage, path)
+
+    restored = load_storage(path)
+
+    assert list(restored.nodes()) == []
+    assert list(restored.edges()) == []
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        False,  # boolean false
+        0,  # integer zero
+        None,  # null
+        [],  # empty list
+        ["é", "日本"],  # list of non-ASCII strings
+        "é" * 131_073,  # string longer than the csv field limit
+    ],
+)
+def test_save_json_then_load_storage_keeps_property_value(
+    storage_with_single_edge: Storage, tmp_path: Path, value: Any
+) -> None:
+    storage_with_single_edge.set_node_property("1", "k", value)
+    storage_with_single_edge.set_edge_property(("1", "2", "T"), "k", value)
+    path = tmp_path / "graph.json"
+    save_json(storage_with_single_edge, path)
+
+    restored = load_storage(path)
+
+    node_value = restored.node_properties("1")["k"]
+    edge_value = restored.edge_properties(("1", "2", "T"))["k"]
+    assert node_value == value
+    assert edge_value == value
+    assert type(node_value) is type(value)
+    assert type(edge_value) is type(value)
+
+
+def test_save_json_then_load_storage_keeps_flatgraph_sample(
+    data_dir: Path, tmp_path: Path
+) -> None:
+    source = load_storage(data_dir / "tiny-fg.bin")
+    path = tmp_path / "graph.json"
+    save_json(source, path)
+
+    restored = load_storage(path)
+
+    assert list(restored.nodes()) == list(source.nodes())
+    assert list(restored.edges()) == list(source.edges())
+    assert [restored.node_properties(n) for n in restored.nodes()] == [
+        source.node_properties(n) for n in source.nodes()
+    ]
+    assert [restored.edge_properties(e) for e in restored.edges()] == [
+        source.edge_properties(e) for e in source.edges()
+    ]
 
 
 def test_save_json_then_load_storage_keeps_incoming_order(
