@@ -11,10 +11,15 @@ test_detect_format_phpjoern_folder_is_phpjoern_csv:
     A folder holding nodes.csv and rels.csv is a phpjoern CSV pair.
 test_detect_format_first_bytes_name_format:
     The first bytes of a file decide among the file formats.
-test_detect_format_graphson_marker_counts_within_first_4096_bytes:
-    A "tinker:graph" text that ends at byte 4095 or 4096 gives
-    GRAPHSON; one that ends at byte 4097, outside the last 4096 bytes
-    too, gives JSON.
+test_detect_format_graphson_key_counts_within_first_4096_bytes:
+    A first key "@type" that ends at byte 4095 or 4096 gives GRAPHSON;
+    one that ends at byte 4097 gives JSON.
+test_detect_format_text_inside_object_leaves_json:
+    A JSON object whose first key is another one stays JSON, whatever
+    GraphSON text it holds as a value, a later key or a nested key.
+test_detect_format_saved_tinker_graph_property_is_json:
+    A storage saved with the property value "tinker:graph" is detected
+    as JSON.
 test_detect_format_graphml_element_counts_within_first_4096_bytes:
     A "<graphml" text that ends at byte 4095 or 4096 gives GRAPHML; one
     that ends at byte 4097 matches no format.
@@ -45,6 +50,7 @@ from pathlib import Path
 
 import pytest
 
+from cpg2py import Storage, load_storage, save_json
 from cpg2py._exceptions import FormatError
 from cpg2py._formats import GraphFormat, detect_format, read_graph
 from cpg2py._formats.schema import JoernSchema
@@ -135,12 +141,43 @@ def _file_with_text_ending_at(path: Path, first: bytes, text: bytes, end: int) -
         (4097, GraphFormat.JSON),  # last byte past the limit
     ],
 )
-def test_detect_format_graphson_marker_counts_within_first_4096_bytes(
+def test_detect_format_graphson_key_counts_within_first_4096_bytes(
     tmp_path: Path, end: int, expected: GraphFormat
 ) -> None:
-    path = _file_with_text_ending_at(tmp_path / "graph", b"{", b'"tinker:graph"', end)
+    path = _file_with_text_ending_at(tmp_path / "graph", b"{", b'"@type"', end)
 
     assert detect_format(path) is expected
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b'{"nodes": {"1": {"a": "tinker:graph"}}, "edges": []}',  # value
+        b'{"nodes": {}, "edges": [], "@type": "tinker:graph"}',  # later key
+        b'{"nodes": {"@type": {"@value": 1}}, "edges": []}',  # nested key
+        b'{"@types": "tinker:graph"}',  # longer first key
+        b"{}",  # no key
+    ],
+)
+def test_detect_format_text_inside_object_leaves_json(
+    tmp_path: Path, content: bytes
+) -> None:
+    path = tmp_path / "graph"
+    path.write_bytes(content)
+
+    assert detect_format(path) is GraphFormat.JSON
+
+
+def test_detect_format_saved_tinker_graph_property_is_json(tmp_path: Path) -> None:
+    storage = Storage()
+    storage.add_node("1")
+    storage.set_node_property("1", "name", "tinker:graph")
+    path = tmp_path / "graph.json"
+
+    save_json(storage, path)
+
+    assert detect_format(path) is GraphFormat.JSON
+    assert load_storage(path).node_properties("1") == {"name": "tinker:graph"}
 
 
 @pytest.mark.parametrize(

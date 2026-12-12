@@ -63,7 +63,7 @@ except SchemaError as error:
 | folder with `nodes.csv` and `rels.csv` | `PHPJOERN_CSV` |
 | folder with a `nodes_<label>_header.csv` file | `NEO4J_CSV` |
 | XML file with a `<graphml` element in its first 4096 bytes | `GRAPHML` |
-| JSON file with `"tinker:graph"` in its first or last 4096 bytes | `GRAPHSON` |
+| JSON file whose top-level object starts with the key `"@value"` or `"@type"` | `GRAPHSON` |
 | other JSON file | `JSON` (the layout `save_json` writes) |
 | folder holding exactly one of `export.xml` and `export.json` | the format of that file |
 
