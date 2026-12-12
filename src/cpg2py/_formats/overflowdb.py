@@ -132,11 +132,19 @@ def _int(found: Any, nid: Any, what: str) -> int:
     return found
 
 
+def _count(found: Any, nid: Any, what: str) -> int:
+    count = _int(found, nid, what)
+    if count < 0:
+        raise DecodeError(f"node {nid}: {what} {count} is negative")
+    return count
+
+
 class _RecordReader:
     """The values of one node record in file order."""
 
     def __init__(self, data: bytes, names: _Names, schema: JoernSchema) -> None:
-        self.__value = _msgpack.Unpacker(data).value
+        self.__unpacker = _msgpack.Unpacker(data)
+        self.__value = self.__unpacker.value
         self.__names = names
         self.__schema = schema
         self.nid: Any = None
@@ -165,9 +173,9 @@ class _RecordReader:
         properties)."""
         value, nid = self.__value, self.nid
         edges: list[tuple[str, str, dict[str, Any]]] = []
-        for _ in range(_int(value(), nid, "edge group count")):
+        for _ in range(_count(value(), nid, "edge group count")):
             etype = self.__names(value(), nid)
-            for _ in range(_int(value(), nid, "edge count")):
+            for _ in range(_count(value(), nid, "edge count")):
                 target = str(_int(value(), nid, "adjacent node"))
                 found = list(_typed_map(value(), nid).values())
                 if len(found) > 1:
@@ -188,14 +196,20 @@ class _RecordReader:
         """
         value, nid = self.__value, self.nid
         incoming: list[tuple[str, list[str]]] = []
-        for _ in range(_int(value(), nid, "edge group count")):
+        for _ in range(_count(value(), nid, "edge group count")):
             etype = self.__names(value(), nid)
             sources = []
-            for _ in range(_int(value(), nid, "edge count")):
+            for _ in range(_count(value(), nid, "edge count")):
                 sources.append(str(_int(value(), nid, "adjacent node")))
                 _typed_map(value(), nid)
             incoming.append((etype, sources))
         return incoming
+
+    def end(self) -> None:
+        """Check that the record holds no value after those read."""
+        unpacker = self.__unpacker
+        if unpacker.at != len(unpacker.data):
+            raise DecodeError(f"node {self.nid}: value after the incoming edges")
 
 
 def _record(key: Any, data: Any, names: _Names, schema: JoernSchema) -> Any:
@@ -208,7 +222,9 @@ def _record(key: Any, data: Any, names: _Names, schema: JoernSchema) -> Any:
     nid = reader.identifier(key)
     label = reader.label()
     values = reader.values()
-    return str(nid), label, values, reader.out_edges(), reader.in_edges()
+    out, into = reader.out_edges(), reader.in_edges()
+    reader.end()
+    return str(nid), label, values, out, into
 
 
 def read(path: Path, schema: JoernSchema) -> GraphBase:

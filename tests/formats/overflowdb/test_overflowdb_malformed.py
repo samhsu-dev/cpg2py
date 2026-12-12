@@ -16,9 +16,9 @@ test_overflowdb_read_codec_error_is_cause_of_format_error:
     The FormatError of a record a codec rejects carries the message of
     the codec's DecodeError and that error as its cause.
 test_overflowdb_read_negative_count_or_trailing_value_raises_format_error:
-    Disabled reproduction: a record with a negative count of outgoing
-    edge types, of edges or of incoming edge types, or with a value
-    after its incoming edges, raises FormatError naming the file.
+    A record with a negative count of outgoing edge types, of edges or
+    of incoming edge types, or with a value after its incoming edges,
+    raises FormatError naming the file.
 """
 
 from __future__ import annotations
@@ -161,11 +161,6 @@ def test_overflowdb_read_codec_error_is_cause_of_format_error(
     assert isinstance(caught.value.__cause__, DecodeError)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the OverflowDB reader reads a negative count as 0 and ignores "
-    "the values after the incoming edges of a record",
-)
 @pytest.mark.parametrize(
     "make",
     [
