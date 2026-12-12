@@ -20,7 +20,7 @@ test_cpg_graph_first_node_empty_storage_returns_none:
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 import pytest
 

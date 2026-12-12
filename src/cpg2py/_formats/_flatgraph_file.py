@@ -11,9 +11,10 @@ import json
 import struct
 import sys
 from array import array
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 from .._decimal import decimal_int
 from .._exceptions import FormatError

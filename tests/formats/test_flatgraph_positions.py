@@ -31,8 +31,9 @@ test_flatgraph_write_identifier_with_leading_zero_takes_free_position:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from cpg2py._abc import Storage
 from cpg2py._formats._flatgraph_file import read_file

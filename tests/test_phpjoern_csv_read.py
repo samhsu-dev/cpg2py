@@ -21,8 +21,9 @@ test_load_storage_phpjoern_csv_matches_load_cpg_graph:
 from __future__ import annotations
 
 import shutil
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 

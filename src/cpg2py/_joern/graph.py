@@ -3,9 +3,8 @@ loader."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Callable
 
 from .._abc import GraphQuerier, Storage
 from .._formats import GraphFormat, JoernSchema

@@ -25,7 +25,8 @@ test_storage_change_after_last_item_raises_on_next_item:
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 

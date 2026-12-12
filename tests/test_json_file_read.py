@@ -17,8 +17,9 @@ test_load_storage_json_incoming_orders_named_edges_first:
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 

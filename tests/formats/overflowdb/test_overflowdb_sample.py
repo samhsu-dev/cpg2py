@@ -19,8 +19,9 @@ test_overflowdb_read_graph_selects_reader:
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from cpg2py._abc import Storage
 from cpg2py._formats import (

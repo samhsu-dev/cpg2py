@@ -33,7 +33,8 @@ byte, low bits first, with the high bit set when another byte follows.
 from __future__ import annotations
 
 import zlib
-from typing import Any, Iterator
+from collections.abc import Iterator
+from typing import Any
 
 from . import _lzf
 from ._decode import DecodeError

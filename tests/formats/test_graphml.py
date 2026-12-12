@@ -33,8 +33,9 @@ test_graphml_read_edge_with_two_properties_raises_format_error:
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 

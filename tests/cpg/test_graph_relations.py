@@ -26,7 +26,8 @@ test_cpg_graph_relation_removed_node_has_no_related_node:
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 

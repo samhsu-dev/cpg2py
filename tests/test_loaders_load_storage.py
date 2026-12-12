@@ -30,8 +30,9 @@ test_load_storage_export_folder_without_its_file_raises_os_error:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 

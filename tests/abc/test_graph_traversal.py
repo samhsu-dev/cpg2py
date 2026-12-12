@@ -28,7 +28,7 @@ test_graph_querier_negative_max_depth_raises_value_error_at_call:
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 import pytest
 

@@ -7,8 +7,9 @@ import os
 import struct
 import tempfile
 from array import array
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from .._abc.storage import EdgeId, Storage
 from . import _zstd

@@ -4,8 +4,8 @@ flatgraph writer."""
 from __future__ import annotations
 
 import enum
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError

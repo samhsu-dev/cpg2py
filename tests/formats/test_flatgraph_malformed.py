@@ -22,8 +22,9 @@ test_flatgraph_read_keeps_the_format_error_of_an_inner_step:
 from __future__ import annotations
 
 import struct
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 

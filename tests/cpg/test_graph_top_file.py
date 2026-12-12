@@ -34,7 +34,7 @@ test_cpg_graph_top_file_node_of_another_storage_raises_value_error:
 from __future__ import annotations
 
 import logging
-from typing import Callable
+from collections.abc import Callable
 
 import pytest
 

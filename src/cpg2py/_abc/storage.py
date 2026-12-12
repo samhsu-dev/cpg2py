@@ -5,17 +5,18 @@ from __future__ import annotations
 
 from bisect import bisect_right
 from collections.abc import Iterable, Iterator
-from typing import Any, Tuple, Union
+from typing import Any, Union
 
 from .._exceptions import EdgeNotFoundError, NodeNotFoundError
 from ._delta import DeltaProperties
 from ._edge_key import edge_key
 from .base import GraphBase, GraphBuilder
 
-EdgeId = Tuple[str, str, str, int]
+EdgeId = tuple[str, str, str, int]
 """Edge identifier: (source, target, edge type, edge key)."""
 
-_EdgeArg = Union[EdgeId, Tuple[str, str, str]]
+# Evaluated at import, where Python before 3.10 has no `X | Y` of types.
+_EdgeArg = Union[EdgeId, tuple[str, str, str]]
 
 
 def _edge_id(edge_id: _EdgeArg | tuple[Any, ...]) -> EdgeId:

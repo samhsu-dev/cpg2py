@@ -21,8 +21,9 @@ test_load_cpg_graph_refused_file_logs_nothing:
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 

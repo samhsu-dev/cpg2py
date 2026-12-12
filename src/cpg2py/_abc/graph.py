@@ -4,9 +4,9 @@ traversal."""
 from __future__ import annotations
 
 import abc
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from itertools import chain
-from typing import Callable, Generic, TypeVar
+from typing import Generic, TypeVar
 
 from .edge import EdgeQuerier
 from .node import NodeQuerier

@@ -22,8 +22,9 @@ test_flatgraph_write_multi_valued_count_zero_reads_as_list:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from cpg2py._abc import Storage
 from cpg2py._formats.schema import JoernSchema

@@ -31,8 +31,9 @@ test_flatgraph_read_save_json_load_write_keeps_incoming_entries:
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from cpg2py._abc import Storage
 from cpg2py._formats._flatgraph_file import INCOMING, OUTGOING, read_file

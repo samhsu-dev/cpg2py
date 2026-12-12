@@ -34,7 +34,7 @@ test_graph_querier_first_node_stops_at_first_accepted_node:
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 import pytest
 

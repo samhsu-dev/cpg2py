@@ -16,8 +16,9 @@ test_overflowdb_read_incoming_order:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from cpg2py._abc import Storage
 from cpg2py._formats.schema import JoernSchema

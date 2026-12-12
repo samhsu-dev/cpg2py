@@ -34,8 +34,9 @@ test_save_tsv_value_holding_itself_raises_type_error:
 from __future__ import annotations
 
 import csv
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 

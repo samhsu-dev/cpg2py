@@ -23,8 +23,9 @@ test_overflowdb_read_negative_count_or_trailing_value_raises_format_error:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 

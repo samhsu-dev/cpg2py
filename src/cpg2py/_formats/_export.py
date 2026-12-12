@@ -7,8 +7,8 @@ shares the edge property name, FileEdges.freeze and Malformed."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, Callable
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from typing import Any
 
 from .._abc.base import GraphBase, GraphBuilder
 from .._exceptions import FormatError

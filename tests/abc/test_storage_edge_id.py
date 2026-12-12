@@ -17,7 +17,8 @@ test_storage_edge_id_accepted_key_forms_name_the_edge:
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 
