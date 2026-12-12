@@ -176,7 +176,11 @@ class GraphBuilder:
         in_pos.extend(range(start, stop))
 
     def freeze(self) -> GraphBase:
-        """Create the GraphBase; the builder is not used afterwards.
+        """Create the GraphBase.
+
+        Precondition for the caller: no method of the builder is called
+        after freeze. The GraphBase shares the node lists of the
+        builder, and the builder does not check for a later call.
 
         Raises:
             ValueError: If a recorded edge key is held by an earlier

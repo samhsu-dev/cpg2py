@@ -377,12 +377,14 @@ class FlatgraphWriter:
     def write(self, path: Path) -> dict[str, str]:
         """Write the storage to path.
 
+        Precondition: the storage passes JoernSchema.check of the
+        writer's schema. The writer does not run the check, and for a
+        storage that fails it neither the file nor the raised error is
+        specified; save_flatgraph runs the check first.
+
         Returns:
             The map from each node identifier that changed to its new
             identifier.
-
-        The storage must pass JoernSchema.check of the writer's schema;
-        the writer does not check it again.
 
         Raises:
             OSError: If the file cannot be written; path stays
