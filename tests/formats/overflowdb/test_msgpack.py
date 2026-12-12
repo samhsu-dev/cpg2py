@@ -1,5 +1,5 @@
 """Tests of the MessagePack reader of OverflowDB records
-(cpg2py._formats._msgpack).
+(cpg2py._formats.overflowdb._msgpack).
 
 test_msgpack_value_decodes_each_type:
     Every MessagePack type that OverflowDB records may hold decodes to
@@ -20,8 +20,8 @@ from typing import Any
 
 import pytest
 
-from cpg2py._formats._decode import DecodeError
-from cpg2py._formats._msgpack import MAX_DEPTH, Unpacker
+from cpg2py._formats.overflowdb._decode import DecodeError
+from cpg2py._formats.overflowdb._msgpack import MAX_DEPTH, Unpacker
 
 
 def _nested(depth: int) -> Any:

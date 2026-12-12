@@ -1,5 +1,5 @@
 """Tests of the OverflowDB reader on the sample files
-(cpg2py._formats.overflowdb).
+(cpg2py._formats.overflowdb._reader).
 
 test_overflowdb_read_joern_sample:
     The Joern 2.0.448 file of the tiny sample whose AST pass failed

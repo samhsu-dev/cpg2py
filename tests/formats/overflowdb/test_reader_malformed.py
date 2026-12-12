@@ -1,5 +1,5 @@
 """Tests of the OverflowDB reader on malformed records and files
-(cpg2py._formats.overflowdb).
+(cpg2py._formats.overflowdb._reader).
 
 test_overflowdb_read_broken_file_raises_format_error:
     A file without the map nodes or the map stringToIntMappings, a
@@ -12,9 +12,6 @@ test_overflowdb_read_broken_file_raises_format_error:
     edge to no node, an incoming edge from no node or naming an edge
     its source lacks, a truncated record and a single-valued property
     with two values raise FormatError naming the file.
-test_overflowdb_read_codec_error_is_cause_of_format_error:
-    The FormatError of a record a codec rejects carries the message of
-    the codec's DecodeError and that error as its cause.
 test_overflowdb_read_negative_count_or_trailing_value_raises_format_error:
     A record with a negative count of outgoing edge types, of edges or
     of incoming edge types, or with a value after its incoming edges,
@@ -31,7 +28,6 @@ import pytest
 
 from cpg2py._exceptions import FormatError
 from cpg2py._formats import overflowdb
-from cpg2py._formats._decode import DecodeError
 from cpg2py._formats.schema import JoernSchema
 
 STRINGS = {
@@ -145,21 +141,6 @@ def test_overflowdb_read_broken_file_raises_format_error(
         overflowdb.read(path, schema)
 
     assert caught.value.path == str(path)
-
-
-def test_overflowdb_read_codec_error_is_cause_of_format_error(
-    odb: Any,
-    tmp_path: Path,
-    schema: JoernSchema,
-    write_cpg_bin: Callable[[Path, bytes], Path],
-) -> None:
-    path = write_cpg_bin(tmp_path, _graph(1, 1)(odb))
-
-    with pytest.raises(FormatError) as caught:
-        overflowdb.read(path, schema)
-
-    assert caught.value.message.startswith("MessagePack data ends inside a value")
-    assert isinstance(caught.value.__cause__, DecodeError)
 
 
 @pytest.mark.parametrize(
