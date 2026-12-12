@@ -1,20 +1,25 @@
 from __future__ import annotations
 
-import functools
 from collections.abc import Iterable
 from typing import Callable
 
-from .._abc import AbcGraphQuerier, Storage
+from .._abc import GraphQuerier, Storage
 from .._abc.graph import _always_true
-from .._exceptions import EdgeNotFoundError, NodeNotFoundError, TopFileNotFoundError
+from .._exceptions import TopFileNotFoundError
 from .._logger import get_logger
 from .edge import CpgEdge
 from .node import CpgNode
 
 logger = get_logger(__name__)
 
+_TOP_FILE_EDGE_TYPES = ("PARENT_OF", "ENTRY", "EXIT")
 
-class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
+
+def _leads_to_top_file(edge: CpgEdge) -> bool:
+    return edge.type in _TOP_FILE_EDGE_TYPES
+
+
+class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
     """Graph querier over the Object Property Graph (OPG) of ODgen/FAST.
 
     Every query returns CpgNode and CpgEdge instances.
@@ -25,171 +30,123 @@ class CpgGraph(AbcGraphQuerier[CpgNode, CpgEdge]):
 
     EdgeCondition = Callable[[CpgEdge], bool]
 
-    def __init__(self, target: Storage) -> None:
-        super().__init__(target)
+    def __init__(self, storage: Storage) -> None:
+        super().__init__(storage)
 
-    def node(self, whose_id_is: str) -> CpgNode:
-        """Return a node by its ID.
+    def node(self, node_id: str) -> CpgNode:
+        """Return a node by its identifier.
 
         Args:
-            whose_id_is: Node ID to look up
+            node_id: Node identifier to look up
 
         Returns:
-            Node instance if found
+            The node
 
         Raises:
-            NodeNotFoundError: If node is not found in the graph
+            NodeNotFoundError: If the node is absent
         """
-        try:
-            return CpgNode(self.storage, whose_id_is)
-        except NodeNotFoundError:
-            raise
-        except Exception as e:
-            logger.exception(
-                "Unexpected error while finding node with id %s", whose_id_is
-            )
-            raise NodeNotFoundError(whose_id_is) from e
+        return CpgNode(self.storage, node_id)
 
-    def edge(self, fid: str, tid: str, eid: str, key: int = 0) -> CpgEdge:
+    def edge(self, source: str, target: str, edge_type: str, key: int = 0) -> CpgEdge:
         """Return an edge by its source, target, edge type and edge key.
 
         Args:
-            fid: Source node ID
-            tid: Target node ID
-            eid: Edge type/ID
+            source: Source node identifier
+            target: Target node identifier
+            edge_type: Edge type
             key: Edge key
 
         Returns:
-            Edge instance if found
+            The edge
 
         Raises:
-            EdgeNotFoundError: If edge is not found in the graph
+            EdgeNotFoundError: If the edge is absent
         """
-        try:
-            return CpgEdge(self.storage, fid, tid, eid, key)
-        except EdgeNotFoundError:
-            raise
-        except Exception as e:
-            logger.exception(
-                "Unexpected error while finding edge from %s to %s, eid is %s,"
-                " key is %s",
-                fid,
-                tid,
-                eid,
-                key,
-            )
-            raise EdgeNotFoundError(fid, tid, str(eid), key=key) from e
+        return CpgEdge(self.storage, source, target, edge_type, key)
 
-    # B019: the cache keeps each graph alive in exchange for speed.
-    @functools.lru_cache  # noqa: B019
-    def topfile_node(self, of_nid: str) -> CpgNode:
-        """Find the top file node from the input node.
+    def top_file_node(self, node: CpgNode) -> CpgNode:
+        """Find the top file node of a node.
+
+        The depth-first search reads the storage at each call and keeps
+        no result between calls. It visits each node once.
 
         Args:
-            of_nid: Starting node ID
+            node: Node to start from
 
         Returns:
             Top file node
 
         Raises:
-            TopFileNotFoundError: If top file node cannot be found
-            NodeNotFoundError: If starting node is not found
+            NodeNotFoundError: If node is not in the storage
+            TopFileNotFoundError: If the search reaches no top file node
         """
-        of_node = self.node(of_nid)
-        if of_node.type == "File":
-            return of_node
-        if "TOPLEVEL_FILE" in of_node.flags:
-            return of_node
-        parents = self.prev(of_node, lambda e: e.type in ["PARENT_OF", "ENTRY", "EXIT"])
-        for pre in parents:
-            try:
-                top_file = self.topfile_node(pre.id)
-                return top_file
-            except TopFileNotFoundError:
+        visited: set[str] = set()
+        stack = [node]
+        while stack:
+            current = stack.pop()
+            if current.node_id in visited:
                 continue
-        logger.error("Cannot find top file node from node %s", of_nid)
-        raise TopFileNotFoundError(of_nid)
-
-    def succ(
-        self, of: CpgNode, who_satisifies: EdgeCondition = _always_true
-    ) -> Iterable[CpgNode]:
-        """Return successor nodes connected to the input node.
-
-        Args:
-            of: Source node
-            who_satisifies: Optional edge condition filter
-
-        Yields:
-            Successor nodes matching the condition
-        """
-        return super().succ(of, who_satisifies)
-
-    def prev(
-        self, of: CpgNode, who_satisifies: EdgeCondition = _always_true
-    ) -> Iterable[CpgNode]:
-        """Return predecessor nodes connected to the input node.
-
-        Args:
-            of: Target node
-            who_satisifies: Optional edge condition filter
-
-        Yields:
-            Predecessor nodes matching the condition
-        """
-        return super().prev(of, who_satisifies)
+            visited.add(current.node_id)
+            if current.type == "File" or "TOPLEVEL_FILE" in current.flags:
+                return current
+            above = list(self.predecessors(current, _leads_to_top_file))
+            # Reversed, so the first predecessor is searched first.
+            stack.extend(reversed(above))
+        logger.error("Cannot find top file node from node %s", node.node_id)
+        raise TopFileNotFoundError(node.node_id)
 
     def children(
-        self, of: CpgNode, extra: EdgeCondition = _always_true
+        self, node: CpgNode, where: EdgeCondition = _always_true
     ) -> Iterable[CpgNode]:
         """Return child nodes connected via PARENT_OF edges.
 
         Args:
-            of: Parent node
-            extra: Additional edge condition filter
+            node: Parent node
+            where: Additional edge condition filter
 
         Returns:
             Iterable of child nodes
         """
-        return self.succ(of, lambda e: extra(e) and (e.type == "PARENT_OF"))
+        return self.successors(node, lambda e: where(e) and e.type == "PARENT_OF")
 
-    def parent(
-        self, of: CpgNode, extra: EdgeCondition = _always_true
+    def parents(
+        self, node: CpgNode, where: EdgeCondition = _always_true
     ) -> Iterable[CpgNode]:
         """Return parent nodes connected via PARENT_OF edges.
 
         Args:
-            of: Child node
-            extra: Additional edge condition filter
+            node: Child node
+            where: Additional edge condition filter
 
         Returns:
             Iterable of parent nodes
         """
-        return self.prev(of, lambda e: extra(e) and (e.type == "PARENT_OF"))
+        return self.predecessors(node, lambda e: where(e) and e.type == "PARENT_OF")
 
-    def flow_to(
-        self, of: CpgNode, extra: EdgeCondition = _always_true
+    def flows_to(
+        self, node: CpgNode, where: EdgeCondition = _always_true
     ) -> Iterable[CpgNode]:
         """Return successor nodes connected via FLOWS_TO edges.
 
         Args:
-            of: Source node
-            extra: Additional edge condition filter
+            node: Node a value flows from
+            where: Additional edge condition filter
 
         Returns:
             Iterable of flow successor nodes
         """
-        return self.succ(of, lambda e: extra(e) and (e.type == "FLOWS_TO"))
+        return self.successors(node, lambda e: where(e) and e.type == "FLOWS_TO")
 
-    def flow_from(
-        self, of: CpgNode, extra: EdgeCondition = _always_true
+    def flows_from(
+        self, node: CpgNode, where: EdgeCondition = _always_true
     ) -> Iterable[CpgNode]:
         """Return predecessor nodes connected via FLOWS_TO edges.
 
         Args:
-            of: Target node
-            extra: Additional edge condition filter
+            node: Node a value flows to
+            where: Additional edge condition filter
 
         Returns:
             Iterable of flow predecessor nodes
         """
-        return self.prev(of, lambda e: extra(e) and (e.type == "FLOWS_TO"))
+        return self.predecessors(node, lambda e: where(e) and e.type == "FLOWS_TO")

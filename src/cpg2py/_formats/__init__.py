@@ -10,7 +10,7 @@ from typing import Callable
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
 from . import flatgraph, graphml, graphson, neo4jcsv, overflowdb
-from .schema import JoernSchema, PropertySpec, PropertyType, Quantity
+from .schema import JoernSchema, PropertyQuantity, PropertySpec, PropertyType
 
 _PROBE = 4096
 
@@ -20,11 +20,11 @@ class GraphFormat(str, enum.Enum):
 
     FLATGRAPH = "flatgraph"
     OVERFLOWDB = "overflowdb"
-    NEO4JCSV = "neo4jcsv"
+    NEO4J_CSV = "neo4jcsv"
     GRAPHML = "graphml"
     GRAPHSON = "graphson"
     JSON = "json"
-    PHPJOERN_CSV = "csv"
+    PHPJOERN_CSV = "phpjoern-csv"
 
 
 _Reader = Callable[[Path, JoernSchema], GraphBase]
@@ -32,7 +32,7 @@ _Reader = Callable[[Path, JoernSchema], GraphBase]
 _READERS: dict[GraphFormat, _Reader] = {
     GraphFormat.FLATGRAPH: flatgraph.read,
     GraphFormat.OVERFLOWDB: overflowdb.read,
-    GraphFormat.NEO4JCSV: neo4jcsv.read,
+    GraphFormat.NEO4J_CSV: neo4jcsv.read,
     GraphFormat.GRAPHML: graphml.read,
     GraphFormat.GRAPHSON: graphson.read,
 }
@@ -73,7 +73,7 @@ def _detect_folder(path: Path) -> GraphFormat:
     if (path / "nodes.csv").is_file() and (path / "rels.csv").is_file():
         return GraphFormat.PHPJOERN_CSV
     if any(path.glob("nodes_*_header.csv")):
-        return GraphFormat.NEO4JCSV
+        return GraphFormat.NEO4J_CSV
     found = [p for p in (path / "export.xml", path / "export.json") if p.is_file()]
     if len(found) == 1:
         return detect_format(found[0])
@@ -84,9 +84,9 @@ def read_graph(path: Path, fmt: GraphFormat | str, schema: JoernSchema) -> Graph
     """Run the reader of fmt, a GraphFormat or its value, on path.
 
     Raises:
-        FormatError: If fmt has no reader here (JSON and phpjoern CSV go
-            through Storage.load_json and cpg_graph), or the file breaks
-            the layout of its format.
+        FormatError: If fmt has no reader here (load_storage reads JSON
+            and the phpjoern CSV pair itself), or the file breaks the
+            layout of its format.
         ValueError: If fmt is a str that names no GraphFormat.
         OSError: If the file cannot be read.
     """
@@ -101,9 +101,9 @@ __all__ = [
     "FormatError",
     "GraphFormat",
     "JoernSchema",
+    "PropertyQuantity",
     "PropertySpec",
     "PropertyType",
-    "Quantity",
     "detect_format",
     "read_graph",
 ]

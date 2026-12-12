@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from .._abc import AbcNodeQuerier
+from .._abc import NodeQuerier
 
 
-class JoernNode(AbcNodeQuerier):
+class JoernNode(NodeQuerier):
     """Node of a Joern CPG with accessors for its Joern properties.
 
     Each accessor returns None when the node lacks its property key.

@@ -8,45 +8,46 @@ from .storage import EdgeId, Storage
 
 
 # B024: subclasses need not override any method, so none is abstract.
-class AbcEdgeQuerier(abc.ABC):  # noqa: B024
+class EdgeQuerier(abc.ABC):  # noqa: B024
     """Base class for edge property access, queries, and updates.
 
     Attributes:
-        edge_id: Identifier (from_nid, to_nid, edge_type, edge_key) of
-            the edge; the constructor checks that the storage holds it.
-        from_nid: Source node identifier.
-        to_nid: Target node identifier.
+        edge_id: Identifier (source_id, target_id, edge_type, edge_key)
+            of the edge; the constructor checks that the storage holds
+            it.
+        source_id: Source node identifier.
+        target_id: Target node identifier.
         edge_type: Edge type string.
         edge_key: Edge key that tells parallel edges of one source,
             target and edge type apart.
-        properties: Property dictionary of the edge, or None if absent.
+        properties: Property dictionary of the edge.
     """
 
     def __init__(
-        self, graph: Storage, f_nid: str, t_nid: str, e_type: str, key: int = 0
+        self, storage: Storage, source: str, target: str, edge_type: str, key: int = 0
     ) -> None:
         """Initialize edge querier and validates edge existence.
 
         Args:
-            graph: Storage instance containing the graph.
-            f_nid: Source node ID.
-            t_nid: Target node ID.
-            e_type: Edge type string.
+            storage: Storage that holds the edge.
+            source: Source node identifier.
+            target: Target node identifier.
+            edge_type: Edge type string.
             key: Edge key.
 
         Raises:
-            EdgeNotFoundError: If edge does not exist in the graph.
+            EdgeNotFoundError: If the storage holds no such edge.
         """
-        self.__graph: Storage = graph
-        self.__edge_id: EdgeId = (str(f_nid), str(t_nid), str(e_type), int(key))
-        if not graph.contains_edge(self.__edge_id):
-            raise EdgeNotFoundError(*self.__edge_id[:3], key=self.__edge_id[3])
+        self.__storage: Storage = storage
+        self.__edge_id: EdgeId = (str(source), str(target), str(edge_type), int(key))
+        if not storage.contains_edge(self.__edge_id):
+            raise EdgeNotFoundError(*self.__edge_id)
 
     @property
     def edge_id(self) -> EdgeId:
         """Return the edge identifier.
 
-        The identifier is (from_nid, to_nid, edge_type, edge_key).
+        The identifier is (source_id, target_id, edge_type, edge_key).
         """
         return self.__edge_id
 
@@ -56,12 +57,12 @@ class AbcEdgeQuerier(abc.ABC):  # noqa: B024
         return self.__edge_id[3]
 
     @property
-    def from_nid(self) -> str:
+    def source_id(self) -> str:
         """Return the source node identifier."""
         return self.__edge_id[0]
 
     @property
-    def to_nid(self) -> str:
+    def target_id(self) -> str:
         """Return the target node identifier."""
         return self.__edge_id[1]
 
@@ -71,44 +72,62 @@ class AbcEdgeQuerier(abc.ABC):  # noqa: B024
         return self.__edge_id[2]
 
     @property
-    def properties(self) -> dict[str, Any] | None:
-        """Return the edge property dictionary, or None if absent."""
-        return self.__graph.get_edge_props(self.__edge_id)
+    def properties(self) -> dict[str, Any]:
+        """Return a copy of the edge property dictionary.
 
-    def get_property(self, *prop_names: str) -> Any | None:
-        """Return the first non-None value of the given property names.
+        Raises:
+            EdgeNotFoundError: If the edge was removed.
+        """
+        return self.__storage.edge_properties(self.__edge_id)
+
+    def get_property(self, name: str) -> Any | None:
+        """Return the value of one property.
 
         Args:
-            prop_names: Property name alternatives to try.
+            name: Property key.
 
         Returns:
-            First found value, or None if none found.
-        """
-        prop_values = (
-            self.__graph.get_edge_prop(self.__edge_id, p_name) for p_name in prop_names
-        )
-        return next((value for value in prop_values if value is not None), None)
+            The value, or None when the edge lacks the key.
 
-    def set_property(self, key: str, value: Any) -> bool:
+        Raises:
+            EdgeNotFoundError: If the edge was removed.
+        """
+        return self.__storage.edge_property(self.__edge_id, name)
+
+    def first_property(self, *names: str) -> Any | None:
+        """Return the first non-None value of the given property keys.
+
+        Args:
+            names: Property keys to try in order.
+
+        Returns:
+            First value that is not None, or None when no key gives one.
+
+        Raises:
+            EdgeNotFoundError: If the edge was removed.
+        """
+        values = (self.get_property(name) for name in names)
+        return next((value for value in values if value is not None), None)
+
+    def set_property(self, name: str, value: Any) -> None:
         """Set single edge property value.
 
         Args:
-            key: Property key.
+            name: Property key.
             value: Property value.
 
-        Returns:
-            True if property was set, False if edge does not exist.
+        Raises:
+            EdgeNotFoundError: If the edge was removed.
         """
-        return self.__graph.set_edge_prop(self.__edge_id, key, value)
+        self.__storage.set_edge_property(self.__edge_id, name, value)
 
-    def set_properties(self, props: dict[str, Any]) -> bool:
+    def set_properties(self, properties: dict[str, Any]) -> None:
         """Update multiple edge properties at once.
 
         Args:
-            props: Dictionary of property key-value pairs.
+            properties: Dictionary of property key-value pairs.
 
-        Returns:
-            True if the properties were updated, False if the edge
-            does not exist.
+        Raises:
+            EdgeNotFoundError: If the edge was removed.
         """
-        return self.__graph.set_edge_props(self.__edge_id, props)
+        self.__storage.set_edge_properties(self.__edge_id, properties)

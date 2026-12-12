@@ -1,18 +1,17 @@
 from __future__ import annotations
 
 import abc
-from collections import deque
 from collections.abc import Iterable
 from typing import Callable, Generic, TypeVar
 
-from .edge import AbcEdgeQuerier
-from .node import AbcNodeQuerier
+from .edge import EdgeQuerier
+from .node import NodeQuerier
 from .storage import Storage
 
 # Invariant type variables of the concrete node and edge classes; as
 # Generic parameters they let type checkers infer them at call sites.
-_GenericNode = TypeVar("_GenericNode", bound=AbcNodeQuerier)
-_GenericEdge = TypeVar("_GenericEdge", bound=AbcEdgeQuerier)
+_GenericNode = TypeVar("_GenericNode", bound=NodeQuerier)
+_GenericEdge = TypeVar("_GenericEdge", bound=EdgeQuerier)
 _NodeCondition = Callable[[_GenericNode], bool]
 _EdgeCondition = Callable[[_GenericEdge], bool]
 
@@ -22,14 +21,14 @@ def _always_true(_: object) -> bool:
     return True
 
 
-class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
+class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
     """Base class for node and edge queries and graph traversal.
 
     The class is generic in its node and edge types; a concrete
     implementation names them, and every query returns those types:
 
     Example:
-        class MyGraph(AbcGraphQuerier[MyNode, MyEdge]):
+        class MyGraph(GraphQuerier[MyNode, MyEdge]):
             ...
 
     Type Parameters:
@@ -48,15 +47,13 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
     NodeCondition = _NodeCondition
     EdgeCondition = _EdgeCondition
 
-    def __init__(self, target: Storage, maxdepth: int = -1) -> None:
+    def __init__(self, storage: Storage) -> None:
         """Initialize a graph querier.
 
         Args:
-            target: Storage instance containing the graph
-            maxdepth: Maximum traversal depth, or -1 for no limit
+            storage: Storage instance containing the graph
         """
-        self.__graph: Storage = target
-        self.__maxdepth: int = maxdepth
+        self.__graph: Storage = storage
 
     @property
     def storage(self) -> Storage:
@@ -68,186 +65,204 @@ class AbcGraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         return self.__graph
 
     @abc.abstractmethod
-    def node(self, whose_id_is: str) -> _GenericNode | None:
-        """Return a node by its ID.
+    def node(self, node_id: str) -> _GenericNode:
+        """Return a node by its identifier.
 
         Args:
-            whose_id_is: Node ID to look up
+            node_id: Node identifier to look up
 
         Returns:
-            Node instance if found, None otherwise
+            The node querier
+
+        Raises:
+            NodeNotFoundError: If the node is absent
         """
         raise NotImplementedError
 
     @abc.abstractmethod
-    def edge(self, fid: str, tid: str, eid: str, key: int = 0) -> _GenericEdge | None:
+    def edge(
+        self, source: str, target: str, edge_type: str, key: int = 0
+    ) -> _GenericEdge:
         """Return an edge by its source, target, edge type and edge key.
 
         Args:
-            fid: Source node ID
-            tid: Target node ID
-            eid: Edge type/ID
+            source: Source node identifier
+            target: Target node identifier
+            edge_type: Edge type
             key: Edge key
 
         Returns:
-            Edge instance if found, None otherwise
+            The edge querier
+
+        Raises:
+            EdgeNotFoundError: If the edge is absent
         """
         raise NotImplementedError
 
     def nodes(
         self,
-        who_satisifies: _NodeCondition[_GenericNode] = _always_true,
+        where: _NodeCondition[_GenericNode] = _always_true,
     ) -> Iterable[_GenericNode]:
         """Return all nodes matching the condition.
 
         Args:
-            who_satisifies: Node condition filter
+            where: Node condition filter
 
         Yields:
             Nodes matching the condition
         """
-        for nid in self.__graph.get_nodes():
-            cur_node = self.node(whose_id_is=nid)
-            if cur_node and who_satisifies(cur_node):
-                yield cur_node
+        for node_id in self.__graph.nodes():
+            node = self.node(node_id)
+            if where(node):
+                yield node
 
     def first_node(
         self,
-        who_satisifies: _NodeCondition[_GenericNode] = _always_true,
+        where: _NodeCondition[_GenericNode] = _always_true,
     ) -> _GenericNode | None:
         """Return the first node matching the condition.
 
         Args:
-            who_satisifies: Node condition filter
+            where: Node condition filter
 
         Returns:
             First matching node, or None if no match
         """
-        return next(iter(self.nodes(who_satisifies)), None)
+        return next(iter(self.nodes(where)), None)
 
     def edges(
         self,
-        who_satisifies: _EdgeCondition[_GenericEdge] = _always_true,
+        where: _EdgeCondition[_GenericEdge] = _always_true,
     ) -> Iterable[_GenericEdge]:
         """Return all edges matching the condition.
 
         Args:
-            who_satisifies: Edge condition filter
+            where: Edge condition filter
 
         Yields:
             Edges matching the condition
         """
-        for from_id, to_id, edge_type, key in self.__graph.get_edges():
-            cur_edge = self.edge(from_id, to_id, edge_type, key)
-            if cur_edge and who_satisifies(cur_edge):
-                yield cur_edge
+        for source, target, edge_type, key in self.__graph.edges():
+            edge = self.edge(source, target, edge_type, key)
+            if where(edge):
+                yield edge
 
-    def succ(
+    def successors(
         self,
-        of: _GenericNode,
-        who_satisifies: _EdgeCondition[_GenericEdge] = _always_true,
+        node: _GenericNode,
+        where: _EdgeCondition[_GenericEdge] = _always_true,
     ) -> Iterable[_GenericNode]:
-        """Return successor nodes connected to the input node.
+        """Return the targets of the outgoing edges of node.
 
         Args:
-            of: Source node
-            who_satisifies: Edge condition filter
+            node: Node whose outgoing edges are followed
+            where: Edge condition filter
 
         Yields:
-            Successor nodes matching the condition
+            The target of each edge the condition accepts
         """
-        for src, dst, edge_type, key in self.__graph.out_edges(of.node_id):
-            edge = self.edge(src, dst, edge_type, key)
-            if edge and who_satisifies(edge):
-                node = self.node(whose_id_is=dst)
-                if node:
-                    yield node
+        for source, target, edge_type, key in self.__graph.out_edges(node.node_id):
+            if where(self.edge(source, target, edge_type, key)):
+                yield self.node(target)
 
-    def prev(
+    def predecessors(
         self,
-        of: _GenericNode,
-        who_satisifies: _EdgeCondition[_GenericEdge] = _always_true,
+        node: _GenericNode,
+        where: _EdgeCondition[_GenericEdge] = _always_true,
     ) -> Iterable[_GenericNode]:
-        """Return predecessor nodes connected to the input node.
+        """Return the sources of the incoming edges of node.
 
         Args:
-            of: Target node
-            who_satisifies: Edge condition filter
+            node: Node whose incoming edges are followed
+            where: Edge condition filter
 
         Yields:
-            Predecessor nodes matching the condition
+            The source of each edge the condition accepts
         """
-        for src, dst, edge_type, key in self.__graph.in_edges(of.node_id):
-            edge = self.edge(src, dst, edge_type, key)
-            if edge and who_satisifies(edge):
-                node = self.node(whose_id_is=src)
-                if node:
-                    yield node
+        for source, target, edge_type, key in self.__graph.in_edges(node.node_id):
+            if where(self.edge(source, target, edge_type, key)):
+                yield self.node(source)
 
     def __bfs_search(
         self,
         root: _GenericNode,
-        condition: _EdgeCondition[_GenericEdge],
+        where: _EdgeCondition[_GenericEdge],
+        max_depth: int | None,
         reverse: bool,
     ) -> Iterable[_GenericNode]:
         """Return the nodes reachable from root in BFS order, not root.
 
         Args:
             root: Starting node
-            condition: Edge condition filter
+            where: Edge condition filter
+            max_depth: Largest distance from root, or None for no limit
             reverse: If True, traverse backwards
 
         Yields:
             Nodes in BFS order (excluding root)
         """
-        if root is None:
-            return
-        visited_nids: list[str] = []
-        nodes_queue: deque[_GenericNode | None] = deque([root, None])
-        depth = self.__maxdepth
-        while depth != 0 and len(nodes_queue) > 1:
-            cur_node = nodes_queue.popleft()
-            if cur_node is None:
-                nodes_queue.append(None)
-                depth -= 1
-            elif cur_node.node_id not in visited_nids:
-                visited_nids.append(cur_node.node_id)
-                if not reverse:
-                    n_nodes = self.succ(cur_node, condition)
-                else:
-                    n_nodes = self.prev(cur_node, condition)
-                nodes_queue.extend(n_nodes)
-                if root.node_id != cur_node.node_id:
-                    yield cur_node
+        step = self.predecessors if reverse else self.successors
+        seen = {root.node_id}
+        level = [root]
+        depth = 0
+        while level and (max_depth is None or depth < max_depth):
+            depth += 1
+            next_level: list[_GenericNode] = []
+            for current in level:
+                for neighbour in step(current, where):
+                    if neighbour.node_id not in seen:
+                        seen.add(neighbour.node_id)
+                        next_level.append(neighbour)
+                        yield neighbour
+            level = next_level
 
     def descendants(
         self,
-        src: _GenericNode,
-        condition: _EdgeCondition[_GenericEdge] = _always_true,
+        node: _GenericNode,
+        where: _EdgeCondition[_GenericEdge] = _always_true,
+        max_depth: int | None = None,
     ) -> Iterable[_GenericNode]:
-        """Return the descendants of src in BFS order, src excluded.
+        """Return the descendants of node in BFS order, node excluded.
 
         Args:
-            src: Source node
-            condition: Edge condition filter
+            node: Node to start from
+            where: Edge condition filter
+            max_depth: Largest distance from node, counted in edges, or
+                None for no limit
 
-        Yields:
+        Returns:
             Descendant nodes in BFS order
+
+        Raises:
+            ValueError: If max_depth is negative
         """
-        return self.__bfs_search(src, condition, reverse=False)
+        _check_max_depth(max_depth)
+        return self.__bfs_search(node, where, max_depth, reverse=False)
 
     def ancestors(
         self,
-        src: _GenericNode,
-        condition: _EdgeCondition[_GenericEdge] = _always_true,
+        node: _GenericNode,
+        where: _EdgeCondition[_GenericEdge] = _always_true,
+        max_depth: int | None = None,
     ) -> Iterable[_GenericNode]:
-        """Return the ancestors of src in BFS order, src excluded.
+        """Return the ancestors of node in BFS order, node excluded.
 
         Args:
-            src: Source node
-            condition: Edge condition filter
+            node: Node to start from
+            where: Edge condition filter
+            max_depth: Largest distance from node, counted in edges, or
+                None for no limit
 
-        Yields:
+        Returns:
             Ancestor nodes in BFS order
+
+        Raises:
+            ValueError: If max_depth is negative
         """
-        return self.__bfs_search(src, condition, reverse=True)
+        _check_max_depth(max_depth)
+        return self.__bfs_search(node, where, max_depth, reverse=True)
+
+
+def _check_max_depth(max_depth: int | None) -> None:
+    if max_depth is not None and max_depth < 0:
+        raise ValueError(f"max_depth must be None or at least 0, not {max_depth}")

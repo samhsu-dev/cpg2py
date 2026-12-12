@@ -1,8 +1,8 @@
 """Tests of the Joern graph querier (cpg2py._joern.graph).
 
-test_joern_graph_detects_format_or_takes_it:
-    joern_graph reads the flatgraph sample by detection, by a format
-    name and by a GraphFormat into the same JoernGraph.
+test_load_joern_graph_detects_format_or_takes_it:
+    load_joern_graph reads the flatgraph sample by detection, by a
+    format name and by a GraphFormat into the same JoernGraph.
 test_node_and_edge_absent_raise_not_found:
     node and edge raise NodeNotFoundError and EdgeNotFoundError for an
     absent element.
@@ -29,6 +29,17 @@ test_add_call_edge_wrong_label_raises_value_error:
 test_save_writes_flatgraph_that_reads_back:
     save writes a flatgraph file that keeps an added CALL edge and
     returns the map of changed node identifiers, empty here.
+test_load_joern_graph_reads_with_schema_and_keeps_it:
+    The schema argument names the edge property of the file that is
+    read, and the JoernGraph holds that schema.
+test_joern_graph_without_schema_holds_bundled_schema:
+    A JoernGraph created without a schema holds the bundled one.
+test_joern_graph_positional_schema_raises_type_error:
+    The schema is a keyword argument; a second positional argument
+    raises TypeError.
+test_save_checks_with_held_schema:
+    save checks the storage against the schema the JoernGraph holds:
+    a schema without the label FILE raises SchemaError, writes nothing.
 """
 
 from __future__ import annotations
@@ -43,8 +54,11 @@ from cpg2py import (
     JoernEdge,
     JoernGraph,
     JoernNode,
+    JoernSchema,
     NodeNotFoundError,
-    joern_graph,
+    SchemaError,
+    Storage,
+    load_joern_graph,
 )
 
 GREET_CALL = "30064771083"
@@ -56,10 +70,10 @@ FILE_NODE_LABEL = "FILE"
 
 
 @pytest.mark.parametrize("fmt", [None, "flatgraph", GraphFormat.FLATGRAPH])
-def test_joern_graph_detects_format_or_takes_it(
+def test_load_joern_graph_detects_format_or_takes_it(
     tiny_fg: Path, fmt: GraphFormat | str | None
 ) -> None:
-    graph = joern_graph(str(tiny_fg), fmt)
+    graph = load_joern_graph(str(tiny_fg), fmt)
 
     assert isinstance(graph, JoernGraph)
     assert graph.storage.node_count() == 193
@@ -76,8 +90,8 @@ def test_node_and_edge_absent_raise_not_found(tiny: JoernGraph) -> None:
 
 
 def test_nodes_by_label_yields_label_in_storage_order(tiny: JoernGraph) -> None:
-    order = list(tiny.storage.get_nodes())
-    expected = [n for n in order if tiny.storage.get_node_prop(n, "label") == "FILE"]
+    order = list(tiny.storage.nodes())
+    expected = [n for n in order if tiny.storage.node_property(n, "label") == "FILE"]
 
     found = [n.node_id for n in tiny.nodes_by_label(FILE_NODE_LABEL)]
 
@@ -135,7 +149,7 @@ def test_add_call_edge_existing_edge_adds_nothing(tiny: JoernGraph) -> None:
     )
     assert tiny.storage.edge_count() == before
 
-    tiny.storage.add_edge((GREET_CALL, GREET_METHOD, "CALL", 1))
+    tiny.storage.add_edge(GREET_CALL, GREET_METHOD, "CALL", 1)
     tiny.storage.remove_edge((GREET_CALL, GREET_METHOD, "CALL", 0))
     kept = tiny.storage.edge_count()
 
@@ -166,9 +180,61 @@ def test_save_writes_flatgraph_that_reads_back(
     out = tmp_path / "cpg.bin"
 
     changed = tiny.save(out)
-    again = joern_graph(out)
+    again = load_joern_graph(out)
 
     assert changed == {}
     assert again.storage.edge_count() == tiny.storage.edge_count()
     callees = [m.node_id for m in again.callees(again.node(GREET_CALL))]
     assert sorted(callees) == sorted([GREET_METHOD, RUN_METHOD])
+
+
+def _schema_without(node_label: str = "", edge_type: str = "") -> JoernSchema:
+    """The bundled schema without one node label or one edge type."""
+    bundled = JoernSchema.bundled()
+    return JoernSchema(
+        bundled.version,
+        {
+            label: bundled.properties(label)
+            for label in bundled.node_labels
+            if label != node_label
+        },
+        {
+            etype: bundled.edge_property(etype)
+            for etype in bundled.edge_types
+            if etype != edge_type
+        },
+        {},
+    )
+
+
+def test_load_joern_graph_reads_with_schema_and_keeps_it(tiny_fg: Path) -> None:
+    schema = _schema_without(edge_type="REACHING_DEF")
+
+    graph = load_joern_graph(tiny_fg, schema=schema)
+
+    edge = graph.edge("30064771072", "124554051584", "REACHING_DEF")
+    assert list(edge.properties) == ["PROPERTY"]
+    assert graph.schema is schema
+
+
+def test_joern_graph_without_schema_holds_bundled_schema() -> None:
+    graph = JoernGraph(Storage())
+
+    assert graph.schema.version == JoernSchema.bundled().version
+    assert graph.schema.node_labels == JoernSchema.bundled().node_labels
+
+
+def test_joern_graph_positional_schema_raises_type_error() -> None:
+    with pytest.raises(TypeError):
+        JoernGraph(Storage(), JoernSchema.bundled())  # type: ignore[misc]
+
+
+def test_save_checks_with_held_schema(tiny: JoernGraph, tmp_path: Path) -> None:
+    schema = _schema_without(node_label=FILE_NODE_LABEL)
+    graph = JoernGraph(tiny.storage, schema=schema)
+    out = tmp_path / "cpg.bin"
+
+    with pytest.raises(SchemaError):
+        graph.save(out)
+
+    assert not out.exists()

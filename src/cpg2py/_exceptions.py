@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 
-class CPGError(Exception):
+class CpgError(Exception):
     """Base class of every cpg2py exception."""
 
 
-class NodeNotFoundError(CPGError):
+class NodeNotFoundError(CpgError):
     """Raised when a node identifier does not exist in storage.
 
     Attributes:
@@ -21,37 +21,37 @@ class NodeNotFoundError(CPGError):
         super().__init__(message)
 
 
-class EdgeNotFoundError(CPGError):
+class EdgeNotFoundError(CpgError):
     """Raised when an edge identifier does not exist in storage.
 
     Attributes:
-        from_id: Source node identifier of the missing edge.
-        to_id: Target node identifier of the missing edge.
+        source: Source node identifier of the missing edge.
+        target: Target node identifier of the missing edge.
         edge_type: Type of the missing edge.
         key: Edge key of the missing edge.
     """
 
     def __init__(
         self,
-        from_id: str,
-        to_id: str,
+        source: str,
+        target: str,
         edge_type: str,
-        message: str | None = None,
         key: int = 0,
+        message: str | None = None,
     ) -> None:
-        self.from_id = from_id
-        self.to_id = to_id
+        self.source = source
+        self.target = target
         self.edge_type = edge_type
         self.key = key
         if message is None:
             message = (
-                f"Edge from '{from_id}' to '{to_id}' with type '{edge_type}' "
+                f"Edge from '{source}' to '{target}' with type '{edge_type}' "
                 f"and key {key} not found in graph"
             )
         super().__init__(message)
 
 
-class FormatError(CPGError):
+class FormatError(CpgError):
     """Raised when a path matches no graph file format, or a file breaks
     the layout of its format.
 
@@ -66,7 +66,7 @@ class FormatError(CPGError):
         super().__init__(f"{path}: {message}")
 
 
-class SchemaError(CPGError):
+class SchemaError(CpgError):
     """Raised when a storage fails the Joern schema check, or a schema
     file is malformed.
 
@@ -79,7 +79,7 @@ class SchemaError(CPGError):
         super().__init__("; ".join(problems))
 
 
-class TopFileNotFoundError(CPGError):
+class TopFileNotFoundError(CpgError):
     """Raised when no file node is found above a node.
 
     Attributes:

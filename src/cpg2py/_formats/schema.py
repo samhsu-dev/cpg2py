@@ -24,7 +24,7 @@ class PropertyType(str, enum.Enum):
     REF = "ref"
 
 
-class Quantity(str, enum.Enum):
+class PropertyQuantity(str, enum.Enum):
     """How many values a Joern node property holds."""
 
     ONE = "one"
@@ -37,7 +37,7 @@ class PropertySpec:
     """The type and quantity of one property of one node label."""
 
     type: PropertyType
-    quantity: Quantity
+    quantity: PropertyQuantity
 
 
 class JoernSchema:
@@ -91,7 +91,7 @@ class JoernSchema:
             nodes = {
                 label: {
                     name: PropertySpec(
-                        PropertyType(spec["type"]), Quantity(spec["quantity"])
+                        PropertyType(spec["type"]), PropertyQuantity(spec["quantity"])
                     )
                     for name, spec in props.items()
                 }
@@ -124,9 +124,9 @@ class JoernSchema:
         """Return the specs of every property of label."""
         return self.__nodes.get(label, {})
 
-    def edge_property(self, etype: str) -> str | None:
-        """Return the edge property name of etype, or None."""
-        return self.__edges.get(etype)
+    def edge_property(self, edge_type: str) -> str | None:
+        """Return the edge property name of edge_type, or None."""
+        return self.__edges.get(edge_type)
 
     def default(self, name: str) -> Any:
         """Return the default of property name, or None."""
@@ -140,11 +140,11 @@ class JoernSchema:
                 each with its node identifier or edge identifier.
         """
         problems: list[str] = []
-        for nid in storage.get_nodes():
+        for nid in storage.nodes():
             problems.extend(self.__node_problems(storage, nid))
             if len(problems) >= limit:
                 raise SchemaError(problems[:limit])
-        for eid in storage.get_edges():
+        for eid in storage.edges():
             problems.extend(self.__edge_problems(storage, eid))
             if len(problems) >= limit:
                 raise SchemaError(problems[:limit])
@@ -152,7 +152,7 @@ class JoernSchema:
             raise SchemaError(problems)
 
     def __node_problems(self, storage: Storage, nid: str) -> list[str]:
-        props = storage.get_node_props(nid) or {}
+        props = storage.node_properties(nid)
         label = props.get("label")
         if label is None:
             return [f"node '{nid}': no label property"]
@@ -182,7 +182,7 @@ class JoernSchema:
         expected = self.__edges[etype]
         allowed = f"'{expected}'" if expected is not None else "none"
         problems = []
-        for name, value in (storage.get_edge_props(eid) or {}).items():
+        for name, value in storage.edge_properties(eid).items():
             if name != expected:
                 problems.append(
                     f"edge {eid}: edge property '{name}' is not the edge"
@@ -219,7 +219,7 @@ def _value_problem(storage: Storage, spec: PropertySpec, value: Any) -> str | No
         expected = "node identifier of the storage"
     elif spec.type is PropertyType.INT:
         expected = "int of 32 bits"
-    if spec.quantity is Quantity.MULTI:
+    if spec.quantity is PropertyQuantity.MULTI:
         if not isinstance(value, list):
             return f"must be a list of {expected}, got {value!r}"
         for item in value:

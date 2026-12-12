@@ -98,8 +98,8 @@ def test_overflowdb_read_joern_sample(
 ) -> None:
     storage = _storage(tiny_odb_partial, schema)
 
-    nodes = {n: storage.get_node_props(n) for n in storage.get_nodes()}
-    edges = {e: storage.get_edge_props(e) for e in storage.get_edges()}
+    nodes = {n: storage.node_properties(n) for n in storage.nodes()}
+    edges = {e: storage.edge_properties(e) for e in storage.edges()}
 
     assert nodes == {
         "1": {
@@ -138,17 +138,17 @@ def test_overflowdb_read_joern_sample(
 
 
 def _labels(storage: Storage) -> Counter[Any]:
-    return Counter(storage.get_node_prop(n, "label") for n in storage.get_nodes())
+    return Counter(storage.node_property(n, "label") for n in storage.nodes())
 
 
 def _edge_types(storage: Storage) -> Counter[str]:
-    return Counter(etype for _, _, etype, _ in storage.get_edges())
+    return Counter(etype for _, _, etype, _ in storage.edges())
 
 
 def _values(storage: Storage, key: str) -> Counter[Any]:
     return Counter(
-        (storage.get_node_prop(n, "label"), storage.get_node_prop(n, key))
-        for n in storage.get_nodes()
+        (storage.node_property(n, "label"), storage.node_property(n, key))
+        for n in storage.nodes()
     )
 
 
@@ -235,7 +235,7 @@ def test_overflowdb_read_graph_selects_reader(
 ) -> None:
     assert detect_format(tiny_odb_partial) is GraphFormat.OVERFLOWDB
     storage = Storage(read_graph(tiny_odb_partial, GraphFormat.OVERFLOWDB, schema))
-    assert len(list(storage.get_nodes())) == 5
+    assert len(list(storage.nodes())) == 5
 
 
 def _write(tmp_path: Path, data: bytes) -> Path:
@@ -306,7 +306,7 @@ def test_overflowdb_read_values_and_edges(
 
     storage = _storage(path, schema)
 
-    assert storage.get_node_props("10") == {
+    assert storage.node_properties("10") == {
         **CALL_DEFAULTS,
         "label": "CALL",
         "NAME": "f",
@@ -321,13 +321,13 @@ def test_overflowdb_read_values_and_edges(
         "X_LIST": [1, 2],
         "X_ONE": "only",
     }
-    assert storage.get_node_props("11") == {
+    assert storage.node_properties("11") == {
         **CALL_DEFAULTS,
         "label": "CALL",
         "NAME": "g",
         "DYNAMIC_TYPE_HINT_FULL_NAME": [],
     }
-    assert {e: storage.get_edge_props(e) for e in storage.get_edges()} == {
+    assert {e: storage.edge_properties(e) for e in storage.edges()} == {
         ("10", "11", "REACHING_DEF", 0): {"VARIABLE": "$x"},
         ("10", "11", "REACHING_DEF", 1): {"VARIABLE": "$y"},
         ("10", "11", "AST", 0): {},

@@ -5,14 +5,14 @@ The [base layer](glossary-graph.md#base-layer) of a [storage](glossary-graph.md#
 ## Design Overview
 
 - **Classes**: `GraphBase`, `GraphBuilder`
-- **Relationships**: `GraphBuilder` creates a `GraphBase`; `Storage` contains one `GraphBase`; every reader of [design-formats.md](design-formats.md) and `Storage.load_json` fill a `GraphBuilder`.
+- **Relationships**: `GraphBuilder` creates a `GraphBase`; `Storage` contains one `GraphBase`; every reader of [design-formats.md](design-formats.md) fills a `GraphBuilder`.
 - **Abstract**: none
 - **Exceptions**: `GraphBuilder.add_edge` and `GraphBuilder.add_in_edges` raise `KeyError`; `GraphBuilder.freeze` raises `ValueError`.
 - **Dependency roles**: Data holders: `GraphBase`. Builder: `GraphBuilder`.
 
 Module layout: `src/cpg2py/_abc/base.py` holds `GraphBase` and `GraphBuilder`.
 
-## Class Specifications
+## Class / Type Specifications
 
 ### GraphBase
 

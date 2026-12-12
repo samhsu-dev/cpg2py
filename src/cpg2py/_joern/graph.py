@@ -4,9 +4,9 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Callable
 
-from .._abc import AbcGraphQuerier, Storage
-from .._formats import GraphFormat
-from .._loaders import save_flatgraph, storage_from_file
+from .._abc import GraphQuerier, Storage
+from .._formats import GraphFormat, JoernSchema
+from .._loaders import load_storage, save_flatgraph
 from .edge import JoernEdge
 from .node import JoernNode
 
@@ -18,7 +18,7 @@ def _is_call_edge(edge: JoernEdge) -> bool:
     return edge.edge_type == _CALL
 
 
-class JoernGraph(AbcGraphQuerier[JoernNode, JoernEdge]):
+class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
     """Graph querier over a CPG read from a Joern graph file format.
 
     Selects nodes by node label, follows and adds CALL edges, and saves
@@ -31,24 +31,32 @@ class JoernGraph(AbcGraphQuerier[JoernNode, JoernEdge]):
 
     EdgeCondition = Callable[[JoernEdge], bool]
 
-    def __init__(self, target: Storage) -> None:
-        super().__init__(target)
+    def __init__(self, storage: Storage, *, schema: JoernSchema | None = None) -> None:
+        """Initialize over storage with the Joern schema that save
+        checks and writes with; None takes the bundled schema."""
+        super().__init__(storage)
+        self.__schema = schema or JoernSchema.bundled()
 
-    def node(self, whose_id_is: str) -> JoernNode:
+    @property
+    def schema(self) -> JoernSchema:
+        """The Joern schema this graph querier was created with."""
+        return self.__schema
+
+    def node(self, node_id: str) -> JoernNode:
         """Return a node by its identifier.
 
         Raises:
             NodeNotFoundError: If the node is absent.
         """
-        return JoernNode(self.storage, whose_id_is)
+        return JoernNode(self.storage, node_id)
 
-    def edge(self, fid: str, tid: str, eid: str, key: int = 0) -> JoernEdge:
+    def edge(self, source: str, target: str, edge_type: str, key: int = 0) -> JoernEdge:
         """Return an edge by its source, target, edge type and edge key.
 
         Raises:
             EdgeNotFoundError: If the edge is absent.
         """
-        return JoernEdge(self.storage, fid, tid, eid, key)
+        return JoernEdge(self.storage, source, target, edge_type, key)
 
     def nodes_by_label(self, label: str) -> Iterable[JoernNode]:
         """Return the nodes of a node label in storage order."""
@@ -64,11 +72,11 @@ class JoernGraph(AbcGraphQuerier[JoernNode, JoernEdge]):
 
     def callees(self, call: JoernNode) -> Iterable[JoernNode]:
         """Return the METHOD nodes the call site may invoke."""
-        return self.succ(call, _is_call_edge)
+        return self.successors(call, _is_call_edge)
 
     def callers(self, method: JoernNode) -> Iterable[JoernNode]:
         """Return the CALL nodes that may invoke the method."""
-        return self.prev(method, _is_call_edge)
+        return self.predecessors(method, _is_call_edge)
 
     def add_call_edge(self, call: JoernNode, method: JoernNode) -> JoernEdge:
         """Add the CALL edge from a call site to a method.
@@ -95,11 +103,12 @@ class JoernGraph(AbcGraphQuerier[JoernNode, JoernEdge]):
         for src, dst, etype, key in self.storage.out_edges(call.node_id):
             if dst == method.node_id and etype == _CALL:
                 return self.edge(src, dst, etype, key)
-        self.storage.add_edge((call.node_id, method.node_id, _CALL, 0))
-        return self.edge(call.node_id, method.node_id, _CALL, 0)
+        added = self.storage.add_edge(call.node_id, method.node_id, _CALL, 0)
+        return self.edge(*added)
 
     def save(self, path: Path | str) -> dict[str, str]:
-        """Write the storage as a flatgraph file that Joern 4 loads.
+        """Write the storage as a flatgraph file that Joern 4 loads,
+        checked and written with the schema of this graph querier.
 
         Returns:
             The map from each node identifier that changed to its new
@@ -110,17 +119,22 @@ class JoernGraph(AbcGraphQuerier[JoernNode, JoernEdge]):
                 nothing is written.
             OSError: If the file cannot be written.
         """
-        return save_flatgraph(self.storage, path)
+        return save_flatgraph(self.storage, path, schema=self.schema)
 
 
-def joern_graph(
-    path: Path | str, format: GraphFormat | str | None = None
+def load_joern_graph(
+    path: Path | str,
+    format: GraphFormat | str | None = None,
+    *,
+    schema: JoernSchema | None = None,
 ) -> JoernGraph:
     """Load a Joern graph file into a JoernGraph.
 
     Args:
         path: The graph file or folder.
         format: Its graph file format, or None to detect it.
+        schema: The Joern schema the file is read with and the
+            JoernGraph keeps; None takes the bundled schema.
 
     Raises:
         FormatError: If the format is not detected or the file breaks
@@ -128,4 +142,5 @@ def joern_graph(
         ValueError: If format names no GraphFormat.
         OSError: If the path cannot be read.
     """
-    return JoernGraph(storage_from_file(path, format))
+    schema = schema or JoernSchema.bundled()
+    return JoernGraph(load_storage(path, format, schema=schema), schema=schema)
