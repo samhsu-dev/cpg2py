@@ -40,6 +40,10 @@ test_schema_bundled_properties_write_leaves_bundled_schema_unchanged:
 test_schema_check_unhashable_label_or_long_int_raises_schema_error:
     Disabled reproduction: a label that is a list or a dictionary, or
     an int value of 4301 digits, raises SchemaError naming the node.
+test_schema_from_json_value_of_other_type_raises_schema_error:
+    Disabled reproduction: a version that is no string, an edge
+    property name that is neither a string nor null, or defaults that
+    are no object raise SchemaError.
 """
 
 from __future__ import annotations
@@ -380,3 +384,26 @@ def test_schema_check_unhashable_label_or_long_int_raises_schema_error(
         schema.check(storage)
 
     assert "c1" in excinfo.value.problems[0]
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="JoernSchema.from_json does not check the type of version, of an "
+    "edge property name or of defaults, and loads the file",
+)
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda d: d.update(version=3),
+        lambda d: d["edges"]["CALL"].update(property=3),
+        lambda d: d.update(defaults=[]),
+    ],
+)
+def test_schema_from_json_value_of_other_type_raises_schema_error(
+    tmp_path: Path, change: Any
+) -> None:
+    data = json.loads(json.dumps(_SMALL))
+    change(data)
+
+    with pytest.raises(SchemaError):
+        JoernSchema.from_json(_write(tmp_path / "s.json", data))
