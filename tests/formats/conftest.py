@@ -79,6 +79,25 @@ def flatgraph_id() -> Callable[[JoernSchema, str, int], str]:
 
 
 @pytest.fixture
+def check_sample_edges(
+    schema: JoernSchema, flatgraph_id: Callable[[JoernSchema, str, int], str]
+) -> Callable[[dict[Any, Any]], None]:
+    """Return a function that checks the edges read from an export of
+    the tiny sample: their number, and the edge properties of the two
+    parallel REACHING_DEF edges, the second of which the export writes
+    as an empty value."""
+
+    def check(edges: dict[Any, Any]) -> None:
+        block = flatgraph_id(schema, "BLOCK", 5)
+        call = flatgraph_id(schema, "CALL", 12)
+        assert len(edges) == 910
+        assert edges[(block, call, "REACHING_DEF", 0)] == {"VARIABLE": "<empty>"}
+        assert edges[(block, call, "REACHING_DEF", 1)] == {"VARIABLE": ""}
+
+    return check
+
+
+@pytest.fixture
 def storage_snapshot() -> Callable[[Storage], dict[str, Any]]:
     """Return a function that copies the nodes with properties and the
     edges with keys and properties, which a later change of the

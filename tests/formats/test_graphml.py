@@ -90,19 +90,17 @@ def _write(tmp_path: Path, body: str) -> Path:
 
 
 def test_graphml_read_matches_flatgraph_sample(
-    tiny: Storage, tiny_fg: Path, schema: JoernSchema
+    tiny: Storage,
+    tiny_fg: Path,
+    schema: JoernSchema,
+    check_sample_edges: Callable[[dict[Any, Any]], None],
 ) -> None:
     expected = _snapshot(Storage(flatgraph.read(tiny_fg, schema)))
-    block = str(schema.kind("BLOCK") << 32 | 5)
 
-    assert _snapshot(tiny) == expected
-    assert len(expected["edges"]) == 910
-    call = str(schema.kind("CALL") << 32 | 12)
-    # Parallel REACHING_DEF edges; the second has an empty data element.
-    assert expected["edges"][(block, call, "REACHING_DEF", 0)] == {
-        "VARIABLE": "<empty>"
-    }
-    assert expected["edges"][(block, call, "REACHING_DEF", 1)] == {"VARIABLE": ""}
+    found = _snapshot(tiny)
+
+    assert found == expected
+    check_sample_edges(found["edges"])
 
 
 def test_graphml_read_values_follow_key_types(
