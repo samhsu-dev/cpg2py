@@ -1,3 +1,5 @@
+"""Queriers over a CPG read from a Joern graph file format."""
+
 from __future__ import annotations
 
 from .edge import JoernEdge

@@ -1,0 +1,18 @@
+"""Selection among property values."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Any, Callable
+
+
+def first_not_none(
+    get: Callable[[str], Any | None], names: Iterable[str]
+) -> Any | None:
+    """Return the first get(name) that is not None, in the order of
+    names, else None."""
+    for name in names:
+        value = get(name)
+        if value is not None:
+            return value
+    return None

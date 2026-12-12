@@ -6,17 +6,18 @@ Routing file: [glossary.md](glossary.md).
 
 ### Code property graph (CPG)
 - **Definition:** A directed multigraph whose nodes are code elements and whose typed edges combine abstract syntax tree, control flow and data flow relations between them.
-- **Example:** a Joern export with node rows `1 File`, `2 AST_FUNC_DECL` and the edge row `1 2 PARENT_OF` → a CPG of two nodes joined by one `PARENT_OF` edge.
-- **Source:** `src/cpg2py/_cpg/graph.py` `CpgGraph`; `src/cpg2py/_loaders.py` `load_cpg_graph`
+- **Example:** a phpjoern CSV pair with node rows `1 File`, `2 AST_FUNC_DECL` and the edge row `1 2 PARENT_OF` → a CPG of two nodes joined by one `PARENT_OF` edge.
+- **Source:** `src/cpg2py/_loaders.py` `load_storage`
 
 ## Storage
 
 ### Storage
 - **Definition:** An in-memory directed multigraph that keeps a property dictionary for each node and each edge.
+- **Example:** `Storage()` after `add_node("1")`, `add_node("2")` and `add_edge("1", "2", "CALL")` → a storage of two nodes and one edge, each with an empty property dictionary.
 - **Source:** `src/cpg2py/_abc/storage.py` `Storage`
 
 ### Base layer
-- **Definition:** The immutable part of a storage that a reader fills once from a graph file, kept in columns per property and in compressed sparse row arrays per edge direction.
+- **Definition:** The immutable part of a storage, filled once when the storage is created from a file on disk, kept in columns per property and in compressed sparse row arrays per edge direction.
 - **Example:** `load_storage("cpg.bin")` → a storage whose base layer holds every node and edge of the file.
 - **Source:** `src/cpg2py/_abc/base.py` `GraphBase`; `src/cpg2py/_abc/base.py` `GraphBuilder`
 
@@ -24,6 +25,11 @@ Routing file: [glossary.md](glossary.md).
 - **Definition:** The part of a storage that records every change after creation: added nodes and edges, removed nodes and edges, and changed properties; a storage reads as the merge of its optional base layer and its delta layer.
 - **Example:** `storage.add_edge("1", "2", "CALL")` on a storage read from a file → the delta layer holds that one edge; the base layer is unchanged.
 - **Source:** `src/cpg2py/_abc/storage.py` `Storage`
+
+### Storage order
+- **Definition:** The order in which a storage yields its nodes, its edges, or the outgoing or the incoming edges of one node: the elements of the base layer in the order the base layer holds them, then the added elements in addition order.
+- **Example:** a storage read from a file with the nodes `"1"` and `"2"`, after `add_node("0")` → `nodes()` yields `"1"`, `"2"`, `"0"`.
+- **Source:** `src/cpg2py/_abc/storage.py` `nodes`; `src/cpg2py/_abc/storage.py` `edges`; `src/cpg2py/_abc/storage.py` `out_edges`; `src/cpg2py/_abc/storage.py` `in_edges`
 
 ### Property
 - **Definition:** A key-value pair with a string key, attached to one node or one edge of a storage.
@@ -66,33 +72,36 @@ Routing file: [glossary.md](glossary.md).
 - **Source:** `src/cpg2py/_abc/storage.py` `EdgeId`; `src/cpg2py/_abc/edge.py` `edge_id`
 
 ### Node label
-- **Definition:** The Joern node type of a node, stored as its property `label`.
-- **Example:** flatgraph node of kind `CALL` → property `label` with value `"CALL"`.
+- **Definition:** The name Joern gives the category of code element that a node is, stored as the property `label` of the node.
+- **Example:** the node of a call site in a `cpg.bin` that Joern wrote → property `label` with value `"CALL"`.
 - **Source:** `src/cpg2py/_joern/node.py` `label`
 
 ## Queriers
 
 ### Node querier
 - **Definition:** An object bound to one node identifier of a storage that reads and writes the properties of that node and exists only for a node the storage holds at its creation.
-- **Source:** `src/cpg2py/_abc/node.py` `NodeQuerier`; `src/cpg2py/_cpg/node.py` `CpgNode`
+- **Example:** `NodeQuerier(storage, "2")` on a storage whose node `"2"` has the property `name` with value `"main"` → a node querier whose `get_property("name")` gives `"main"`.
+- **Source:** `src/cpg2py/_abc/node.py` `NodeQuerier`; `src/cpg2py/_cpg/node.py` `CpgNode`; `src/cpg2py/_joern/node.py` `JoernNode`
 
 ### Edge querier
 - **Definition:** An object bound to one edge identifier of a storage that reads and writes the properties of that edge and exists only for an edge the storage holds at its creation.
-- **Source:** `src/cpg2py/_abc/edge.py` `EdgeQuerier`; `src/cpg2py/_cpg/edge.py` `CpgEdge`
+- **Example:** `EdgeQuerier(storage, "1", "2", "PARENT_OF")` on a storage that holds the edge `("1", "2", "PARENT_OF", 0)` → an edge querier whose `edge_key` gives `0`.
+- **Source:** `src/cpg2py/_abc/edge.py` `EdgeQuerier`; `src/cpg2py/_cpg/edge.py` `CpgEdge`; `src/cpg2py/_joern/edge.py` `JoernEdge`
 
 ### Graph querier
 - **Definition:** An object over one storage that creates node queriers and edge queriers and runs filters and traversals over them, generic over one node querier type and one edge querier type.
-- **Source:** `src/cpg2py/_abc/graph.py` `GraphQuerier`; `src/cpg2py/_cpg/graph.py` `CpgGraph`
+- **Example:** `CpgGraph(storage)` on a storage with the nodes `"1"` and `"2"` and the edge `("1", "2", "PARENT_OF", 0)` → a graph querier whose `successors(graph.node("1"))` yields the node querier of `"2"`.
+- **Source:** `src/cpg2py/_abc/graph.py` `GraphQuerier`; `src/cpg2py/_cpg/graph.py` `CpgGraph`; `src/cpg2py/_joern/graph.py` `JoernGraph`
 
 ### Node condition
 - **Definition:** A predicate over a node querier that selects the nodes a graph querier query yields.
-- **Example:** `lambda n: n.type == "AST_VAR"` on the CPG above with node `3` of type `AST_VAR` → selects node `3`.
+- **Example:** `graph.nodes(lambda n: n.get_property("type") == "AST_VAR")` on a storage whose node `"2"` has the `type` property `"AST_FUNC_DECL"` and whose node `"3"` has `"AST_VAR"` → yields only the node querier of `"3"`.
 - **Source:** `src/cpg2py/_abc/graph.py` `NodeCondition`
 
 ### Edge condition
 - **Definition:** A predicate over an edge querier that selects the edges a graph querier query yields or a traversal follows.
-- **Example:** `lambda e: e.edge_type == "PARENT_OF"` → follows only `PARENT_OF` edges.
-- **Source:** `src/cpg2py/_abc/graph.py` `EdgeCondition`; `src/cpg2py/_cpg/graph.py` `EdgeCondition`
+- **Example:** `graph.successors(graph.node("1"), lambda e: e.edge_type == "PARENT_OF")` on a storage with the edges `("1", "2", "PARENT_OF", 0)` and `("1", "3", "FLOWS_TO", 0)` → yields only the node querier of `"2"`.
+- **Source:** `src/cpg2py/_abc/graph.py` `EdgeCondition`; `src/cpg2py/_cpg/graph.py` `EdgeCondition`; `src/cpg2py/_joern/graph.py` `EdgeCondition`
 
 ## CPG queries
 
@@ -108,8 +117,8 @@ Routing file: [glossary.md](glossary.md).
 
 ### CPG graph querier
 - **Is a:** Graph querier
-- **Definition:** A graph querier over a code property graph whose node queriers and edge queriers read Joern properties under typed names and that adds child, parent and data flow queries and the top file node search.
-- **Example:** `load_cpg_graph("nodes.csv", "rels.csv")` on the Joern export of the CPG example → a CPG graph querier whose `children(graph.node("1"))` yields node `2`.
+- **Definition:** A graph querier over a code property graph whose node queriers and edge queriers read the properties that phpjoern writes under typed names and that adds child, parent and data flow queries and the top file node search.
+- **Example:** `load_cpg_graph("nodes.csv", "rels.csv")` on a phpjoern CSV pair with the node rows `1 File`, `2 AST_FUNC_DECL` and the edge row `1 2 PARENT_OF` → a CPG graph querier whose `children(graph.node("1"))` yields node `2`.
 - **Source:** `src/cpg2py/_cpg/graph.py` `CpgGraph`; `src/cpg2py/_loaders.py` `load_cpg_graph`
 
 ## CPG edge types
@@ -117,6 +126,7 @@ Routing file: [glossary.md](glossary.md).
 ### CPG edge type
 - **Is a:** Edge type
 - **Definition:** An edge type that the CPG graph querier interprets by its name.
+- **Example:** edge CSV row `1	2	PARENT_OF` under header `start	end	type`, loaded with `load_cpg_graph` → `children(graph.node("1"))` follows the edge and yields node `2`.
 - **Source:** `src/cpg2py/_cpg/graph.py` `CpgGraph`
 
 | Member | Definition | Reference | Literature | Tools |

@@ -5,17 +5,14 @@
 ## Quick Start
 
 ```python
-from cpg2py import SchemaError, load_joern_graph, load_storage
+from cpg2py import load_joern_graph
 
-graph = load_joern_graph("out/cpg.bin")
-unresolved = [c for c in graph.calls() if not any(graph.callees(c))]
-logout = "auth/admin_logout.php:<global>"
-target = next(m for m in graph.methods() if m.full_name == logout)
-graph.add_call_edge(unresolved[0], target)
-try:
-    changed = graph.save("out/cpg.bin")
-except SchemaError as error:
-    print(error.problems)
+graph = load_joern_graph("cpg.bin")  # the CPG of tests/data/tiny-src
+greet = next(c for c in graph.calls() if c.name == "greet")
+print(greet.code, [m.full_name for m in graph.callees(greet)])
+run = next(m for m in graph.methods() if m.full_name == "run")
+graph.add_call_edge(greet, run)
+changed = graph.save("cpg.bin")
 ```
 
 ## API
@@ -33,22 +30,28 @@ Constructors and writer:
 
 `JoernGraph` methods (also `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants`, `ancestors` of `GraphQuerier`):
 
-- **`node(node_id: str) -> JoernNode`** / **`edge(source: str, target: str, edge_type: str, key: int = 0) -> JoernEdge`** — Returns the element. Raises `NodeNotFoundError` / `EdgeNotFoundError` when it is absent.
+- **`node(node_id: str) -> JoernNode`** — Returns the node. Raises `NodeNotFoundError` when it is absent.
+- **`edge(source: str, target: str, edge_type: str, key: int = 0) -> JoernEdge`** — Returns the edge. Raises `EdgeNotFoundError` when it is absent.
 - **`nodes_by_label(label: str) -> Iterable[JoernNode]`** — Yields the nodes of the node label in storage order.
-- **`calls() -> Iterable[JoernNode]`** / **`methods() -> Iterable[JoernNode]`** — Yields the `CALL` / `METHOD` nodes.
+- **`calls() -> Iterable[JoernNode]`** — Yields the `CALL` nodes.
+- **`methods() -> Iterable[JoernNode]`** — Yields the `METHOD` nodes.
 - **`callees(call: JoernNode) -> Iterable[JoernNode]`** — Yields the `METHOD` nodes the call site may invoke, over `CALL` edges.
 - **`callers(method: JoernNode) -> Iterable[JoernNode]`** — Yields the `CALL` nodes that may invoke the method.
 - **`add_call_edge(call: JoernNode, method: JoernNode) -> JoernEdge`** — Adds the edge `(call, method, "CALL", 0)` and returns it; returns the existing `CALL` edge between them and adds nothing when one exists. Raises `ValueError` when `call` is not labelled `CALL` or `method` is not labelled `METHOD`.
-- **`save(path: Path | str) -> dict[str, str]`** — `save_flatgraph(self.storage, path, schema=self.schema)`.
+- **`save(path: Path | str) -> dict[str, str]`** — Writes the storage with `save_flatgraph(self.storage, path, schema=self.schema)` and returns its map. Raises what `save_flatgraph` raises.
 
 `JoernNode` accessors (each `None` when the property is absent): `label` (property `label`), `name` (`NAME`), `full_name` (`FULL_NAME`), `method_full_name` (`METHOD_FULL_NAME`), `signature` (`SIGNATURE`), `code` (`CODE`), `filename` (`FILENAME`), `line_number` (`LINE_NUMBER`, `int`); plus `node_id`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(name, value)`, `set_properties(properties)`.
 
 `JoernEdge` accessors: `variable` (property `VARIABLE` of a `REACHING_DEF` edge, else `None`); plus `edge_id`, `source_id`, `target_id`, `edge_type`, `edge_key`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(name, value)`, `set_properties(properties)`.
 
 ```python
-call = next(iter(graph.calls()))
-print(call.method_full_name, [m.full_name for m in graph.callees(call)])
+from cpg2py import SchemaError, load_storage, save_flatgraph
+
 storage = load_storage("export/", format="neo4jcsv")
+try:
+    changed = save_flatgraph(storage, "cpg.bin")
+except SchemaError as error:
+    print(error.problems)
 ```
 
 ## Configuration
@@ -69,6 +72,6 @@ storage = load_storage("export/", format="neo4jcsv")
 - A node read from a Joern graph file format has the identifier `str(kind << 32 | seq)` and its node label in the property `label`.
 - `JoernGraph` follows edges by edge type; the edges carry no `type` property, so `CpgGraph.children` and `flows_to` find none on a Joern storage.
 - `save_flatgraph` gives each added node, and each node whose identifier is not a position of its node label, a new identifier; translate stored identifiers through the returned map.
-- `save_flatgraph` checks node labels, property names, value types and edge properties against the schema; `SchemaError.problems` lists at most 20 problems.
+- `save_flatgraph` checks node labels, property keys, value types and edge properties against the schema; `SchemaError.problems` lists at most 20 problems.
 - An added node lacking a required property is written with the schema default.
 - `save_flatgraph` raises `SchemaError` for a storage whose nodes lack the `label` property, such as one read from a phpjoern CSV pair.

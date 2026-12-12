@@ -21,17 +21,23 @@ test_graphson_read_graph_selects_reader:
 test_graphson_read_broken_file_raises_format_error:
     A vertex without id, a single-valued property with two values, an
     unknown typed value, an edge to no node or an edge without outV
-    raises FormatError naming the file.
+    raises FormatError naming the file and the broken element.
 test_graphson_read_broken_document_raises_format_error:
     Invalid JSON, a document other than tinker:graph or one without
     vertices raises FormatError naming the file.
+test_graphson_read_edge_without_id_raises_format_error:
+    Disabled reproduction: an edge that lacks only its id raises
+    FormatError naming the file.
+test_graphson_read_edge_with_two_properties_raises_format_error:
+    Disabled reproduction: an edge that holds two properties raises
+    FormatError naming the file.
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import pytest
 
@@ -50,17 +56,6 @@ def _snapshot(storage: Storage) -> dict[str, Any]:
     }
     edges = {e: storage.edge_properties(e) for e in storage.edges()}
     return {"nodes": nodes, "edges": edges}
-
-
-def _by_prop(storage: Storage, label: str, key: str, value: Any) -> str:
-    found = [
-        n
-        for n in storage.nodes()
-        if storage.node_property(n, "label") == label
-        and storage.node_property(n, key) == value
-    ]
-    assert len(found) == 1
-    return found[0]
 
 
 def _long(value: int) -> dict[str, Any]:
@@ -123,11 +118,13 @@ def test_graphson_read_matches_flatgraph_sample(
     assert len(expected["edges"]) == 910
 
 
-def test_graphson_read_values_follow_types_and_schema(tiny: Storage) -> None:
-    meta = tiny.node_properties(_by_prop(tiny, "META_DATA", "LANGUAGE", "PHP"))
-    greet = tiny.node_properties(_by_prop(tiny, "METHOD", "NAME", "greet"))
-    echo = _by_prop(tiny, "METHOD", "NAME", "echo")
-    call = _by_prop(tiny, "CALL", "NAME", "greet")
+def test_graphson_read_values_follow_types_and_schema(
+    tiny: Storage, node_by_property: Callable[..., str]
+) -> None:
+    meta = tiny.node_properties(node_by_property(tiny, "META_DATA", "LANGUAGE", "PHP"))
+    greet = tiny.node_properties(node_by_property(tiny, "METHOD", "NAME", "greet"))
+    echo = node_by_property(tiny, "METHOD", "NAME", "echo")
+    call = node_by_property(tiny, "CALL", "NAME", "greet")
 
     assert meta["OVERLAYS"][0] == "base"
     assert len(meta["OVERLAYS"]) == 6
@@ -198,17 +195,25 @@ def test_graphson_read_graph_selects_reader(
 
 
 @pytest.mark.parametrize(
-    ("vertices", "edges"),
+    ("vertices", "edges", "element"),
     [
-        ([{"label": "CALL", "properties": {}}], []),
-        ([_vertex(1, "CALL", NAME=["a", "b"])], []),
-        ([_vertex(1, "CALL", ORDER=[{"@type": "g:Double", "@value": 1.5}])], []),
-        ([_vertex(1, "CALL")], [_edge(1, 9, "AST")]),
-        ([_vertex(1, "CALL")], [{"label": "AST"}]),
+        ([_vertex(1, "CALL"), {"label": "CALL", "properties": {}}], [], "vertex 1"),
+        ([_vertex(1, "CALL", NAME=["a", "b"])], [], "node 1: CALL.NAME"),
+        (
+            [_vertex(1, "CALL", ORDER=[{"@type": "g:Double", "@value": 1.5}])],
+            [],
+            "'g:Double'",
+        ),
+        ([_vertex(1, "CALL")], [_edge(1, 9, "AST")], "AST edge 1 -> 9"),
+        ([_vertex(1, "CALL")], [_edge(1, 1, "AST"), {"label": "AST"}], "edge 1"),
     ],
 )
 def test_graphson_read_broken_file_raises_format_error(
-    tmp_path: Path, schema: JoernSchema, vertices: list[Any], edges: list[Any]
+    tmp_path: Path,
+    schema: JoernSchema,
+    vertices: list[Any],
+    edges: list[Any],
+    element: str,
 ) -> None:
     path = _write(tmp_path, vertices, edges)
 
@@ -216,6 +221,7 @@ def test_graphson_read_broken_file_raises_format_error(
         graphson.read(path, schema)
 
     assert excinfo.value.path == str(path)
+    assert element in excinfo.value.message
 
 
 @pytest.mark.parametrize(
@@ -226,6 +232,42 @@ def test_graphson_read_broken_document_raises_format_error(
 ) -> None:
     path = tmp_path / "export.json"
     path.write_text(text, encoding="utf-8")
+
+    with pytest.raises(FormatError) as excinfo:
+        graphson.read(path, schema)
+
+    assert excinfo.value.path == str(path)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="the GraphSON reader does not read the id of an edge and adds "
+    "an edge that lacks it",
+)
+def test_graphson_read_edge_without_id_raises_format_error(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    edge = _edge(1, 1, "AST")
+    del edge["id"]
+    path = _write(tmp_path, [_vertex(1, "CALL")], [edge])
+
+    with pytest.raises(FormatError) as excinfo:
+        graphson.read(path, schema)
+
+    assert excinfo.value.path == str(path)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="the GraphSON reader stores every property of an edge under one "
+    "property key, so the last of two values replaces the first",
+)
+def test_graphson_read_edge_with_two_properties_raises_format_error(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    edge = _edge(1, 1, "FLOW", "a")
+    edge["properties"]["Other"] = {"@type": "g:Property", "@value": "b"}
+    path = _write(tmp_path, [_vertex(1, "CALL")], [edge])
 
     with pytest.raises(FormatError) as excinfo:
         graphson.read(path, schema)

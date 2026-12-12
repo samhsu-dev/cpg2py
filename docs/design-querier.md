@@ -1,12 +1,12 @@
 # Querier Design
 
-The generic [graph querier](glossary-graph.md#graph-querier), [node querier](glossary-graph.md#node-querier) and [edge querier](glossary-graph.md#edge-querier) base classes. Concepts: [concept.md](concept.md); rules they obey: [model.md](model.md); the storage they read: [design-storage.md](design-storage.md); the CPG subclasses: [design-cpg.md](design-cpg.md).
+The generic [graph querier](glossary-graph.md#graph-querier), [node querier](glossary-graph.md#node-querier) and [edge querier](glossary-graph.md#edge-querier) base classes. Concepts: [concept.md](concept.md); rules they obey: [model.md](model.md); the storage they read: [design-storage.md](design-storage.md); the CPG subclasses: [design-cpg.md](design-cpg.md); the Joern subclasses: [design-joern.md](design-joern.md).
 
 ## Design Overview
 
 - **Classes**: `GraphQuerier`, `NodeQuerier`, `EdgeQuerier`
-- **Relationships**: each of the three holds one `Storage`; `GraphQuerier` creates instances of its node and edge type parameters; `CpgGraph` extends `GraphQuerier[CpgNode, CpgEdge]`, `CpgNode` extends `NodeQuerier`, `CpgEdge` extends `EdgeQuerier`.
-- **Abstract**: `GraphQuerier` (implemented by `CpgGraph`); `NodeQuerier` (extended by `CpgNode`) and `EdgeQuerier` (extended by `CpgEdge`) declare no abstract method, so a subclass with no additions is instantiable.
+- **Relationships**: each of the three holds one `Storage`; `GraphQuerier` creates instances of its node and edge type parameters; `CpgGraph` extends `GraphQuerier[CpgNode, CpgEdge]` and `JoernGraph` extends `GraphQuerier[JoernNode, JoernEdge]`; `CpgNode` and `JoernNode` extend `NodeQuerier`; `CpgEdge` and `JoernEdge` extend `EdgeQuerier`.
+- **Abstract**: `GraphQuerier` (implemented by `CpgGraph` and `JoernGraph`); `NodeQuerier` (extended by `CpgNode` and `JoernNode`) and `EdgeQuerier` (extended by `CpgEdge` and `JoernEdge`) declare no abstract method, so a subclass with no additions is instantiable.
 - **Exceptions**: `CpgError` extends `Exception`; `NodeNotFoundError` extends `CpgError`, raised by `NodeQuerier` and `Storage`; `EdgeNotFoundError` extends `CpgError`, raised by `EdgeQuerier` and `Storage`.
 - **Dependency roles**: Orchestrator: `GraphQuerier`. Data views: `NodeQuerier`, `EdgeQuerier`.
 
@@ -45,7 +45,7 @@ Methods:
 - **`nodes(where: NodeCondition = ...) -> Iterable[_GenericNode]`**
   - **Behavior:** iterates the node identifiers of the storage, calls `node` on each and keeps the node queriers the condition accepts.
   - **Input:** `where`, the node condition.
-  - **Output:** the accepted node queriers in storage insertion order.
+  - **Output:** the accepted node queriers in [storage order](glossary-graph.md#storage-order).
 - **`first_node(where: NodeCondition = ...) -> _GenericNode | None`**
   - **Behavior:** takes the first node `nodes` yields.
   - **Input:** `where`, the node condition.
@@ -53,7 +53,7 @@ Methods:
 - **`edges(where: EdgeCondition = ...) -> Iterable[_GenericEdge]`**
   - **Behavior:** iterates the edge identifiers of the storage, calls `edge` on each and keeps the edge queriers the condition accepts.
   - **Input:** `where`, the edge condition.
-  - **Output:** the accepted edge queriers in storage insertion order.
+  - **Output:** the accepted edge queriers in storage order.
 - **`successors(node: _GenericNode, where: EdgeCondition = ...) -> Iterable[_GenericNode]`**
   - **Behavior:** for each outgoing edge of `node` whose edge querier the condition accepts, creates the node querier of its target.
   - **Input:** `node`, the node querier to start from; `where`, the edge condition.

@@ -9,13 +9,18 @@ _logger: logging.Logger | None = None
 
 
 def get_logger(name: str | None = None) -> logging.Logger:
-    """Return a logger instance for the specified module.
+    """Return the logger "cpg2py" or one of its child loggers.
+
+    The first call sets the logger "cpg2py" to level WARNING and gives
+    it one handler that writes to standard error.
 
     Args:
-        name: Module name (defaults to 'cpg2py')
+        name: The name of a child logger, or None for the logger
+            "cpg2py" itself.
 
     Returns:
-        Configured logger instance
+        The logger "cpg2py" when name is None or empty, else its child
+        logger "cpg2py.<name>".
     """
     global _logger
 
@@ -40,11 +45,10 @@ def get_logger(name: str | None = None) -> logging.Logger:
 
 
 def set_log_level(level: int) -> None:
-    """Set the logging level for the cpg2py logger.
+    """Set the level of the logger "cpg2py" and of its handlers.
 
     Args:
-        level: Logging level (e.g., logging.DEBUG, logging.INFO,
-            logging.WARNING, logging.ERROR)
+        level: A logging level, such as logging.DEBUG.
     """
     logger = get_logger()
     logger.setLevel(level)

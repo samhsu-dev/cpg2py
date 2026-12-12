@@ -2,7 +2,7 @@
   "only_edges": {"error": "ValueError", "match": "nodes.*edges"},
   "only_nodes": {"error": "ValueError", "match": "nodes.*edges"},
   "empty_object": {"error": "ValueError", "match": "nodes.*edges"},
-  "malformed_json": {"error": "ValueError", "match": null},
+  "malformed_json": {"error": "JSONDecodeError", "match": null},
   "edge_without_from": {"error": "KeyError", "match": "from"},
   "edge_without_to": {"error": "KeyError", "match": "to"},
   "edge_without_type": {"error": "KeyError", "match": "type"},

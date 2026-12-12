@@ -13,7 +13,7 @@ Routing file: [glossary.md](glossary.md).
 - **Is a:** Graph file format
 - **Definition:** The binary CPG file of Joern 4 and later: the bytes `FLT GRPH`, then zstd-compressed arrays of counts, neighbors and property values per node label, and a JSON manifest that lists them.
 - **Example:** `joern-parse src/` with Joern 4.0.655 → `cpg.bin` starting with `FLT GRPH`.
-- **Source:** `src/cpg2py/_formats/flatgraph.py` `read`; `src/cpg2py/_formats/flatgraph.py` `FlatgraphWriter`
+- **Source:** `src/cpg2py/_formats/flatgraph.py` `read`; `src/cpg2py/_formats/_flatgraph_writer.py` `FlatgraphWriter`
 
 ### OverflowDB file
 - **Is a:** Graph file format
@@ -30,24 +30,26 @@ Routing file: [glossary.md](glossary.md).
 ### GraphML file
 - **Is a:** Graph file format
 - **Definition:** The XML file `export.xml` of `joern-export --format graphml`, with one `<node>` and one `<edge>` element per graph element and their properties as `<data>` children.
+- **Example:** `joern-export --format graphml` on a `cpg.bin` → `export.xml` in the output folder, with a `<graphml>` element.
 - **Source:** `src/cpg2py/_formats/graphml.py` `read`
 
 ### GraphSON file
 - **Is a:** Graph file format
 - **Definition:** The JSON file `export.json` of `joern-export --format graphson`, a TinkerPop GraphSON document with typed vertex and edge objects.
+- **Example:** `joern-export --format graphson` on a `cpg.bin` → `export.json` in the output folder, holding `{"@type": "tinker:graph", "@value": {"vertices": [...], "edges": [...]}}`.
 - **Source:** `src/cpg2py/_formats/graphson.py` `read`
 
 ### phpjoern CSV pair
 - **Is a:** Graph file format
 - **Definition:** The tab-separated node file `nodes.csv` and edge file `rels.csv` that phpjoern writes for a PHP program.
 - **Example:** folder with `nodes.csv` and `rels.csv` → `load_cpg_graph("nodes.csv", "rels.csv")`; `save_tsv(storage, "nodes.csv", "rels.csv")` writes one.
-- **Source:** `src/cpg2py/_loaders.py` `load_cpg_graph`, `save_tsv`
+- **Source:** `src/cpg2py/_loaders.py` `load_cpg_graph`; `src/cpg2py/_loaders.py` `save_tsv`
 
 ### JSON file
 - **Is a:** Graph file format
 - **Definition:** The UTF-8 JSON file in which cpg2py keeps a whole storage: every node with its properties, every edge with its edge key and properties, and the order of incoming edges where the edge list alone does not give it.
 - **Example:** `save_json(storage, "graph.json")` on a storage of nodes `"1"` and `"2"` and one `CALL` edge → `{"nodes": {"1": {}, "2": {}}, "edges": [{"from": "1", "to": "2", "type": "CALL", "key": 0, "props": {}}]}`.
-- **Source:** `src/cpg2py/_loaders.py` `save_json`, `load_storage`
+- **Source:** `src/cpg2py/_loaders.py` `save_json`; `src/cpg2py/_loaders.py` `load_storage`
 
 ### Format detection
 - **Definition:** Naming the graph file format of a path from its folder contents or the first bytes of its file.
@@ -86,10 +88,15 @@ Routing file: [glossary.md](glossary.md).
 ### Joern schema
 - **Definition:** The node labels, properties with their property type and property quantity, edge types, edge properties and defaults that one Joern version accepts in a CPG.
 - **Example:** schema of Joern 4.0.655 → 43 node labels, 34 edge types, edge property `VARIABLE` on `REACHING_DEF`.
-- **Source:** `src/cpg2py/_formats/schema.py` `JoernSchema`, `PropertySpec`
+- **Source:** `src/cpg2py/_formats/schema.py` `JoernSchema`; `src/cpg2py/_formats/schema.py` `PropertySpec`
+
+### Node kind
+- **Definition:** The position of a node label in the node label list of a Joern schema, counted from `0`; a flatgraph file names each node label by it.
+- **Example:** node label `CALL` in the schema of Joern 4.0.655 → node kind `7`.
+- **Source:** `src/cpg2py/_formats/schema.py` `kind`
 
 ### Joern graph querier
 - **Is a:** Graph querier
 - **Definition:** A graph querier over a CPG read from a Joern graph file format, which selects nodes by node label, follows and adds `CALL` edges and saves the storage as a flatgraph file.
 - **Example:** `load_joern_graph("cpg.bin").callees(call)` → the `METHOD` nodes the call site may invoke.
-- **Source:** `src/cpg2py/_joern/graph.py` `JoernGraph`, `load_joern_graph`
+- **Source:** `src/cpg2py/_joern/graph.py` `JoernGraph`; `src/cpg2py/_joern/graph.py` `load_joern_graph`

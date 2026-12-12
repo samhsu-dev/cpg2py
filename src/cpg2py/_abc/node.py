@@ -1,9 +1,12 @@
+"""Base class of the node queriers."""
+
 from __future__ import annotations
 
 import abc
 from typing import Any
 
 from .._exceptions import NodeNotFoundError
+from ._values import first_not_none
 from .storage import Storage
 
 
@@ -18,7 +21,7 @@ class NodeQuerier(abc.ABC):  # noqa: B024
     """
 
     def __init__(self, storage: Storage, node_id: str) -> None:
-        """Initialize node querier and validates node existence.
+        """Initialize the node querier and check that the node exists.
 
         Args:
             storage: Storage that holds the node.
@@ -72,8 +75,7 @@ class NodeQuerier(abc.ABC):  # noqa: B024
         Raises:
             NodeNotFoundError: If the node was removed.
         """
-        values = (self.get_property(name) for name in names)
-        return next((value for value in values if value is not None), None)
+        return first_not_none(self.get_property, names)
 
     def set_property(self, name: str, value: Any) -> None:
         """Set single node property value.

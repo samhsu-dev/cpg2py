@@ -1,18 +1,25 @@
+"""Graph querier of a code property graph read from a phpjoern CSV
+pair."""
+
 from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import Callable
 
-from .._abc import GraphQuerier, Storage
-from .._abc.graph import _always_true
+from .._abc import GraphQuerier
+from .._abc.graph import always_true
 from .._exceptions import TopFileNotFoundError
 from .._logger import get_logger
 from .edge import CpgEdge
 from .node import CpgNode
 
-logger = get_logger(__name__)
+logger = get_logger()
 
-_TOP_FILE_EDGE_TYPES = ("PARENT_OF", "ENTRY", "EXIT")
+_PARENT_OF = "PARENT_OF"
+_FLOWS_TO = "FLOWS_TO"
+_TOP_FILE_EDGE_TYPES = (_PARENT_OF, "ENTRY", "EXIT")
+_FILE_TYPE = "File"
+_TOP_FILE_FLAG = "TOPLEVEL_FILE"
 
 
 def _leads_to_top_file(edge: CpgEdge) -> bool:
@@ -20,7 +27,8 @@ def _leads_to_top_file(edge: CpgEdge) -> bool:
 
 
 class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
-    """Graph querier over the Object Property Graph (OPG) of ODgen/FAST.
+    """Graph querier over a code property graph (CPG) read from a
+    phpjoern CSV pair.
 
     Every query returns CpgNode and CpgEdge instances.
 
@@ -29,9 +37,6 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
     """
 
     EdgeCondition = Callable[[CpgEdge], bool]
-
-    def __init__(self, storage: Storage) -> None:
-        super().__init__(storage)
 
     def node(self, node_id: str) -> CpgNode:
         """Return a node by its identifier.
@@ -87,7 +92,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
             if current.node_id in visited:
                 continue
             visited.add(current.node_id)
-            if current.type == "File" or "TOPLEVEL_FILE" in current.flags:
+            if current.type == _FILE_TYPE or _TOP_FILE_FLAG in current.flags:
                 return current
             above = list(self.predecessors(current, _leads_to_top_file))
             # Reversed, so the first predecessor is searched first.
@@ -96,7 +101,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         raise TopFileNotFoundError(node.node_id)
 
     def children(
-        self, node: CpgNode, where: EdgeCondition = _always_true
+        self, node: CpgNode, where: EdgeCondition = always_true
     ) -> Iterable[CpgNode]:
         """Return child nodes connected via PARENT_OF edges.
 
@@ -107,10 +112,10 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of child nodes
         """
-        return self.successors(node, lambda e: where(e) and e.type == "PARENT_OF")
+        return self.successors(node, lambda e: where(e) and e.type == _PARENT_OF)
 
     def parents(
-        self, node: CpgNode, where: EdgeCondition = _always_true
+        self, node: CpgNode, where: EdgeCondition = always_true
     ) -> Iterable[CpgNode]:
         """Return parent nodes connected via PARENT_OF edges.
 
@@ -121,10 +126,10 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of parent nodes
         """
-        return self.predecessors(node, lambda e: where(e) and e.type == "PARENT_OF")
+        return self.predecessors(node, lambda e: where(e) and e.type == _PARENT_OF)
 
     def flows_to(
-        self, node: CpgNode, where: EdgeCondition = _always_true
+        self, node: CpgNode, where: EdgeCondition = always_true
     ) -> Iterable[CpgNode]:
         """Return successor nodes connected via FLOWS_TO edges.
 
@@ -135,10 +140,10 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of flow successor nodes
         """
-        return self.successors(node, lambda e: where(e) and e.type == "FLOWS_TO")
+        return self.successors(node, lambda e: where(e) and e.type == _FLOWS_TO)
 
     def flows_from(
-        self, node: CpgNode, where: EdgeCondition = _always_true
+        self, node: CpgNode, where: EdgeCondition = always_true
     ) -> Iterable[CpgNode]:
         """Return predecessor nodes connected via FLOWS_TO edges.
 
@@ -149,4 +154,4 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of flow predecessor nodes
         """
-        return self.predecessors(node, lambda e: where(e) and e.type == "FLOWS_TO")
+        return self.predecessors(node, lambda e: where(e) and e.type == _FLOWS_TO)

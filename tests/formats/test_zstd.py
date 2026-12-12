@@ -1,4 +1,4 @@
-"""Tests of the zstd codec (cpg2py._formats.zstd).
+"""Tests of the zstd codec (cpg2py._formats._zstd).
 
 test_zstd_compress_then_decompress_returns_data:
     decompress of compress gives the original bytes, also empty ones.
@@ -13,7 +13,7 @@ from __future__ import annotations
 import pytest
 
 from cpg2py._exceptions import FormatError
-from cpg2py._formats import zstd
+from cpg2py._formats import _zstd
 
 
 @pytest.mark.parametrize(
@@ -24,16 +24,16 @@ from cpg2py._formats import zstd
     ],
 )
 def test_zstd_compress_then_decompress_returns_data(data: bytes) -> None:
-    assert zstd.decompress(zstd.compress(data), len(data)) == data
+    assert _zstd.decompress(_zstd.compress(data), len(data)) == data
 
 
 def test_zstd_decompress_wrong_size_raises_format_error() -> None:
-    frame = zstd.compress(b"abcdef")
+    frame = _zstd.compress(b"abcdef")
 
     with pytest.raises(FormatError, match="6"):
-        zstd.decompress(frame, 5)
+        _zstd.decompress(frame, 5)
 
 
 def test_zstd_decompress_not_a_frame_raises_format_error() -> None:
     with pytest.raises(FormatError):
-        zstd.decompress(b"not a zstd frame", 16)
+        _zstd.decompress(b"not a zstd frame", 16)

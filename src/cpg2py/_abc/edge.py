@@ -1,9 +1,12 @@
+"""Base class of the edge queriers."""
+
 from __future__ import annotations
 
 import abc
 from typing import Any
 
 from .._exceptions import EdgeNotFoundError
+from ._values import first_not_none
 from .storage import EdgeId, Storage
 
 
@@ -12,9 +15,8 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
     """Base class for edge property access, queries, and updates.
 
     Attributes:
-        edge_id: Identifier (source_id, target_id, edge_type, edge_key)
-            of the edge; the constructor checks that the storage holds
-            it.
+        edge_id: Edge identifier (source, target, edge type, edge key);
+            the constructor checks that the storage holds it.
         source_id: Source node identifier.
         target_id: Target node identifier.
         edge_type: Edge type string.
@@ -26,7 +28,7 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
     def __init__(
         self, storage: Storage, source: str, target: str, edge_type: str, key: int = 0
     ) -> None:
-        """Initialize edge querier and validates edge existence.
+        """Initialize the edge querier and check that the edge exists.
 
         Args:
             storage: Storage that holds the edge.
@@ -47,7 +49,7 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
     def edge_id(self) -> EdgeId:
         """Return the edge identifier.
 
-        The identifier is (source_id, target_id, edge_type, edge_key).
+        The identifier is (source, target, edge type, edge key).
         """
         return self.__edge_id
 
@@ -106,8 +108,7 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
         Raises:
             EdgeNotFoundError: If the edge was removed.
         """
-        values = (self.get_property(name) for name in names)
-        return next((value for value in values if value is not None), None)
+        return first_not_none(self.get_property, names)
 
     def set_property(self, name: str, value: Any) -> None:
         """Set single edge property value.

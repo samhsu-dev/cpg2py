@@ -178,12 +178,14 @@ def test_save_writes_flatgraph_that_reads_back(
 ) -> None:
     tiny.add_call_edge(tiny.node(GREET_CALL), tiny.node(RUN_METHOD))
     out = tmp_path / "cpg.bin"
+    edge_count = tiny.storage.edge_count()
 
     changed = tiny.save(out)
     again = load_joern_graph(out)
 
     assert changed == {}
-    assert again.storage.edge_count() == tiny.storage.edge_count()
+    assert tiny.storage.edge_count() == edge_count
+    assert again.storage.edge_count() == edge_count
     callees = [m.node_id for m in again.callees(again.node(GREET_CALL))]
     assert sorted(callees) == sorted([GREET_METHOD, RUN_METHOD])
 

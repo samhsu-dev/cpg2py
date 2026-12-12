@@ -1,16 +1,46 @@
 """What the neo4jcsv, GraphML, GraphSON and OverflowDB readers share:
-NodeTable with the node property rule, the edge property name and the
-edge check; and the value decoders of the first three."""
+NodeTable with the node property rule, the edge property name and
+FileEdges, which raises the errors of a GraphBuilder as FormatError;
+and the value decoders of the first three. The flatgraph reader shares
+the edge property name, FileEdges.freeze and Malformed."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from typing import Any, Callable
 
-from .._abc.base import GraphBuilder
+from .._abc.base import GraphBase, GraphBuilder
 from .._exceptions import FormatError
 from .schema import JoernSchema, PropertyQuantity, PropertyType
 
 UNKNOWN_EDGE_PROPERTY = "PROPERTY"
+
+
+class Malformed:
+    """Context manager that raises a missing key or a value of the
+    wrong type that its block meets while it reads element as a
+    FormatError naming path and element.
+
+    Attributes:
+        index: Set by a block that reads the items of element one by
+            one to the index of the item it reads; the error then names
+            element and this index.
+    """
+
+    def __init__(self, path: str, element: str) -> None:
+        self._path = path
+        self._element = element
+        self.index: int | None = None
+
+    def __enter__(self) -> Malformed:
+        return self
+
+    def __exit__(self, kind: object, error: object, traceback: object) -> None:
+        if isinstance(error, (KeyError, TypeError, ValueError, AttributeError)):
+            element = self._element
+            if self.index is not None:
+                element = f"{element} {self.index}"
+            raise FormatError(self._path, f"malformed {element}: {error!r}") from error
 
 
 class NodeTable:
@@ -58,43 +88,87 @@ class NodeTable:
         """Return a GraphBuilder holding every recorded node."""
         builder = GraphBuilder()
         for nid, label, values in self.__nodes:
-            props: dict[str, Any] = {"label": label}
-            for name, held in values.items():
-                spec = self.schema.property(label, name)
-                if spec is not None and spec.type is PropertyType.REF:
-                    held = [str(v) for v in held]
-                if spec is not None:
-                    as_list = spec.quantity is PropertyQuantity.MULTI
-                else:
-                    as_list = name in self.__lists
-                if as_list:
-                    props[name] = held
-                elif held:
-                    props[name] = held[0]
-            builder.add_node(nid, props)
+            builder.add_node(nid, self.__properties(label, values))
         return builder
 
+    def __properties(self, label: str, values: dict[str, list[Any]]) -> dict[str, Any]:
+        """Return the node properties of a node of label: a list for a
+        property that holds several values by its property quantity or
+        in some node of the file, else the one value held."""
+        props: dict[str, Any] = {"label": label}
+        for name, held in values.items():
+            spec = self.schema.property(label, name)
+            if spec is None:
+                as_list = name in self.__lists
+            else:
+                as_list = spec.quantity is PropertyQuantity.MULTI
+                if spec.type is PropertyType.REF:
+                    held = [str(v) for v in held]
+            if as_list:
+                props[name] = held
+            elif held:
+                props[name] = held[0]
+        return props
 
-def add_edge(
-    builder: GraphBuilder,
-    path: str,
-    src: str,
-    dst: str,
-    etype: str,
-    props: dict[str, Any],
-) -> None:
-    """Add an edge, raising FormatError when an end names no node."""
-    try:
-        builder.add_edge(src, dst, etype, props)
-    except KeyError as error:
-        raise FormatError(
-            path, f"{etype} edge {src} -> {dst}: no node {error}"
-        ) from None
+
+class FileEdges:
+    """Records the edges of one graph file in a GraphBuilder, raising
+    each error of the builder as a FormatError that names the file."""
+
+    def __init__(self, builder: GraphBuilder, path: str) -> None:
+        self.__builder = builder
+        self.__path = path
+
+    def add_edge(
+        self, src: str, dst: str, etype: str, props: Mapping[str, Any]
+    ) -> None:
+        """Record an edge.
+
+        Raises:
+            FormatError: If src or dst names no node.
+        """
+        try:
+            self.__builder.add_edge(src, dst, etype, props)
+        except KeyError as error:
+            raise FormatError(
+                self.__path, f"{etype} edge {src} -> {dst}: no node {error}"
+            ) from error
+
+    def add_in_edges(self, groups: Iterable[tuple[str, str, Iterable[str]]]) -> None:
+        """Record, for each (dst, etype, srcs) of groups, that the next
+        incoming edges of dst are edges of etype from srcs, in that
+        order.
+
+        Raises:
+            FormatError: If dst or a source names no node.
+        """
+        add_in_edges = self.__builder.add_in_edges
+        for dst, etype, srcs in groups:
+            try:
+                add_in_edges(dst, etype, srcs)
+            except KeyError as error:
+                raise FormatError(
+                    self.__path,
+                    f"incoming {etype} edge {error.args[0]} -> {dst}: no node",
+                ) from error
+
+    def freeze(self) -> GraphBase:
+        """Create the GraphBase of the builder.
+
+        Raises:
+            FormatError: If add_in_edges named more edges from a source
+                of an edge type than its target has.
+        """
+        try:
+            return self.__builder.freeze()
+        except ValueError as error:
+            raise FormatError(self.__path, str(error)) from error
 
 
 def edge_property_name(schema: JoernSchema, etype: str) -> str:
-    """The key of the edge property of etype: the schema name, or
-    PROPERTY for an edge type the schema lacks."""
+    """The key of the edge property of etype: the name the schema
+    gives, or PROPERTY when it gives none, for an edge type the schema
+    lacks and for one it lists without an edge property."""
     return schema.edge_property(etype) or UNKNOWN_EDGE_PROPERTY
 
 

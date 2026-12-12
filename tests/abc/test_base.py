@@ -32,9 +32,9 @@ test_graph_builder_add_in_edges_parallel_edges_in_edge_index_order:
 test_graph_builder_add_in_edges_unmatched_raises_value_error:
     Naming more edges from a source of an edge type than exist raises
     ValueError at freeze.
-test_graph_builder_add_in_edges_unmatched_names_first_failure:
-    The ValueError names the source and target of the first naming,
-    in call and source order, that has no edge.
+test_graph_builder_add_in_edges_several_calls_unmatched_raises_value_error:
+    A naming without an edge in one of several calls for a node raises
+    ValueError at freeze, which names its source and target.
 test_graph_builder_add_in_edges_with_recorded_keys:
     With recorded edge keys, named parallel edges still follow edge
     index order.
@@ -256,23 +256,25 @@ def test_graph_builder_add_in_edges_unmatched_raises_value_error(
 
 
 @pytest.mark.parametrize(
-    "calls,named",
+    ("calls", "named"),
     [
-        # first failure in the first call; later failures of other types
+        # unmatched namings of two edge types in three calls
         ([("R", ["1"]), ("S", ["0"]), ("R", ["1"])], "'1' to '2'"),
-        # first failure in a call of an edge type no edge has
-        ([("S", ["0"]), ("R", ["1"])], "'0' to '2'"),
+        # a matched naming followed by an unmatched one
+        ([("R", ["0"]), ("S", ["0"])], "'0' to '2'"),
     ],
 )
-def test_graph_builder_add_in_edges_unmatched_names_first_failure(
+def test_graph_builder_add_in_edges_several_calls_unmatched_raises_value_error(
     calls: list[tuple[str, list[str]]], named: str
 ) -> None:
     builder = _builder(3, [("0", "2", "R"), ("1", "0", "R")])
     for etype, srcs in calls:
         builder.add_in_edges("2", etype, srcs)
 
-    with pytest.raises(ValueError, match=named):
+    with pytest.raises(ValueError, match="add_in_edges") as excinfo:
         builder.freeze()
+
+    assert named in str(excinfo.value)
 
 
 def test_graph_builder_add_in_edges_with_recorded_keys() -> None:

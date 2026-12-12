@@ -27,7 +27,7 @@ class EdgeNotFoundError(CpgError):
     Attributes:
         source: Source node identifier of the missing edge.
         target: Target node identifier of the missing edge.
-        edge_type: Type of the missing edge.
+        edge_type: Edge type of the missing edge.
         key: Edge key of the missing edge.
     """
 

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import copy
+import json
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 import pytest
 
@@ -44,20 +46,77 @@ def data_dir() -> Path:
     return Path(__file__).parent / "data"
 
 
+@pytest.fixture(scope="session")
+def tiny_fg(data_dir: Path) -> Path:
+    """Flatgraph file of tests/data/tiny-src by Joern 4.0.655."""
+    return data_dir / "tiny-fg.bin"
+
+
+@pytest.fixture
+def node_ids() -> Callable[[Iterable[Any]], list[str]]:
+    """Return a function that lists the identifier of each node."""
+
+    def ids(nodes: Iterable[Any]) -> list[str]:
+        return [n.node_id for n in nodes]
+
+    return ids
+
+
+@pytest.fixture
+def case_dir() -> Callable[..., Path]:
+    """Return a function that gives the data directory of a behaviour
+    or of one of its cases."""
+
+    def case(data_dir: Path, behaviour: str, case: str | None = None) -> Path:
+        base = data_dir / behaviour
+        return base if case is None else base / case
+
+    return case
+
+
+@pytest.fixture
+def expected_json() -> Callable[[Path], Any]:
+    """Return a function that reads expected.json of a directory."""
+
+    def expected(directory: Path) -> Any:
+        return json.loads((directory / "expected.json").read_text(encoding="utf-8"))
+
+    return expected
+
+
+@pytest.fixture
+def storage_copy() -> Callable[[Storage], tuple[dict[str, Any], dict[Any, Any]]]:
+    """Return a function that copies every node and edge of a storage
+    with its properties; a later change of the storage leaves the copy
+    as it is."""
+
+    def copy_of(storage: Storage) -> tuple[dict[str, Any], dict[Any, Any]]:
+        nodes = {nid: storage.node_properties(nid) for nid in storage.nodes()}
+        edges = {eid: storage.edge_properties(eid) for eid in storage.edges()}
+        return copy.deepcopy((nodes, edges))
+
+    return copy_of
+
+
 @pytest.fixture
 def graph_snapshot() -> Callable[[Storage], dict[str, Any]]:
-    """Return a function that lists the nodes and edges of a storage."""
+    """Return a function that lists the nodes and edges of a storage.
 
-    def snapshot(target: Storage) -> dict[str, Any]:
-        nodes = {nid: target.node_properties(nid) for nid in sorted(target.nodes())}
+    Each edge carries its edge key. Nodes and edges are sorted by
+    identifier, since the readers decide no order among them.
+    """
+
+    def snapshot(storage: Storage) -> dict[str, Any]:
+        nodes = {nid: storage.node_properties(nid) for nid in sorted(storage.nodes())}
         edges = [
             {
                 "from": eid[0],
                 "to": eid[1],
                 "type": eid[2],
-                "props": target.edge_properties(eid),
+                "key": eid[3],
+                "props": storage.edge_properties(eid),
             }
-            for eid in sorted(target.edges())
+            for eid in sorted(storage.edges())
         ]
         return {"nodes": nodes, "edges": edges}
 

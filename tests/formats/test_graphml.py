@@ -22,13 +22,19 @@ test_graphml_read_broken_file_raises_format_error:
 test_graphml_read_unknown_attr_type_raises_format_error:
     A key whose attr.type is not string, int or boolean raises
     FormatError naming the file.
+test_graphml_read_document_of_other_root_raises_format_error:
+    Disabled reproduction: an XML document whose root element is not
+    graphml raises FormatError naming the file.
+test_graphml_read_edge_with_two_properties_raises_format_error:
+    Disabled reproduction: an edge that holds two property data
+    elements raises FormatError naming the file.
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import pytest
 
@@ -66,17 +72,6 @@ def _snapshot(storage: Storage) -> dict[str, Any]:
     return {"nodes": nodes, "edges": edges}
 
 
-def _by_prop(storage: Storage, label: str, key: str, value: Any) -> str:
-    found = [
-        n
-        for n in storage.nodes()
-        if storage.node_property(n, "label") == label
-        and storage.node_property(n, key) == value
-    ]
-    assert len(found) == 1
-    return found[0]
-
-
 @pytest.fixture
 def export(tiny_exp: Path) -> Path:
     return tiny_exp / "graphml" / "export.xml"
@@ -109,11 +104,13 @@ def test_graphml_read_matches_flatgraph_sample(
     assert expected["edges"][(block, call, "REACHING_DEF", 1)] == {"VARIABLE": ""}
 
 
-def test_graphml_read_values_follow_key_types(tiny: Storage) -> None:
-    meta = tiny.node_properties(_by_prop(tiny, "META_DATA", "LANGUAGE", "PHP"))
-    greet = tiny.node_properties(_by_prop(tiny, "METHOD", "NAME", "greet"))
-    echo = _by_prop(tiny, "METHOD", "NAME", "echo")
-    call = tiny.node_properties(_by_prop(tiny, "CALL", "NAME", "greet"))
+def test_graphml_read_values_follow_key_types(
+    tiny: Storage, node_by_property: Callable[..., str]
+) -> None:
+    meta = tiny.node_properties(node_by_property(tiny, "META_DATA", "LANGUAGE", "PHP"))
+    greet = tiny.node_properties(node_by_property(tiny, "METHOD", "NAME", "greet"))
+    echo = node_by_property(tiny, "METHOD", "NAME", "echo")
+    call = tiny.node_properties(node_by_property(tiny, "CALL", "NAME", "greet"))
 
     assert greet["LINE_NUMBER"] == 3
     assert greet["IS_EXTERNAL"] is False
@@ -198,6 +195,52 @@ def test_graphml_read_unknown_attr_type_raises_format_error(
     path = tmp_path / "export.xml"
     path.write_text(
         _HEAD.replace('attr.type="int"', 'attr.type="date"') + _TAIL, encoding="utf-8"
+    )
+
+    with pytest.raises(FormatError) as excinfo:
+        graphml.read(path, schema)
+
+    assert excinfo.value.path == str(path)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="the GraphML reader does not check the root element and reads "
+    "an XML document of another kind as an empty graph",
+)
+def test_graphml_read_document_of_other_root_raises_format_error(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    path = tmp_path / "export.xml"
+    path.write_text("<html/>", encoding="utf-8")
+
+    with pytest.raises(FormatError) as excinfo:
+        graphml.read(path, schema)
+
+    assert excinfo.value.path == str(path)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="the GraphML reader stores every property data element of an "
+    "edge under one property key, so the last of two values replaces the "
+    "first",
+)
+def test_graphml_read_edge_with_two_properties_raises_format_error(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    other_key = (
+        '<key id="edge__FLOW__other" for="edge" attr.name="other"'
+        ' attr.type="string"/>\n'
+    )
+    path = tmp_path / "export.xml"
+    path.write_text(
+        _HEAD.replace("<graph id", other_key + "<graph id")
+        + _NODE.format(1)
+        + '<edge source="1" target="1"><data key="labelE">FLOW</data>'
+        '<data key="edge__FLOW__property">a</data>'
+        '<data key="edge__FLOW__other">b</data></edge>\n' + _TAIL,
+        encoding="utf-8",
     )
 
     with pytest.raises(FormatError) as excinfo:

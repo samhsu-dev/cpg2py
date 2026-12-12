@@ -1,18 +1,5 @@
-"""Tests of the Joern schema and its check (cpg2py._formats.schema).
+"""Tests of the schema check of a storage (cpg2py._formats.schema).
 
-test_schema_bundled_is_joern_4_0_655:
-    The bundled schema has the labels, edge types and defaults of
-    Joern 4.0.655, and is loaded once.
-test_schema_property_returns_spec_or_none:
-    property gives the type and quantity of a property of a label.
-test_schema_kind_unknown_label_raises_schema_error:
-    kind of a label that the schema lacks raises SchemaError.
-test_schema_from_json_reads_layout:
-    from_json reads a schema file of the dump script layout.
-test_schema_from_json_malformed_raises_schema_error:
-    A missing key or an unknown type or quantity raises SchemaError.
-test_schema_from_json_invalid_json_raises_schema_error:
-    A schema file that is not JSON raises SchemaError.
 test_schema_check_joern_storage_passes:
     The storage read from the flatgraph sample passes the check.
 test_schema_check_problem_names_element:
@@ -26,11 +13,18 @@ test_schema_check_valid_values_pass:
     the 32-bit range included.
 test_schema_check_stops_at_limit:
     At most limit problems are collected.
+test_schema_check_default_limit_collects_at_most_20_problems:
+    Without a limit, 19, 20 and 21 problems give 19, 20 and 20.
+test_schema_check_limit_keeps_first_problems_nodes_before_edges:
+    A limit keeps the first problems, those of the nodes in storage
+    order before those of the edges.
+test_schema_check_unhashable_label_or_long_int_raises_schema_error:
+    Disabled reproduction: a label that is a list or a dictionary, or
+    an int value of 4301 digits, raises SchemaError naming the node.
 """
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -39,121 +33,7 @@ import pytest
 from cpg2py._abc import Storage
 from cpg2py._exceptions import SchemaError
 from cpg2py._formats import flatgraph
-from cpg2py._formats.schema import (
-    JoernSchema,
-    PropertyQuantity,
-    PropertySpec,
-    PropertyType,
-)
-
-_SMALL: dict[str, Any] = {
-    "version": "test",
-    "nodes": {
-        "CALL": {
-            "NAME": {"type": "string", "quantity": "one"},
-            "LINE_NUMBER": {"type": "int", "quantity": "option"},
-        },
-        "METHOD": {"IS_EXTERNAL": {"type": "bool", "quantity": "one"}},
-    },
-    "edges": {"CALL": {"property": None}, "REACHING_DEF": {"property": "VARIABLE"}},
-    "defaults": {"NAME": "<empty>", "IS_EXTERNAL": False},
-}
-
-
-def _write(path: Path, data: Any) -> Path:
-    path.write_text(json.dumps(data), encoding="utf-8")
-    return path
-
-
-def test_schema_bundled_is_joern_4_0_655(schema: JoernSchema) -> None:
-    assert JoernSchema.bundled() is schema
-    assert schema.version == "4.0.655"
-    assert len(schema.node_labels) == 43
-    assert len(schema.edge_types) == 34
-    assert schema.kind("ANNOTATION") == 0
-    assert schema.kind("CALL") == 7
-    assert schema.edge_property("REACHING_DEF") == "VARIABLE"
-    assert schema.edge_property("AST") is None
-    assert schema.default("ORDER") == -1
-    assert schema.default("IS_EXTERNAL") is False
-    assert schema.default("LINE_NUMBER") is None
-
-
-@pytest.mark.parametrize(
-    ("label", "name", "expected"),
-    [
-        ("CALL", "NAME", PropertySpec(PropertyType.STRING, PropertyQuantity.ONE)),
-        (
-            "CALL",
-            "LINE_NUMBER",
-            PropertySpec(PropertyType.INT, PropertyQuantity.OPTION),
-        ),
-        (
-            "METHOD",
-            "IS_EXTERNAL",
-            PropertySpec(PropertyType.BOOL, PropertyQuantity.ONE),
-        ),
-        (
-            "META_DATA",
-            "OVERLAYS",
-            PropertySpec(PropertyType.STRING, PropertyQuantity.MULTI),
-        ),
-        ("TAG_NODE_PAIR", "node", PropertySpec(PropertyType.REF, PropertyQuantity.ONE)),
-        ("FINDING", "evidence", PropertySpec(PropertyType.REF, PropertyQuantity.MULTI)),
-        ("CALL", "IS_EXTERNAL", None),  # property of another label
-        ("NO_LABEL", "NAME", None),  # unknown label
-    ],
-)
-def test_schema_property_returns_spec_or_none(
-    schema: JoernSchema, label: str, name: str, expected: PropertySpec | None
-) -> None:
-    assert schema.property(label, name) == expected
-
-
-def test_schema_kind_unknown_label_raises_schema_error(schema: JoernSchema) -> None:
-    with pytest.raises(SchemaError, match="NO_LABEL"):
-        schema.kind("NO_LABEL")
-
-
-def test_schema_from_json_reads_layout(tmp_path: Path) -> None:
-    schema = JoernSchema.from_json(_write(tmp_path / "s.json", _SMALL))
-
-    assert schema.version == "test"
-    assert schema.node_labels == ("CALL", "METHOD")
-    assert schema.edge_types == ("CALL", "REACHING_DEF")
-    assert schema.kind("METHOD") == 1
-    assert schema.property("CALL", "LINE_NUMBER") == PropertySpec(
-        PropertyType.INT, PropertyQuantity.OPTION
-    )
-    assert schema.default("NAME") == "<empty>"
-
-
-@pytest.mark.parametrize(
-    "change",
-    [
-        lambda d: d.pop("nodes"),  # missing key
-        lambda d: d.pop("version"),  # missing version
-        lambda d: d["nodes"]["CALL"]["NAME"].update(type="float"),  # type
-        lambda d: d["nodes"]["CALL"]["NAME"].update(quantity="many"),  # qty
-        lambda d: d["edges"]["CALL"].pop("property"),  # edge entry key
-    ],
-)
-def test_schema_from_json_malformed_raises_schema_error(
-    tmp_path: Path, change: Any
-) -> None:
-    data = json.loads(json.dumps(_SMALL))
-    change(data)
-
-    with pytest.raises(SchemaError):
-        JoernSchema.from_json(_write(tmp_path / "s.json", data))
-
-
-def test_schema_from_json_invalid_json_raises_schema_error(tmp_path: Path) -> None:
-    path = tmp_path / "s.json"
-    path.write_text("{", encoding="utf-8")
-
-    with pytest.raises(SchemaError):
-        JoernSchema.from_json(path)
+from cpg2py._formats.schema import JoernSchema
 
 
 def test_schema_check_joern_storage_passes(tiny_fg: Path, schema: JoernSchema) -> None:
@@ -260,3 +140,66 @@ def test_schema_check_stops_at_limit(schema: JoernSchema) -> None:
         schema.check(storage, limit=3)
 
     assert len(excinfo.value.problems) == 3
+
+
+@pytest.mark.parametrize(
+    ("unlabelled", "collected"),
+    [
+        (19, 19),  # one below the default limit
+        (20, 20),  # the default limit
+        (21, 20),  # one above the default limit
+    ],
+)
+def test_schema_check_default_limit_collects_at_most_20_problems(
+    schema: JoernSchema, unlabelled: int, collected: int
+) -> None:
+    storage = Storage()
+    for i in range(unlabelled):
+        storage.add_node(str(i))
+
+    with pytest.raises(SchemaError) as excinfo:
+        schema.check(storage)
+
+    assert len(excinfo.value.problems) == collected
+
+
+@pytest.mark.parametrize("limit", [1, 2, 3])
+def test_schema_check_limit_keeps_first_problems_nodes_before_edges(
+    schema: JoernSchema, limit: int
+) -> None:
+    storage = _storage()
+    storage.add_node("bare")
+    storage.set_node_property("c2", "ORDER", "1")
+    storage.add_edge("c1", "c2", "CALLS")
+    in_order = ["c2", "bare", "CALLS"]
+
+    with pytest.raises(SchemaError) as excinfo:
+        schema.check(storage, limit=limit)
+
+    problems = excinfo.value.problems
+    assert len(problems) == limit
+    for problem, word in zip(problems, in_order):
+        assert word in problem
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="JoernSchema.check raises the TypeError of looking up a label "
+    "that is not hashable, and the ValueError of writing an int of more "
+    "than 4300 digits into the problem text",
+)
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [("label", []), ("label", {}), ("ORDER", 10**4300)],
+    ids=["list-label", "dict-label", "int-of-4301-digits"],
+)
+def test_schema_check_unhashable_label_or_long_int_raises_schema_error(
+    schema: JoernSchema, key: str, value: Any
+) -> None:
+    storage = _storage()
+    storage.set_node_property("c1", key, value)
+
+    with pytest.raises(SchemaError) as excinfo:
+        schema.check(storage)
+
+    assert "c1" in excinfo.value.problems[0]

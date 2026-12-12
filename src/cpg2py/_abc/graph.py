@@ -1,7 +1,11 @@
+"""Base class of the graph queriers: node and edge queries and
+traversal."""
+
 from __future__ import annotations
 
 import abc
 from collections.abc import Iterable
+from itertools import chain
 from typing import Callable, Generic, TypeVar
 
 from .edge import EdgeQuerier
@@ -16,7 +20,7 @@ _NodeCondition = Callable[[_GenericNode], bool]
 _EdgeCondition = Callable[[_GenericEdge], bool]
 
 
-def _always_true(_: object) -> bool:
+def always_true(_: object) -> bool:
     """Accept every node or edge; the default query condition."""
     return True
 
@@ -53,7 +57,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Args:
             storage: Storage instance containing the graph
         """
-        self.__graph: Storage = storage
+        self.__storage: Storage = storage
 
     @property
     def storage(self) -> Storage:
@@ -62,7 +66,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Returns:
             Storage instance
         """
-        return self.__graph
+        return self.__storage
 
     @abc.abstractmethod
     def node(self, node_id: str) -> _GenericNode:
@@ -101,7 +105,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
 
     def nodes(
         self,
-        where: _NodeCondition[_GenericNode] = _always_true,
+        where: _NodeCondition[_GenericNode] = always_true,
     ) -> Iterable[_GenericNode]:
         """Return all nodes matching the condition.
 
@@ -111,14 +115,14 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             Nodes matching the condition
         """
-        for node_id in self.__graph.nodes():
+        for node_id in self.__storage.nodes():
             node = self.node(node_id)
             if where(node):
                 yield node
 
     def first_node(
         self,
-        where: _NodeCondition[_GenericNode] = _always_true,
+        where: _NodeCondition[_GenericNode] = always_true,
     ) -> _GenericNode | None:
         """Return the first node matching the condition.
 
@@ -132,7 +136,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
 
     def edges(
         self,
-        where: _EdgeCondition[_GenericEdge] = _always_true,
+        where: _EdgeCondition[_GenericEdge] = always_true,
     ) -> Iterable[_GenericEdge]:
         """Return all edges matching the condition.
 
@@ -142,7 +146,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             Edges matching the condition
         """
-        for source, target, edge_type, key in self.__graph.edges():
+        for source, target, edge_type, key in self.__storage.edges():
             edge = self.edge(source, target, edge_type, key)
             if where(edge):
                 yield edge
@@ -150,7 +154,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
     def successors(
         self,
         node: _GenericNode,
-        where: _EdgeCondition[_GenericEdge] = _always_true,
+        where: _EdgeCondition[_GenericEdge] = always_true,
     ) -> Iterable[_GenericNode]:
         """Return the targets of the outgoing edges of node.
 
@@ -161,14 +165,14 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             The target of each edge the condition accepts
         """
-        for source, target, edge_type, key in self.__graph.out_edges(node.node_id):
+        for source, target, edge_type, key in self.__storage.out_edges(node.node_id):
             if where(self.edge(source, target, edge_type, key)):
                 yield self.node(target)
 
     def predecessors(
         self,
         node: _GenericNode,
-        where: _EdgeCondition[_GenericEdge] = _always_true,
+        where: _EdgeCondition[_GenericEdge] = always_true,
     ) -> Iterable[_GenericNode]:
         """Return the sources of the incoming edges of node.
 
@@ -179,47 +183,14 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             The source of each edge the condition accepts
         """
-        for source, target, edge_type, key in self.__graph.in_edges(node.node_id):
+        for source, target, edge_type, key in self.__storage.in_edges(node.node_id):
             if where(self.edge(source, target, edge_type, key)):
                 yield self.node(source)
-
-    def __bfs_search(
-        self,
-        root: _GenericNode,
-        where: _EdgeCondition[_GenericEdge],
-        max_depth: int | None,
-        reverse: bool,
-    ) -> Iterable[_GenericNode]:
-        """Return the nodes reachable from root in BFS order, not root.
-
-        Args:
-            root: Starting node
-            where: Edge condition filter
-            max_depth: Largest distance from root, or None for no limit
-            reverse: If True, traverse backwards
-
-        Yields:
-            Nodes in BFS order (excluding root)
-        """
-        step = self.predecessors if reverse else self.successors
-        seen = {root.node_id}
-        level = [root]
-        depth = 0
-        while level and (max_depth is None or depth < max_depth):
-            depth += 1
-            next_level: list[_GenericNode] = []
-            for current in level:
-                for neighbour in step(current, where):
-                    if neighbour.node_id not in seen:
-                        seen.add(neighbour.node_id)
-                        next_level.append(neighbour)
-                        yield neighbour
-            level = next_level
 
     def descendants(
         self,
         node: _GenericNode,
-        where: _EdgeCondition[_GenericEdge] = _always_true,
+        where: _EdgeCondition[_GenericEdge] = always_true,
         max_depth: int | None = None,
     ) -> Iterable[_GenericNode]:
         """Return the descendants of node in BFS order, node excluded.
@@ -237,12 +208,12 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
             ValueError: If max_depth is negative
         """
         _check_max_depth(max_depth)
-        return self.__bfs_search(node, where, max_depth, reverse=False)
+        return _bfs(node, lambda n: self.successors(n, where), max_depth)
 
     def ancestors(
         self,
         node: _GenericNode,
-        where: _EdgeCondition[_GenericEdge] = _always_true,
+        where: _EdgeCondition[_GenericEdge] = always_true,
         max_depth: int | None = None,
     ) -> Iterable[_GenericNode]:
         """Return the ancestors of node in BFS order, node excluded.
@@ -260,7 +231,27 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
             ValueError: If max_depth is negative
         """
         _check_max_depth(max_depth)
-        return self.__bfs_search(node, where, max_depth, reverse=True)
+        return _bfs(node, lambda n: self.predecessors(n, where), max_depth)
+
+
+def _bfs(
+    root: _GenericNode,
+    step: Callable[[_GenericNode], Iterable[_GenericNode]],
+    max_depth: int | None,
+) -> Iterable[_GenericNode]:
+    # Yields the nodes within max_depth steps of root, nearest first.
+    seen = {root.node_id}
+    level = [root]
+    depth = 0
+    while level and (max_depth is None or depth < max_depth):
+        depth += 1
+        next_level: list[_GenericNode] = []
+        for neighbour in chain.from_iterable(map(step, level)):
+            if neighbour.node_id not in seen:
+                seen.add(neighbour.node_id)
+                next_level.append(neighbour)
+                yield neighbour
+        level = next_level
 
 
 def _check_max_depth(max_depth: int | None) -> None:

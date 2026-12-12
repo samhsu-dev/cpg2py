@@ -5,7 +5,8 @@ test_exceptions_subclass_inherits_from_cpg_error:
 test_exceptions_cpg_error_derives_from_exception:
     CpgError derives from Exception.
 test_exceptions_concrete_error_is_caught_as_cpg_error:
-    An except CpgError clause catches a concrete exception.
+    An except CpgError clause catches the NodeNotFoundError a storage
+    raises for an absent node.
 test_exceptions_node_not_found_default_message_names_node:
     The default message names the node and node_id is set.
 test_exceptions_node_not_found_custom_message_replaces_default:
@@ -36,6 +37,7 @@ from cpg2py import (
     CpgError,
     EdgeNotFoundError,
     NodeNotFoundError,
+    Storage,
     TopFileNotFoundError,
 )
 from cpg2py._exceptions import FormatError, SchemaError
@@ -62,10 +64,14 @@ def test_exceptions_cpg_error_derives_from_exception() -> None:
 
 
 def test_exceptions_concrete_error_is_caught_as_cpg_error() -> None:
-    with pytest.raises(CpgError) as excinfo:
-        raise NodeNotFoundError("n1")
+    caught = None
 
-    assert isinstance(excinfo.value, NodeNotFoundError)
+    try:
+        Storage().node_properties("n1")
+    except CpgError as error:
+        caught = error
+
+    assert type(caught) is NodeNotFoundError
 
 
 @pytest.mark.parametrize(

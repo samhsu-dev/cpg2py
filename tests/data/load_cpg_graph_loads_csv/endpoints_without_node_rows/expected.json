@@ -5,9 +5,9 @@
     "3": {}
   },
   "edges": [
-    {"from": "1", "to": "2", "type": "T",
+    {"from": "1", "to": "2", "type": "T", "key": 0,
      "props": {"start": "1", "end": "2", "type": "T"}},
-    {"from": "3", "to": "1", "type": "T",
+    {"from": "3", "to": "1", "type": "T", "key": 0,
      "props": {"start": "3", "end": "1", "type": "T"}}
   ]
 }

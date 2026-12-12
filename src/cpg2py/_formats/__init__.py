@@ -4,12 +4,21 @@ flatgraph writer."""
 from __future__ import annotations
 
 import enum
+import os
 from pathlib import Path
 from typing import Callable
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
-from . import flatgraph, graphml, graphson, neo4jcsv, overflowdb
+from . import (
+    _flatgraph_file,
+    _mvstore,
+    flatgraph,
+    graphml,
+    graphson,
+    neo4jcsv,
+    overflowdb,
+)
 from .schema import JoernSchema, PropertyQuantity, PropertySpec, PropertyType
 
 _PROBE = 4096
@@ -27,9 +36,9 @@ class GraphFormat(str, enum.Enum):
     PHPJOERN_CSV = "phpjoern-csv"
 
 
-_Reader = Callable[[Path, JoernSchema], GraphBase]
+_ReadFunction = Callable[[Path, JoernSchema], GraphBase]
 
-_READERS: dict[GraphFormat, _Reader] = {
+_READERS: dict[GraphFormat, _ReadFunction] = {
     GraphFormat.FLATGRAPH: flatgraph.read,
     GraphFormat.OVERFLOWDB: overflowdb.read,
     GraphFormat.NEO4J_CSV: neo4jcsv.read,
@@ -50,13 +59,13 @@ def detect_format(path: Path) -> GraphFormat:
         return _detect_folder(path)
     with open(path, "rb") as file:
         head = file.read(_PROBE)
-        file.seek(0, 2)
+        file.seek(0, os.SEEK_END)
         size = file.tell()
         file.seek(max(size - _PROBE, 0))
         tail = file.read()
-    if head.startswith(flatgraph.MAGIC):
+    if head.startswith(_flatgraph_file.MAGIC):
         return GraphFormat.FLATGRAPH
-    if head.startswith(b"H:2,"):
+    if head.startswith(_mvstore.MAGIC):
         return GraphFormat.OVERFLOWDB
     text = head.lstrip()
     if text.startswith(b"<") and b"<graphml" in head:

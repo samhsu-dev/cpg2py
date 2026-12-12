@@ -8,7 +8,7 @@ from typing import Any
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
-from ._export import NodeTable, add_edge, edge_property_name
+from ._export import FileEdges, Malformed, NodeTable, edge_property_name
 from .schema import JoernSchema
 
 _GRAPH = "tinker:graph"
@@ -35,27 +35,45 @@ def _values(path: str, prop: Any) -> list[Any]:
     return [_value(path, held)]
 
 
+def _lists(path: str, document: Any) -> tuple[list[Any], list[Any]]:
+    """Return the vertices and the edges of a GraphSON document."""
+    with Malformed(path, "document"):
+        if document["@type"] != _GRAPH:
+            raise FormatError(
+                path, f"document type {document['@type']!r}, not {_GRAPH}"
+            )
+        graph = document["@value"]
+        return list(graph["vertices"]), list(graph["edges"])
+
+
 def _read(path: str, document: Any, schema: JoernSchema) -> GraphBase:
-    if document["@type"] != _GRAPH:
-        raise FormatError(path, f"document type {document['@type']!r}, not {_GRAPH}")
-    graph = document["@value"]
+    vertices, edges = _lists(path, document)
     table = NodeTable(path, schema)
-    for vertex in graph["vertices"]:
-        values = {
-            name: _values(path, prop) for name, prop in vertex["properties"].items()
-        }
-        table.add(str(_value(path, vertex["id"])), str(vertex["label"]), values)
-    builder = table.builder()
-    for edge in graph["edges"]:
-        etype = str(edge["label"])
-        props = {
-            edge_property_name(schema, etype): _value(path, prop["@value"])
-            for prop in edge["properties"].values()
-        }
-        src = str(_value(path, edge["outV"]))
-        dst = str(_value(path, edge["inV"]))
-        add_edge(builder, path, src, dst, etype, props)
-    return builder.freeze()
+    _add_vertices(table, vertices)
+    file_edges = FileEdges(table.builder(), path)
+    with Malformed(path, "edge") as reading:
+        for index, edge in enumerate(edges):
+            reading.index = index
+            etype = str(edge["label"])
+            props = {
+                edge_property_name(schema, etype): _value(path, prop["@value"])
+                for prop in edge["properties"].values()
+            }
+            src = str(_value(path, edge["outV"]))
+            dst = str(_value(path, edge["inV"]))
+            file_edges.add_edge(src, dst, etype, props)
+    return file_edges.freeze()
+
+
+def _add_vertices(table: NodeTable, vertices: list[Any]) -> None:
+    path = table.path
+    with Malformed(path, "vertex") as reading:
+        for index, vertex in enumerate(vertices):
+            reading.index = index
+            values = {
+                name: _values(path, prop) for name, prop in vertex["properties"].items()
+            }
+            table.add(str(_value(path, vertex["id"])), str(vertex["label"]), values)
 
 
 def read(path: Path, schema: JoernSchema) -> GraphBase:
@@ -73,8 +91,5 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
         try:
             document = json.load(file)
         except ValueError as error:
-            raise FormatError(name, f"not JSON: {error}") from None
-    try:
-        return _read(name, document, schema)
-    except (KeyError, TypeError, ValueError, AttributeError) as error:
-        raise FormatError(name, f"malformed GraphSON: {error!r}") from error
+            raise FormatError(name, f"not JSON: {error}") from error
+    return _read(name, document, schema)

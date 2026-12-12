@@ -1,6 +1,6 @@
 # CPG Querier Design
 
-The [graph querier](glossary-graph.md#graph-querier) for a [code property graph (CPG)](glossary-graph.md#code-property-graph-cpg) exported by Joern, its CSV loader and its TSV writer. Base classes: [design-querier.md](design-querier.md); storage: [design-storage.md](design-storage.md); mapping from a [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) to a storage: [model.md](model.md) Cross-Structure Contracts.
+The [graph querier](glossary-graph.md#graph-querier) for a [code property graph (CPG)](glossary-graph.md#code-property-graph-cpg) exported by phpjoern, its CSV loader and its TSV writer. Base classes: [design-querier.md](design-querier.md); storage: [design-storage.md](design-storage.md); mapping from a [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) to a storage: [model.md](model.md) Cross-Structure Contracts.
 
 ## Design Overview
 
@@ -54,20 +54,20 @@ Methods:
   - **Input:** `node`, the node a value flows to; `where`, an additional edge condition.
   - **Output:** the nodes the value flows from.
 - **`top_file_node(node: CpgNode) -> CpgNode`**
-  - **Behavior:** finds the [top file node](glossary-graph.md#top-file-node) of `node` by a depth-first search that reads the storage at each call and keeps no result between calls, so a call after a storage change gives the result of the changed storage. A node is the result when its `type` is `File` or its `flags` contain `TOPLEVEL_FILE`; otherwise the search continues with its predecessors over edges with `CpgEdge.type` in `PARENT_OF`, `ENTRY`, `EXIT`, in incidence order, and returns the first result. It visits each node once, so it ends on a cycle. It logs the failure at level `ERROR`.
+  - **Behavior:** finds the [top file node](glossary-graph.md#top-file-node) of `node` by a depth-first search that reads the storage at each call and keeps no result between calls, so a call after a storage change gives the result of the changed storage. A node is the result when its `type` is `File` or its `flags` contain `TOPLEVEL_FILE`; otherwise the search continues with its predecessors over edges with `CpgEdge.type` in `PARENT_OF`, `ENTRY`, `EXIT`, in the [storage order](glossary-graph.md#storage-order) of its incoming edges, and returns the first result. It visits each node once, so it ends on a cycle. It logs the failure at level `ERROR`.
   - **Input:** `node`, the node to start from.
   - **Output:** the top file node.
   - **Errors:** `NodeNotFoundError` when `node` is not in the storage; `TopFileNotFoundError` when the search reaches no top file node.
 
 ### CpgNode
 
-- **Responsibility**: reads the Joern node properties under typed names. Each accessor returns the first property found among the listed keys (`NodeQuerier.first_property`).
+- **Responsibility**: reads the node properties of a phpjoern CSV pair under typed names. Each accessor returns the first property found among the listed keys (`NodeQuerier.first_property`).
 - **Input and errors**: each accessor is a property with no input and raises `NodeNotFoundError` once the node is removed.
 
 | Accessor | Behavior (keys tried) | Output |
 |----------|-----------------------|--------|
 | `code -> str \| None` | `code` | value |
-| `label -> str \| None` | `labels:label`, `labels` | value |
+| `label -> str \| None` | `labels:label`, `labels` | the text of the phpjoern `labels` column; it is not the [node label](glossary-graph.md#node-label), which is the property `label` of a node read from a Joern graph file format |
 | `flags -> list[str]` | `flags:string_array`, `flags:string[]`, `flags` | value split on single spaces; `[]` when absent, `['']` for an empty cell |
 | `line_number -> int \| None` | `lineno:int`, `lineno` | `int` when `str.isdecimal` accepts the text, so that `"12"` gives `12` and `"²"`, `"-1"` and `""` give `None` |
 | `child_index -> int \| None` | `childnum:int`, `childnum` | the [child index](glossary-graph.md#child-index), same conversion |
@@ -81,7 +81,7 @@ Methods:
 
 ### CpgEdge
 
-- **Responsibility**: reads the Joern edge properties under typed names.
+- **Responsibility**: reads the edge properties of a phpjoern CSV pair under typed names.
 - **Input and errors**: each accessor is a property with no input and raises `EdgeNotFoundError` once the edge is removed.
 
 | Accessor | Behavior (keys tried) | Output |
@@ -94,7 +94,7 @@ Methods:
 ## Function Specifications
 
 - **`load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph`** (`cpg2py`) — Responsibility: loads a [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) into a `CpgGraph`.
-  - **Behavior:** runs the phpjoern CSV reader of `src/cpg2py/_loaders.py`, which `load_storage` also runs for a folder of format `PHPJOERN_CSV`, and wraps its storage. The reader reads the node CSV file, then the edge CSV file, into a new `Storage` under [model.md](model.md) Cross-Structure Contracts. The source, target and edge type columns, `start`, `end` and `type` or their `:str` forms, and the edge key column `key:int` follow that contract. It logs a warning to the `cpg2py` logger for a duplicate node, a duplicate edge and each node it creates for a source or target; the level of that logger decides whether the warning is shown.
+  - **Behavior:** runs the phpjoern CSV reader of `src/cpg2py/_phpjoern_csv.py`, which `load_storage` also runs for a folder of format `PHPJOERN_CSV`, and wraps its storage. `load_cpg_graph` and `save_tsv` take the node file and the edge file as two paths, under any file names; `load_storage` takes one folder and reads its files `nodes.csv` and `rels.csv`. The reader reads the node CSV file, then the edge CSV file, into a new `Storage` under [model.md](model.md) Cross-Structure Contracts. The source, target and edge type columns, `start`, `end` and `type` or their `:str` forms, and the edge key column `key:int` follow that contract. It logs a warning to the `cpg2py` logger for a duplicate node, a duplicate edge and each node it creates for a source or target; the level of that logger decides whether the warning is shown.
   - **Input:** `nodes`, the node file; `edges`, the edge file.
   - **Output:** the `CpgGraph` over the new storage.
   - **Errors:** `OSError` when a file cannot be read; `ValueError` for a `key:int` cell that is not an integer.
@@ -137,3 +137,6 @@ except NodeNotFoundError as error:
 ## Open Gaps
 
 - Should the traversals of `CpgGraph` and `CpgEdge.type` fall back to `edge_type` when an edge has no `type` property? Edges built through `Storage.add_edge` alone are never followed.
+- The phpjoern CSV reader raises `csv.Error` for a cell of more than 131072 characters, the field size limit of the `csv` module, so `load_cpg_graph` and `load_storage` cannot read back a pair in which `save_tsv` wrote a longer string value.
+- `CpgNode.line_number`, `child_index`, `func_id` and `end_line_number` and `CpgEdge.start` and `end` raise `ValueError` for a text of more than 4300 decimal digits that `str.isdecimal` accepts, since Python's limit on the conversion of decimal text to `int` refuses it.
+- `save_tsv` raises `ValueError` in place of `TypeError` for a property value that holds itself, such as a list appended to itself: `json.dumps` reports the circular reference with that error. No file is opened.

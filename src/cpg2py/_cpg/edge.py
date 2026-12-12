@@ -1,39 +1,40 @@
+"""Edge querier of a code property graph read from a phpjoern CSV
+pair."""
+
 from __future__ import annotations
 
 from .._abc import EdgeQuerier
-
-
-def _decimal(*texts: str) -> int | None:
-    """Return the first text of decimal digits as an int, else None."""
-    return next((int(text) for text in texts if text.isdecimal()), None)
+from ._columns import decimal
 
 
 class CpgEdge(EdgeQuerier):
-    """Edge of a code property graph with accessors for its columns.
+    """Edge of a code property graph with accessors for its properties.
 
-    An accessor that names several columns returns the first present
-    one.
+    An accessor that names several property keys returns the first of
+    their values that is not None.
 
     Attributes:
-        start: Column "start" or "start:START_ID" as an integer; the
-            source node identifier as an integer when that is absent or
-            str.isdecimal rejects it; None when it rejects both.
-        end: Column "end" or "end:END_ID" as an integer; the target
-            node identifier as an integer when that is absent or
-            str.isdecimal rejects it; None when it rejects both.
-        type: Column "type" or "type:TYPE".
-        variable: Column "var".
+        start: Property "start" or "start:START_ID" as an integer when
+            str.isdecimal accepts its text. Otherwise the source node
+            identifier as an integer when str.isdecimal accepts that.
+            Otherwise None.
+        end: Property "end" or "end:END_ID" as an integer when
+            str.isdecimal accepts its text. Otherwise the target node
+            identifier as an integer when str.isdecimal accepts that.
+            Otherwise None.
+        type: Property "type" or "type:TYPE".
+        variable: Property "var".
     """
 
     @property
     def start(self) -> int | None:
-        column = self.first_property("start", "start:START_ID")
-        return _decimal(str(column), self.source_id)
+        value = self.first_property("start", "start:START_ID")
+        return decimal(str(value), self.source_id)
 
     @property
     def end(self) -> int | None:
-        column = self.first_property("end", "end:END_ID")
-        return _decimal(str(column), self.target_id)
+        value = self.first_property("end", "end:END_ID")
+        return decimal(str(value), self.target_id)
 
     @property
     def type(self) -> str | None:

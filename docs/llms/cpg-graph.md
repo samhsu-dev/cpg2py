@@ -5,11 +5,10 @@
 ## Quick Start
 
 ```python
-from pathlib import Path
-
 from cpg2py import load_cpg_graph, save_tsv
 
-graph = load_cpg_graph(Path("nodes.csv"), Path("rels.csv"))
+# nodes.csv and rels.csv hold the rows of the README.md Usage section.
+graph = load_cpg_graph("nodes.csv", "rels.csv")
 func = graph.first_node(lambda n: n.type == "AST_FUNC_DECL")
 print(func.node_id, func.name, func.line_number)  # 2 main 3
 print([c.name for c in graph.children(func)])  # ['x']
@@ -33,12 +32,16 @@ Constructors and writer:
 - **`edges(where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgEdge]`** — Yields every edge the condition accepts.
 - **`top_file_node(node: CpgNode) -> CpgNode`** — Returns the file node that contains the node, searched in the storage at each call. Raises `NodeNotFoundError` when `node` is not in the storage and `TopFileNotFoundError` when no file node is reachable.
 
-`CpgGraph` traversal (each yields `CpgNode` objects; the condition `where` receives a `CpgEdge`):
+`CpgGraph` traversal:
 
-- **`successors(node: CpgNode, where=...)`** / **`predecessors(node: CpgNode, where=...)`** — Targets of outgoing edges / sources of incoming edges the condition accepts.
-- **`children(node: CpgNode, where=...)`** / **`parents(node: CpgNode, where=...)`** — Same, over `PARENT_OF` edges.
-- **`flows_to(node: CpgNode, where=...)`** / **`flows_from(node: CpgNode, where=...)`** — Same, over `FLOWS_TO` edges.
-- **`descendants(node: CpgNode, where=..., max_depth: int | None = None)`** / **`ancestors(node: CpgNode, where=..., max_depth: int | None = None)`** — Every node reachable over outgoing / incoming edges the condition accepts, nearest first, excluding `node`; `max_depth=k` keeps the nodes at most `k` edges away, and a negative `max_depth` raises `ValueError`.
+- **`successors(node: CpgNode, where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgNode]`** — Yields the target of each outgoing edge the condition accepts.
+- **`predecessors(node: CpgNode, where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgNode]`** — Yields the source of each incoming edge the condition accepts.
+- **`children(node: CpgNode, where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgNode]`** — Yields the successors over `PARENT_OF` edges.
+- **`parents(node: CpgNode, where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgNode]`** — Yields the predecessors over `PARENT_OF` edges.
+- **`flows_to(node: CpgNode, where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgNode]`** — Yields the successors over `FLOWS_TO` edges.
+- **`flows_from(node: CpgNode, where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgNode]`** — Yields the predecessors over `FLOWS_TO` edges.
+- **`descendants(node: CpgNode, where: Callable[[CpgEdge], bool] = ..., max_depth: int | None = None) -> Iterable[CpgNode]`** — Yields every node reachable over outgoing edges the condition accepts, nearest first, excluding `node`; `max_depth=k` keeps the nodes at most `k` edges away. Raises `ValueError` when `max_depth` is negative.
+- **`ancestors(node: CpgNode, where: Callable[[CpgEdge], bool] = ..., max_depth: int | None = None) -> Iterable[CpgNode]`** — Yields the same over incoming edges. Raises `ValueError` when `max_depth` is negative.
 
 `CpgNode` accessors: `code`, `label`, `flags` (`list[str]`), `line_number`, `child_index`, `func_id`, `end_line_number` (`int | None`), `class_name`, `namespace`, `name`, `comment`, `type`; plus `node_id`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(name, value)`, `set_properties(properties)`.
 

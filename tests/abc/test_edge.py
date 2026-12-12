@@ -19,6 +19,8 @@ test_edge_querier_first_property_falsy_value_is_returned:
     A falsy value that is not None counts as found.
 test_edge_querier_first_property_removed_edge_raises_edge_not_found:
     first_property raises EdgeNotFoundError once the edge is removed.
+test_edge_querier_first_property_no_name_removed_edge_returns_none:
+    first_property without a name returns None for a removed edge.
 test_edge_querier_get_property_reads_one_key:
     get_property gives the value of one key, None when it is absent.
 test_edge_querier_get_property_second_name_raises_type_error:
@@ -152,6 +154,7 @@ def test_edge_querier_first_property_returns_first_non_none(
         0,  # zero
         "",  # empty string
         False,  # boolean false
+        [],  # empty list
     ],
 )
 def test_edge_querier_first_property_falsy_value_is_returned(
@@ -161,7 +164,10 @@ def test_edge_querier_first_property_falsy_value_is_returned(
         ("1", "2", "T"), {"a": value, "b": "later"}
     )
 
-    assert edge.first_property("a", "b") == value
+    found = edge.first_property("a", "b")
+
+    assert found == value
+    assert type(found) is type(value)
 
 
 def test_edge_querier_first_property_removed_edge_raises_edge_not_found(
@@ -171,6 +177,14 @@ def test_edge_querier_first_property_removed_edge_raises_edge_not_found(
 
     with pytest.raises(EdgeNotFoundError):
         edge.first_property("w")
+
+
+def test_edge_querier_first_property_no_name_removed_edge_returns_none(
+    storage_with_single_edge: Storage, edge: EdgeQuerier
+) -> None:
+    storage_with_single_edge.remove_edge(("1", "2", "T"))
+
+    assert edge.first_property() is None
 
 
 @pytest.mark.parametrize(

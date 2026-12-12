@@ -1,3 +1,6 @@
+"""The storage: a directed multigraph of a base layer and a delta
+layer."""
+
 from __future__ import annotations
 
 from bisect import bisect_right
@@ -5,10 +8,8 @@ from collections.abc import Iterable, Iterator
 from typing import Any, Tuple, Union
 
 from .._exceptions import EdgeNotFoundError, NodeNotFoundError
-from .._logger import get_logger
+from ._delta import DeltaProperties
 from .base import GraphBase, GraphBuilder
-
-logger = get_logger(__name__)
 
 EdgeId = Tuple[str, str, str, int]
 """Edge identifier: (source, target, edge type, edge key)."""
@@ -39,12 +40,16 @@ class Storage:
             base = GraphBuilder().freeze()
         self.__base = base
         self.__type_index = {t: i for i, t in enumerate(base.types)}
-        self.__removed_nodes: set[int] = set()
-        self.__node_props: dict[int, dict[str, Any]] = {}
-        self.__added_nodes: dict[str, dict[str, Any]] = {}
-        self.__removed_edges: set[int] = set()
-        self.__edge_props: dict[int, dict[str, Any]] = {}
-        self.__added_edges: dict[EdgeId, dict[str, Any]] = {}
+        self.__node_delta: DeltaProperties[str] = DeltaProperties(
+            base.node_keys, base.node_cols, base.index.get, NodeNotFoundError
+        )
+        self.__added_nodes = self.__node_delta.added
+        self.__removed_nodes = self.__node_delta.removed
+        self.__edge_delta: DeltaProperties[EdgeId] = DeltaProperties(
+            base.edge_keys, base.edge_cols, self.__base_edge, _edge_not_found
+        )
+        self.__added_edges = self.__edge_delta.added
+        self.__removed_edges = self.__edge_delta.removed
         self.__added_out: dict[str, list[EdgeId]] = {}
         self.__added_in: dict[str, list[EdgeId]] = {}
         self.__changes = 0
@@ -60,18 +65,18 @@ class Storage:
 
     def __base_edge(self, eid: EdgeId) -> int | None:
         """Return the edge index of a base edge that is not removed."""
-        src = self.__base_node(eid[0])
-        dst = self.__base.index.get(eid[1])
-        typ = self.__type_index.get(eid[2])
-        if src is None or dst is None or typ is None:
+        sidx = self.__base_node(eid[0])
+        didx = self.__base.index.get(eid[1])
+        tidx = self.__type_index.get(eid[2])
+        if sidx is None or didx is None or tidx is None:
             return None
         base = self.__base
         # Linear in the out-degree of the source
         # (design-storage.md Open Gaps).
-        for e in range(base.out_off[src], base.out_off[src + 1]):
+        for e in range(base.out_off[sidx], base.out_off[sidx + 1]):
             if (
-                base.out_dst[e] == dst
-                and base.out_typ[e] == typ
+                base.out_dst[e] == didx
+                and base.out_typ[e] == tidx
                 and base.out_key[e] == eid[3]
                 and e not in self.__removed_edges
             ):
@@ -205,52 +210,13 @@ class Storage:
 
     # Graph properties
 
-    def __props(
-        self,
-        idx: int,
-        changed: dict[int, dict[str, Any]],
-        keys: list[tuple[str, ...]],
-        cols: dict[str, dict[int, Any]],
-    ) -> dict[str, Any]:
-        """Return the current property dictionary of a base element."""
-        props = changed.get(idx)
-        if props is not None:
-            return props
-        return {key: cols[key][idx] for key in keys[idx]}
-
-    def __writable_node(self, node_id: str) -> dict[str, Any]:
-        """Return the delta dict of a node, copying base props."""
-        props = self.__added_nodes.get(node_id)
-        if props is not None:
-            return props
-        idx = self.__base_node(node_id)
-        if idx is None:
-            raise NodeNotFoundError(node_id)
-        base = self.__base
-        props = self.__props(idx, self.__node_props, base.node_keys, base.node_cols)
-        self.__node_props[idx] = props
-        return props
-
-    def __writable_edge(self, edge: EdgeId) -> dict[str, Any]:
-        """Return the delta dict of an edge, copying base props."""
-        props = self.__added_edges.get(edge)
-        if props is not None:
-            return props
-        idx = self.__base_edge(edge)
-        if idx is None:
-            raise _edge_not_found(edge)
-        base = self.__base
-        props = self.__props(idx, self.__edge_props, base.edge_keys, base.edge_cols)
-        self.__edge_props[idx] = props
-        return props
-
     def set_node_properties(self, node_id: str, properties: dict[str, Any]) -> None:
         """Merge properties into the node's dictionary.
 
         Raises:
             NodeNotFoundError: If the node is absent.
         """
-        target = self.__writable_node(str(node_id))
+        target = self.__node_delta.writable(str(node_id))
         target.update({str(k): v for k, v in properties.items()})
 
     def node_properties(self, node_id: str) -> dict[str, Any]:
@@ -259,17 +225,7 @@ class Storage:
         Raises:
             NodeNotFoundError: If the node is absent.
         """
-        node_id = str(node_id)
-        props = self.__added_nodes.get(node_id)
-        if props is not None:
-            return dict(props)
-        idx = self.__base_node(node_id)
-        if idx is None:
-            raise NodeNotFoundError(node_id)
-        base = self.__base
-        return dict(
-            self.__props(idx, self.__node_props, base.node_keys, base.node_cols)
-        )
+        return dict(self.__node_delta.current(str(node_id)))
 
     def set_node_property(self, node_id: str, name: str, value: Any) -> None:
         """Set the node property with property key name.
@@ -277,7 +233,7 @@ class Storage:
         Raises:
             NodeNotFoundError: If the node is absent.
         """
-        self.__writable_node(str(node_id))[str(name)] = value
+        self.__node_delta.writable(str(node_id))[str(name)] = value
 
     def node_property(self, node_id: str, name: str) -> Any | None:
         """Return the node property with property key name; None if
@@ -286,17 +242,7 @@ class Storage:
         Raises:
             NodeNotFoundError: If the node is absent.
         """
-        node_id, key = str(node_id), str(name)
-        props = self.__added_nodes.get(node_id)
-        if props is not None:
-            return props.get(key)
-        idx = self.__base_node(node_id)
-        if idx is None:
-            raise NodeNotFoundError(node_id)
-        changed = self.__node_props.get(idx)
-        if changed is not None:
-            return changed.get(key)
-        return self.__base.node_cols.get(key, {}).get(idx)
+        return self.__node_delta.value(str(node_id), str(name))
 
     def set_edge_properties(
         self, edge_id: _EdgeArg, properties: dict[str, Any]
@@ -306,7 +252,7 @@ class Storage:
         Raises:
             EdgeNotFoundError: If the edge is absent.
         """
-        target = self.__writable_edge(_edge_id(edge_id))
+        target = self.__edge_delta.writable(_edge_id(edge_id))
         target.update({str(k): v for k, v in properties.items()})
 
     def edge_properties(self, edge_id: _EdgeArg) -> dict[str, Any]:
@@ -315,17 +261,7 @@ class Storage:
         Raises:
             EdgeNotFoundError: If the edge is absent.
         """
-        edge = _edge_id(edge_id)
-        props = self.__added_edges.get(edge)
-        if props is not None:
-            return dict(props)
-        idx = self.__base_edge(edge)
-        if idx is None:
-            raise _edge_not_found(edge)
-        base = self.__base
-        return dict(
-            self.__props(idx, self.__edge_props, base.edge_keys, base.edge_cols)
-        )
+        return dict(self.__edge_delta.current(_edge_id(edge_id)))
 
     def set_edge_property(self, edge_id: _EdgeArg, name: str, value: Any) -> None:
         """Set the edge property with property key name.
@@ -333,7 +269,7 @@ class Storage:
         Raises:
             EdgeNotFoundError: If the edge is absent.
         """
-        self.__writable_edge(_edge_id(edge_id))[str(name)] = value
+        self.__edge_delta.writable(_edge_id(edge_id))[str(name)] = value
 
     def edge_property(self, edge_id: _EdgeArg, name: str) -> Any | None:
         """Return the edge property with property key name; None if
@@ -342,17 +278,7 @@ class Storage:
         Raises:
             EdgeNotFoundError: If the edge is absent.
         """
-        edge, key = _edge_id(edge_id), str(name)
-        props = self.__added_edges.get(edge)
-        if props is not None:
-            return props.get(key)
-        idx = self.__base_edge(edge)
-        if idx is None:
-            raise _edge_not_found(edge)
-        changed = self.__edge_props.get(idx)
-        if changed is not None:
-            return changed.get(key)
-        return self.__base.edge_cols.get(key, {}).get(idx)
+        return self.__edge_delta.value(_edge_id(edge_id), str(name))
 
     def __repr__(self) -> str:
         """Return a string representation of the graph."""
@@ -426,12 +352,12 @@ class Storage:
     def __remove_base_node(self, idx: int) -> None:
         base = self.__base
         self.__removed_nodes.add(idx)
-        self.__node_props.pop(idx, None)
+        self.__node_delta.changed.pop(idx, None)
         incident = [*range(base.out_off[idx], base.out_off[idx + 1])]
         incident += base.in_edge[base.in_off[idx] : base.in_off[idx + 1]]
         for e in incident:
             self.__removed_edges.add(e)
-            self.__edge_props.pop(e, None)
+            self.__edge_delta.changed.pop(e, None)
 
     def __remove_added_edge(self, edge: EdgeId) -> None:
         del self.__added_edges[edge]
@@ -452,6 +378,6 @@ class Storage:
             if idx is None:
                 return False
             self.__removed_edges.add(idx)
-            self.__edge_props.pop(idx, None)
+            self.__edge_delta.changed.pop(idx, None)
         self.__changes += 1
         return True

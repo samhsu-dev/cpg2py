@@ -22,8 +22,8 @@ The type alias `EdgeId = tuple[str, str, str, int]` names an [edge identifier](g
 - **Construction**: `Storage(base: GraphBase | None = None)`; without `base` the base layer is empty.
 - **State** (private):
   - the `GraphBase`.
-  - delta of nodes: the set of removed base node indices; for each base node index changed by a property write, its complete property dictionary; for each added node identifier, its property dictionary and its lists of added outgoing and incoming edge identifiers, in addition order.
-  - delta of edges: the set of removed base edge indices; for each base edge index changed by a property write, its complete property dictionary; for each added edge identifier, its property dictionary in addition order; for each node identifier with an added edge, the added outgoing and incoming edge identifiers.
+  - delta of nodes: the set of removed base node indices; for each base node index changed by a property write, its complete property dictionary; for each added node identifier, its property dictionary, in addition order.
+  - delta of edges: the set of removed base edge indices; for each base edge index changed by a property write, its complete property dictionary; for each added edge identifier, its property dictionary, in addition order; for each node identifier, of a base node or an added node, that is the source or the target of an added edge, the list of its added outgoing and the list of its added incoming edge identifiers, in addition order.
   - a change counter that every structure change increments.
 - **Input conversion**: every method converts a node identifier, the source, target and edge type of an edge identifier, and each property key with `str()`, and the edge key with `int()`, before use.
 - **Errors**: a method with no Errors entry raises no exception of its own. `add_node`, `remove_node` and `remove_edge` report by their return value whether they changed the storage; every property method raises when its node or edge is absent.
@@ -150,3 +150,5 @@ print([n.node_id for n in graph.children(graph.node("1"))])  # ['2']
 ## Open Gaps
 
 - Performance risk: `contains_edge`, the edge property methods and `remove_edge` on a base edge scan the outgoing slice of the source; a node with many outgoing edges makes each call linear in that count.
+- Which edge identifier tuples and edge key values does `Storage` reject? It checks neither: a method with a parameter `edge_id` raises `IndexError` for a tuple of fewer than three components and ignores every component after the fourth; `add_edge` stores `int(key)`, so `-1` gives the edge key `-1`, and `True` and `1.7` give the edge key `1`; a `key` that `int()` rejects raises the `ValueError` or `TypeError` of `int()`. [model.md](model.md) Invariants states that every edge key is a non-negative integer.
+- After its last item, `nodes` raises no `RuntimeError` when an edge is added or removed, and `edges` raises none when a node without edges is added: the next item request ends the iteration with `StopIteration`. A node change after the last item of `nodes` and an edge change after the last item of `edges` raise `RuntimeError`.

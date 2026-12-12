@@ -9,47 +9,52 @@ distance - 1 back from the end of the output.
 
 from __future__ import annotations
 
-from .._exceptions import FormatError
+from ._decode import DecodeError
 
 _LITERAL_MAX = 32
+_LENGTH_SHIFT = 5  # the length is the top 3 bits of the control byte
 _LONG_LENGTH = 7
+_MIN_LENGTH = 2  # the stored length is the length - 2
+_DISTANCE_HIGH_MASK = 0x1F  # the low 5 bits of the control byte
+_BYTE_BITS = 8
 
 
 def expand(data: bytes, size: int) -> bytes:
     """Return the size bytes that the LZF stream data expands to.
 
     Raises:
-        FormatError: If data ends inside a run, a back reference points
+        DecodeError: If data ends inside a run, a back reference points
             before the start of the output, or the output is not size
-            bytes long; the path is empty, and callers that know the
-            file raise their own FormatError.
+            bytes long.
     """
     out = bytearray()
     at, end = 0, len(data)
-    try:
-        while at < end:
-            ctrl = data[at]
+    while at < end:
+        ctrl = data[at]
+        at += 1
+        if ctrl < _LITERAL_MAX:
+            run = ctrl + 1
+            if at + run > end:
+                raise DecodeError(f"LZF literal run past the end at {at}")
+            out += data[at : at + run]
+            at += run
+            continue
+        length = ctrl >> _LENGTH_SHIFT
+        # The bytes after the control byte: a length byte when the
+        # length is long, then the distance byte.
+        if at + (2 if length == _LONG_LENGTH else 1) > end:
+            raise DecodeError(f"LZF back reference past the end at {at}")
+        if length == _LONG_LENGTH:
+            length += data[at]
             at += 1
-            if ctrl < _LITERAL_MAX:
-                run = ctrl + 1
-                if at + run > end:
-                    raise FormatError("", f"LZF literal run past the end at {at}")
-                out += data[at : at + run]
-                at += run
-                continue
-            length = ctrl >> 5
-            if length == _LONG_LENGTH:
-                length += data[at]
-                at += 1
-            length += 2
-            start = len(out) - ((ctrl & 0x1F) << 8) - data[at] - 1
-            at += 1
-            if start < 0:
-                raise FormatError("", f"LZF back reference before the start at {at}")
-            for i in range(start, start + length):
-                out.append(out[i])
-    except IndexError as error:
-        raise FormatError("", "LZF back reference past the end") from error
+        length += _MIN_LENGTH
+        high = (ctrl & _DISTANCE_HIGH_MASK) << _BYTE_BITS
+        start = len(out) - high - data[at] - 1
+        at += 1
+        if start < 0:
+            raise DecodeError(f"LZF back reference before the start at {at}")
+        for i in range(start, start + length):
+            out.append(out[i])
     if len(out) != size:
-        raise FormatError("", f"LZF stream holds {len(out)} bytes instead of {size}")
+        raise DecodeError(f"LZF stream holds {len(out)} bytes instead of {size}")
     return bytes(out)

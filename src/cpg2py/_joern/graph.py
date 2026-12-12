@@ -1,3 +1,6 @@
+"""Graph querier of a CPG read from a Joern graph file format, and its
+loader."""
+
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -6,6 +9,7 @@ from typing import Callable
 
 from .._abc import GraphQuerier, Storage
 from .._formats import GraphFormat, JoernSchema
+from .._formats.schema import schema_or_bundled
 from .._loaders import load_storage, save_flatgraph
 from .edge import JoernEdge
 from .node import JoernNode
@@ -35,7 +39,7 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
         """Initialize over storage with the Joern schema that save
         checks and writes with; None takes the bundled schema."""
         super().__init__(storage)
-        self.__schema = schema or JoernSchema.bundled()
+        self.__schema = schema_or_bundled(schema)
 
     @property
     def schema(self) -> JoernSchema:
@@ -103,7 +107,7 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
         for src, dst, etype, key in self.storage.out_edges(call.node_id):
             if dst == method.node_id and etype == _CALL:
                 return self.edge(src, dst, etype, key)
-        added = self.storage.add_edge(call.node_id, method.node_id, _CALL, 0)
+        added = self.storage.add_edge(call.node_id, method.node_id, _CALL, key=0)
         return self.edge(*added)
 
     def save(self, path: Path | str) -> dict[str, str]:
@@ -139,8 +143,9 @@ def load_joern_graph(
     Raises:
         FormatError: If the format is not detected or the file breaks
             its layout.
-        ValueError: If format names no GraphFormat.
+        ValueError: If format names no GraphFormat; or for a JSON file
+            or a phpjoern CSV pair, in the cases load_storage lists.
+        KeyError: For a JSON file, in the cases load_storage lists.
         OSError: If the path cannot be read.
     """
-    schema = schema or JoernSchema.bundled()
     return JoernGraph(load_storage(path, format, schema=schema), schema=schema)

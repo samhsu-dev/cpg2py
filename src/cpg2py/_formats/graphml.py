@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
-from ._export import DECODERS, NodeTable, add_edge, edge_property_name
+from ._export import DECODERS, FileEdges, NodeTable, edge_property_name
 from .schema import JoernSchema
 
 _NODE_LABEL = "labelV"
@@ -20,7 +20,7 @@ def _local(tag: str) -> str:
     return tag.rpartition("}")[2]
 
 
-class _Reader:
+class _ElementReader:
     """Turns the elements of one GraphML file into a base layer."""
 
     def __init__(self, path: Path, schema: JoernSchema) -> None:
@@ -55,7 +55,7 @@ class _Reader:
             try:
                 pairs.append((kid, decode(child.text or "")))
             except ValueError as error:
-                raise self.fail(f"key {kid}: {error}") from None
+                raise self.fail(f"key {kid}: {error}") from error
         return pairs
 
     def node(self, elem: ET.Element) -> None:
@@ -85,21 +85,29 @@ class _Reader:
         props = {edge_property_name(self.schema, etype): v for v in values}
         self.edges.append((src, dst, etype, props))
 
+    def element(self, elem: ET.Element) -> None:
+        """Read one closed element; a node or edge element is cleared
+        once read."""
+        tag = _local(elem.tag)
+        if tag == "key":
+            self.key(elem)
+        elif tag == "node":
+            self.node(elem)
+            elem.clear()
+        elif tag == "edge":
+            self.edge(elem)
+            elem.clear()
+
     def read(self) -> GraphBase:
-        handlers = {"key": self.key, "node": self.node, "edge": self.edge}
         try:
             for _, elem in ET.iterparse(self.path, events=("end",)):
-                handler = handlers.get(_local(elem.tag))
-                if handler is not None:
-                    handler(elem)
-                    if handler != self.key:
-                        elem.clear()
+                self.element(elem)
         except ET.ParseError as error:
-            raise self.fail(f"malformed XML: {error}") from None
-        builder = self.table.builder()
+            raise self.fail(f"malformed XML: {error}") from error
+        file_edges = FileEdges(self.table.builder(), self.path)
         for src, dst, etype, props in self.edges:
-            add_edge(builder, self.path, src, dst, etype, props)
-        return builder.freeze()
+            file_edges.add_edge(src, dst, etype, props)
+        return file_edges.freeze()
 
 
 def read(path: Path, schema: JoernSchema) -> GraphBase:
@@ -114,4 +122,4 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
             file and the broken element.
         OSError: If the file cannot be read.
     """
-    return _Reader(Path(path), schema).read()
+    return _ElementReader(path, schema).read()

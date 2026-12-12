@@ -13,7 +13,8 @@ test_logger_get_logger_writes_to_standard_error:
 test_logger_set_log_level_sets_logger_and_handlers:
     set_log_level changes the logger and every handler level.
 test_logger_set_log_level_emits_records_up_to_level:
-    After set_log_level(DEBUG) a debug record is emitted.
+    After set_log_level(INFO) an info and a warning record are
+    emitted and a debug record is not.
 """
 
 from __future__ import annotations
@@ -103,9 +104,11 @@ def test_logger_set_log_level_sets_logger_and_handlers(
 def test_logger_set_log_level_emits_records_up_to_level(
     restored_level: None, caplog: pytest.LogCaptureFixture
 ) -> None:
-    set_log_level(logging.DEBUG)
+    logger = get_logger("mod")
 
-    with caplog.at_level(logging.DEBUG, logger="cpg2py"):
-        get_logger("mod").debug("trace")
+    set_log_level(logging.INFO)
+    logger.debug("below")
+    logger.info("at")
+    logger.warning("above")
 
-    assert [r.getMessage() for r in caplog.records] == ["trace"]
+    assert [r.getMessage() for r in caplog.records] == ["at", "above"]
