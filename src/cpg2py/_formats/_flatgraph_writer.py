@@ -38,11 +38,11 @@ class FlatgraphWriter:
     file."""
 
     def __init__(self, storage: Storage, schema: JoernSchema) -> None:
-        self.__storage = storage
-        self.__schema = schema
-        self.__pool: list[str] = []
-        self.__pool_index: dict[str, int] = {}
-        self.__body = bytearray()
+        self._storage = storage
+        self._schema = schema
+        self._pool: list[str] = []
+        self._pool_index: dict[str, int] = {}
+        self._body = bytearray()
 
     def write(self, path: Path) -> dict[str, str]:
         """Write the storage to path.
@@ -60,9 +60,9 @@ class FlatgraphWriter:
             OSError: If the file cannot be written; path stays
                 unchanged.
         """
-        self.__pool, self.__pool_index = [], {}
-        self.__body = bytearray(MAGIC + bytes(8))
-        positions, new_ids = self.__assign_positions()
+        self._pool, self._pool_index = [], {}
+        self._body = bytearray(MAGIC + bytes(8))
+        positions, new_ids = self._assign_positions()
         nodes = [
             {
                 "nodeLabel": label,
@@ -70,28 +70,28 @@ class FlatgraphWriter:
                 "deletions": [s for s, n in enumerate(positions[kind]) if n is None]
                 or None,
             }
-            for kind, label in enumerate(self.__schema.node_labels)
+            for kind, label in enumerate(self._schema.node_labels)
         ]
-        properties = self.__properties(positions, new_ids)
-        edges = self.__edges(positions, new_ids)
-        lengths = array("i", (len(s.encode("utf-8")) for s in self.__pool))
-        pool = "".join(self.__pool).encode("utf-8")
+        properties = self._properties(positions, new_ids)
+        edges = self._edges(positions, new_ids)
+        lengths = array("i", (len(s.encode("utf-8")) for s in self._pool))
+        pool = "".join(self._pool).encode("utf-8")
         manifest = {
             "version": 0,
             "nodes": nodes,
             "edges": edges,
             "properties": properties,
-            "stringPoolLength": self.__array("int", lengths),
-            "stringPoolBytes": self.__bytes("byte", pool),
+            "stringPoolLength": self._array("int", lengths),
+            "stringPoolBytes": self._bytes("byte", pool),
         }
-        body = self.__body
+        body = self._body
         struct.pack_into("<q", body, len(MAGIC), len(body))
         body += json.dumps(manifest).encode("utf-8")
-        self.__replace(path, bytes(body))
+        self._replace(path, bytes(body))
         return {nid: str(new) for nid, new in new_ids.items() if str(new) != nid}
 
     @staticmethod
-    def __replace(path: Path, data: bytes) -> None:
+    def _replace(path: Path, data: bytes) -> None:
         fd, temp = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
         # After the replacement no temporary file is left to remove.
         try:
@@ -103,12 +103,12 @@ class FlatgraphWriter:
 
     # Positions
 
-    def __assign_positions(
+    def _assign_positions(
         self,
     ) -> tuple[list[list[str | None]], dict[str, int]]:
         """Return the node at each position of each kind, and the new
         64-bit identifier of each node."""
-        schema, storage = self.__schema, self.__storage
+        schema, storage = self._schema, self._storage
         kept: list[dict[int, str]] = [{} for _ in schema.node_labels]
         moved: list[list[str]] = [[] for _ in schema.node_labels]
         for nid in storage.nodes():
@@ -135,33 +135,33 @@ class FlatgraphWriter:
 
     # Arrays and the string pool
 
-    def __bytes(self, ftype: str, data: bytes) -> dict[str, Any]:
+    def _bytes(self, ftype: str, data: bytes) -> dict[str, Any]:
         frame = _zstd.compress(data)
         desc = {
             "type": ftype,
-            "startOffset": len(self.__body),
+            "startOffset": len(self._body),
             "compressedLength": len(frame),
             "decompressedLength": len(data),
         }
-        self.__body += frame
+        self._body += frame
         return desc
 
-    def __array(self, ftype: str, values: array[Any]) -> dict[str, Any]:
-        return self.__bytes(ftype, little_endian(values))
+    def _array(self, ftype: str, values: array[Any]) -> dict[str, Any]:
+        return self._bytes(ftype, little_endian(values))
 
-    def __string(self, value: str) -> int:
-        index = self.__pool_index.get(value)
+    def _string(self, value: str) -> int:
+        index = self._pool_index.get(value)
         if index is None:
-            index = self.__pool_index[value] = len(self.__pool)
-            self.__pool.append(value)
+            index = self._pool_index[value] = len(self._pool)
+            self._pool.append(value)
         return index
 
     # Properties
 
-    def __properties(
+    def _properties(
         self, positions: list[list[str | None]], new_ids: dict[str, int]
     ) -> list[dict[str, Any]]:
-        schema, storage = self.__schema, self.__storage
+        schema, storage = self._schema, self._storage
         entries: list[dict[str, Any]] = []
         for kind, label in enumerate(schema.node_labels):
             slots = positions[kind]
@@ -177,12 +177,12 @@ class FlatgraphWriter:
                     default = None
                 if name not in held and default is None:
                     continue
-                entry = self.__property(label, name, spec, default, props, new_ids)
+                entry = self._property(label, name, spec, default, props, new_ids)
                 if entry is not None:
                     entries.append(entry)
         return entries
 
-    def __property(
+    def _property(
         self,
         label: str,
         name: str,
@@ -203,29 +203,29 @@ class FlatgraphWriter:
             held = value if isinstance(value, list) else [value]
             qty[seq] = len(held)
             for v in held:
-                values.append(self.__encode(spec.type, v, new_ids))
+                values.append(self._encode(spec.type, v, new_ids))
         if not any(qty):
             return None
         return {
             "nodeLabel": label,
             "propertyLabel": name,
-            "qty": self.__array("int", qty),
-            "property": self.__array(ftype, values),
+            "qty": self._array("int", qty),
+            "property": self._array(ftype, values),
         }
 
-    def __encode(self, ptype: PropertyType, value: Any, new_ids: dict[str, int]) -> int:
+    def _encode(self, ptype: PropertyType, value: Any, new_ids: dict[str, int]) -> int:
         if ptype is PropertyType.STRING:
-            return self.__string(value)
+            return self._string(value)
         if ptype is PropertyType.REF:
             return new_ids[value]
         return int(value)
 
     # Edges
 
-    def __edges(
+    def _edges(
         self, positions: list[list[str | None]], new_ids: dict[str, int]
     ) -> list[dict[str, Any]]:
-        schema, storage = self.__schema, self.__storage
+        schema, storage = self._schema, self._storage
         # (kind, edge type, direction) -> own seq -> [(neighbor, edge
         # property value)] in storage order.
         lists: dict[tuple[int, str, int], dict[int, list[tuple[int, Any]]]] = {}
@@ -261,16 +261,16 @@ class FlatgraphWriter:
                 qty[seq] = len(held)
                 for other, value in held:
                     neighbors.append(other)
-                    values.append(NO_STRING if value is None else self.__string(value))
+                    values.append(NO_STRING if value is None else self._string(value))
             pname = schema.edge_property(etype)
             entries.append(
                 {
                     "nodeLabel": schema.node_labels[kind],
                     "edgeLabel": etype,
                     "inout": inout,
-                    "qty": self.__array("int", qty),
-                    "neighbors": self.__array("ref", neighbors),
-                    "property": self.__array("string", values)
+                    "qty": self._array("int", qty),
+                    "neighbors": self._array("ref", neighbors),
+                    "property": self._array("string", values)
                     if pname is not None
                     else None,
                 }

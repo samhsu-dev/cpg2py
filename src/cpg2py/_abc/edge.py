@@ -42,12 +42,12 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
             ValueError: If the edge key check refuses key.
             EdgeNotFoundError: If the storage holds no such edge.
         """
-        self.__storage: Storage = storage
+        self._storage: Storage = storage
         if type(key) is not int or key < 0:
             key = _edge_key.edge_key(key)
-        self.__edge_id: EdgeId = (str(source), str(target), str(edge_type), key)
-        if not storage.contains_edge(self.__edge_id):
-            raise EdgeNotFoundError(*self.__edge_id)
+        self._edge_id: EdgeId = (str(source), str(target), str(edge_type), key)
+        if not storage.contains_edge(self._edge_id):
+            raise EdgeNotFoundError(*self._edge_id)
 
     @property
     def edge_id(self) -> EdgeId:
@@ -55,27 +55,27 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
 
         The identifier is (source, target, edge type, edge key).
         """
-        return self.__edge_id
+        return self._edge_id
 
     @property
     def edge_key(self) -> int:
         """Return the edge key."""
-        return self.__edge_id[3]
+        return self._edge_id[3]
 
     @property
     def source_id(self) -> str:
         """Return the source node identifier."""
-        return self.__edge_id[0]
+        return self._edge_id[0]
 
     @property
     def target_id(self) -> str:
         """Return the target node identifier."""
-        return self.__edge_id[1]
+        return self._edge_id[1]
 
     @property
     def edge_type(self) -> str:
         """Return the edge type string."""
-        return self.__edge_id[2]
+        return self._edge_id[2]
 
     @property
     def properties(self) -> dict[str, Any]:
@@ -85,7 +85,7 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
         Raises:
             EdgeNotFoundError: If the edge was removed.
         """
-        return self.__storage.edge_properties(self.__edge_id)
+        return self._storage.edge_properties(self._edge_id)
 
     def get_property(self, name: str) -> Any | None:
         """Return the value of one property.
@@ -99,7 +99,7 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
         Raises:
             EdgeNotFoundError: If the edge was removed.
         """
-        return self.__storage.edge_property(self.__edge_id, name)
+        return self._storage.edge_property(self._edge_id, name)
 
     def first_property(self, *names: str) -> Any | None:
         """Return the first non-None value of the given property keys.
@@ -125,7 +125,7 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
         Raises:
             EdgeNotFoundError: If the edge was removed.
         """
-        self.__storage.set_edge_property(self.__edge_id, name, value)
+        self._storage.set_edge_property(self._edge_id, name, value)
 
     def set_properties(self, properties: dict[str, Any]) -> None:
         """Update multiple edge properties at once.
@@ -136,4 +136,4 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
         Raises:
             EdgeNotFoundError: If the edge was removed.
         """
-        self.__storage.set_edge_properties(self.__edge_id, properties)
+        self._storage.set_edge_properties(self._edge_id, properties)

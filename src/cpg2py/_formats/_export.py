@@ -58,10 +58,10 @@ class NodeTable:
     def __init__(self, path: str, schema: JoernSchema) -> None:
         self.path = path
         self.schema = schema
-        self.__nodes: list[tuple[str, str, dict[str, list[Any]]]] = []
+        self._nodes: list[tuple[str, str, dict[str, list[Any]]]] = []
         # Properties the schema lacks that some node holds more than
         # one value of.
-        self.__lists: set[str] = set()
+        self._lists: set[str] = set()
 
     def add(self, nid: str, label: str, values: dict[str, list[Any]]) -> None:
         """Record a node with the values of each of its properties.
@@ -74,12 +74,12 @@ class NodeTable:
             spec = self.schema.property(label, name)
             if spec is None:
                 if len(held) > 1:
-                    self.__lists.add(name)
+                    self._lists.add(name)
             elif spec.quantity is not PropertyQuantity.MULTI and len(held) > 1:
                 raise FormatError(
                     self.path, f"node {nid}: {label}.{name} holds {len(held)} values"
                 )
-        self.__nodes.append((nid, label, values))
+        self._nodes.append((nid, label, values))
 
     def default(self, label: str, name: str) -> Any:
         """The value a node of label lacking property name takes: the
@@ -93,11 +93,11 @@ class NodeTable:
     def builder(self) -> GraphBuilder:
         """Return a GraphBuilder holding every recorded node."""
         builder = GraphBuilder()
-        for nid, label, values in self.__nodes:
-            builder.add_node(nid, self.__properties(label, values))
+        for nid, label, values in self._nodes:
+            builder.add_node(nid, self._properties(label, values))
         return builder
 
-    def __properties(self, label: str, values: dict[str, list[Any]]) -> dict[str, Any]:
+    def _properties(self, label: str, values: dict[str, list[Any]]) -> dict[str, Any]:
         """Return the node properties of a node of label: a list for a
         property that holds several values by its property quantity or
         in some node of the file, else the one value held."""
@@ -105,7 +105,7 @@ class NodeTable:
         for name, held in values.items():
             spec = self.schema.property(label, name)
             if spec is None:
-                as_list = name in self.__lists
+                as_list = name in self._lists
             else:
                 as_list = spec.quantity is PropertyQuantity.MULTI
                 if spec.type is PropertyType.REF:
@@ -122,8 +122,8 @@ class FileEdges:
     each error of the builder as a FormatError that names the file."""
 
     def __init__(self, builder: GraphBuilder, path: str) -> None:
-        self.__builder = builder
-        self.__path = path
+        self._builder = builder
+        self._path = path
 
     def add_edge(
         self, src: str, dst: str, etype: str, props: Mapping[str, Any]
@@ -134,10 +134,10 @@ class FileEdges:
             FormatError: If src or dst names no node.
         """
         try:
-            self.__builder.add_edge(src, dst, etype, props)
+            self._builder.add_edge(src, dst, etype, props)
         except KeyError as error:
             raise FormatError(
-                self.__path, f"{etype} edge {src} -> {dst}: no node {error}"
+                self._path, f"{etype} edge {src} -> {dst}: no node {error}"
             ) from error
 
     def add_in_edges(self, groups: Iterable[tuple[str, str, Iterable[str]]]) -> None:
@@ -148,13 +148,13 @@ class FileEdges:
         Raises:
             FormatError: If dst or a source names no node.
         """
-        add_in_edges = self.__builder.add_in_edges
+        add_in_edges = self._builder.add_in_edges
         for dst, etype, srcs in groups:
             try:
                 add_in_edges(dst, etype, srcs)
             except KeyError as error:
                 raise FormatError(
-                    self.__path,
+                    self._path,
                     f"incoming {etype} edge {error.args[0]} -> {dst}: no node",
                 ) from error
 
@@ -166,9 +166,9 @@ class FileEdges:
                 of an edge type than its target has.
         """
         try:
-            return self.__builder.freeze()
+            return self._builder.freeze()
         except ValueError as error:
-            raise FormatError(self.__path, str(error)) from error
+            raise FormatError(self._path, str(error)) from error
 
 
 def edge_property_name(schema: JoernSchema, etype: str) -> str:

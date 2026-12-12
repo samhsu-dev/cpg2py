@@ -33,7 +33,7 @@ class CpgNode(NodeQuerier):
         type: Property "type".
     """
 
-    def __integer(self, *names: str) -> int | None:
+    def _integer(self, *names: str) -> int | None:
         return decimal(str(self.first_property(*names)))
 
     @property
@@ -55,17 +55,17 @@ class CpgNode(NodeQuerier):
     @property
     def line_number(self) -> int | None:
         """The property "lineno:int" or "lineno" as an integer."""
-        return self.__integer("lineno:int", "lineno")
+        return self._integer("lineno:int", "lineno")
 
     @property
     def child_index(self) -> int | None:
         """The child index of the node as an integer."""
-        return self.__integer("childnum:int", "childnum")
+        return self._integer("childnum:int", "childnum")
 
     @property
     def func_id(self) -> int | None:
         """The property "funcid:int" or "funcid" as an integer."""
-        return self.__integer("funcid:int", "funcid")
+        return self._integer("funcid:int", "funcid")
 
     @property
     def class_name(self) -> str | None:
@@ -85,7 +85,7 @@ class CpgNode(NodeQuerier):
     @property
     def end_line_number(self) -> int | None:
         """The property "endlineno:int" or "endlineno" as an integer."""
-        return self.__integer("endlineno:int", "endlineno")
+        return self._integer("endlineno:int", "endlineno")
 
     @property
     def comment(self) -> str | None:

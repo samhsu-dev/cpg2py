@@ -30,20 +30,20 @@ class NodeQuerier(abc.ABC):  # noqa: B024
         Raises:
             NodeNotFoundError: If the storage holds no such node.
         """
-        self.__node_id: str = str(node_id)
-        self.__storage: Storage = storage
-        if not storage.contains_node(self.__node_id):
-            raise NodeNotFoundError(self.__node_id)
+        self._node_id: str = str(node_id)
+        self._storage: Storage = storage
+        if not storage.contains_node(self._node_id):
+            raise NodeNotFoundError(self._node_id)
 
     @property
     def node_id(self) -> str:
         """Return the node identifier."""
-        return self.__node_id
+        return self._node_id
 
     def _reads(self, storage: Storage) -> bool:
         """Tell whether this querier was created over storage, compared
         by identity."""
-        return self.__storage is storage
+        return self._storage is storage
 
     @property
     def properties(self) -> dict[str, Any]:
@@ -53,7 +53,7 @@ class NodeQuerier(abc.ABC):  # noqa: B024
         Raises:
             NodeNotFoundError: If the node was removed.
         """
-        return self.__storage.node_properties(self.__node_id)
+        return self._storage.node_properties(self._node_id)
 
     def get_property(self, name: str) -> Any | None:
         """Return the value of one property.
@@ -67,7 +67,7 @@ class NodeQuerier(abc.ABC):  # noqa: B024
         Raises:
             NodeNotFoundError: If the node was removed.
         """
-        return self.__storage.node_property(self.__node_id, name)
+        return self._storage.node_property(self._node_id, name)
 
     def first_property(self, *names: str) -> Any | None:
         """Return the first non-None value of the given property keys.
@@ -93,7 +93,7 @@ class NodeQuerier(abc.ABC):  # noqa: B024
         Raises:
             NodeNotFoundError: If the node was removed.
         """
-        self.__storage.set_node_property(self.__node_id, name, value)
+        self._storage.set_node_property(self._node_id, name, value)
 
     def set_properties(self, properties: dict[str, Any]) -> None:
         """Update multiple node properties at once.
@@ -104,4 +104,4 @@ class NodeQuerier(abc.ABC):  # noqa: B024
         Raises:
             NodeNotFoundError: If the node was removed.
         """
-        self.__storage.set_node_properties(self.__node_id, properties)
+        self._storage.set_node_properties(self._node_id, properties)

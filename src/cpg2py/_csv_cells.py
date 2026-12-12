@@ -21,18 +21,18 @@ class LongCells:
     program reads under the raised limit while a block runs.
     """
 
-    __lock = threading.Lock()
-    __running = 0
-    __found = 0
+    _lock = threading.Lock()
+    _running = 0
+    _found = 0
 
     def __enter__(self) -> None:
-        with LongCells.__lock:
-            if LongCells.__running == 0:
-                LongCells.__found = csv.field_size_limit(_LONGEST)
-            LongCells.__running += 1
+        with LongCells._lock:
+            if LongCells._running == 0:
+                LongCells._found = csv.field_size_limit(_LONGEST)
+            LongCells._running += 1
 
     def __exit__(self, kind: object, error: object, traceback: object) -> None:
-        with LongCells.__lock:
-            LongCells.__running -= 1
-            if LongCells.__running == 0:
-                csv.field_size_limit(LongCells.__found)
+        with LongCells._lock:
+            LongCells._running -= 1
+            if LongCells._running == 0:
+                csv.field_size_limit(LongCells._found)

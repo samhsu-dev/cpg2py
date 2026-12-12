@@ -103,24 +103,24 @@ class GraphBuilder:
     """Collect nodes and edges in file order and create a GraphBase."""
 
     def __init__(self) -> None:
-        self.__ids: list[str] = []
-        self.__index: dict[str, int] = {}
-        self.__node_cols: dict[str, dict[int, Any]] = {}
-        self.__src = array("q")
-        self.__dst = array("q")
-        self.__typ = array("H")
+        self._ids: list[str] = []
+        self._index: dict[str, int] = {}
+        self._node_cols: dict[str, dict[int, Any]] = {}
+        self._src = array("q")
+        self._dst = array("q")
+        self._typ = array("H")
         # Edge key of each edge add_edge was given a key for.
-        self.__key: dict[int, int] = {}
-        self.__types: list[str] = []
-        self.__type_index: dict[str, int] = {}
-        self.__edge_cols: dict[str, dict[int, Any]] = {}
-        self.__has_keys = False
+        self._key: dict[int, int] = {}
+        self._types: list[str] = []
+        self._type_index: dict[str, int] = {}
+        self._edge_cols: dict[str, dict[int, Any]] = {}
+        self._has_keys = False
         # Supplied incoming orders, per named edge type: the source node
         # indices, target node indices and positions of its named edges,
         # where the position counts named edges in call and source
         # order.
-        self.__in: dict[str, tuple[array[int], array[int], array[int]]] = {}
-        self.__in_count = 0
+        self._in: dict[str, tuple[array[int], array[int], array[int]]] = {}
+        self._in_count = 0
 
     def add_node(self, nid: str, props: Mapping[str, Any]) -> int:
         """Add a node, or merge props into the node with that id.
@@ -128,15 +128,15 @@ class GraphBuilder:
         Returns:
             The node index.
         """
-        idx = self.__index.get(nid)
+        idx = self._index.get(nid)
         if idx is None:
-            idx = len(self.__ids)
-            self.__ids.append(nid)
-            self.__index[nid] = idx
+            idx = len(self._ids)
+            self._ids.append(nid)
+            self._index[nid] = idx
         for key, value in props.items():
-            col = self.__node_cols.get(key)
+            col = self._node_cols.get(key)
             if col is None:
-                col = self.__node_cols[key] = {}
+                col = self._node_cols[key] = {}
             col[idx] = value
         return idx
 
@@ -153,33 +153,33 @@ class GraphBuilder:
         Raises:
             KeyError: If src or dst names no added node.
         """
-        sidx = self.__index[src]
-        didx = self.__index[dst]
-        tidx = self.__type_index.get(etype)
+        sidx = self._index[src]
+        didx = self._index[dst]
+        tidx = self._type_index.get(etype)
         if tidx is None:
-            tidx = self.__add_type(etype)
-        eidx = len(self.__src)
-        self.__src.append(sidx)
-        self.__dst.append(didx)
-        self.__typ.append(tidx)
+            tidx = self._add_type(etype)
+        eidx = len(self._src)
+        self._src.append(sidx)
+        self._dst.append(didx)
+        self._typ.append(tidx)
         if key is not None:
-            self.__key[eidx] = key
-            self.__has_keys = True
+            self._key[eidx] = key
+            self._has_keys = True
         if props:
             for name, value in props.items():
-                col = self.__edge_cols.get(name)
+                col = self._edge_cols.get(name)
                 if col is None:
-                    col = self.__edge_cols[name] = {}
+                    col = self._edge_cols[name] = {}
                 col[eidx] = value
 
-    def __add_type(self, etype: str) -> int:
+    def _add_type(self, etype: str) -> int:
         """Return the index of a new edge type; the type indices of the
         edges move to wider items once the short ones no longer hold
         it."""
-        tidx = self.__type_index[etype] = len(self.__types)
-        self.__types.append(etype)
+        tidx = self._type_index[etype] = len(self._types)
+        self._types.append(etype)
         if tidx == _MAX_SHORT_TYPES:
-            self.__typ = array("q", self.__typ)
+            self._typ = array("q", self._typ)
         return tidx
 
     def add_in_edges(self, dst: str, etype: str, srcs: Iterable[str]) -> None:
@@ -190,17 +190,17 @@ class GraphBuilder:
             KeyError: If dst or a source names no added node; nothing
                 is recorded then.
         """
-        didx = self.__index[dst]
-        index = self.__index
+        didx = self._index[dst]
+        index = self._index
         sources = [index[s] for s in srcs]
         if not sources:
             return
-        named = self.__in.get(etype)
+        named = self._in.get(etype)
         if named is None:
-            named = self.__in[etype] = (array("q"), array("q"), array("q"))
+            named = self._in[etype] = (array("q"), array("q"), array("q"))
         in_src, in_dst, in_pos = named
-        count, start = len(sources), self.__in_count
-        stop = self.__in_count = start + count
+        count, start = len(sources), self._in_count
+        stop = self._in_count = start + count
         in_src.extend(sources)
         in_dst.extend(repeat(didx, count))
         in_pos.extend(range(start, stop))
@@ -218,10 +218,10 @@ class GraphBuilder:
                 add_in_edges names more edges from a source of an edge
                 type than the target has.
         """
-        nodes, edges = len(self.__ids), len(self.__src)
+        nodes, edges = len(self._ids), len(self._src)
         # Source node index, target node index and edge type index of
         # each edge in addition order.
-        added_src, added_dst, added_typ = self.__src, self.__dst, self.__typ
+        added_src, added_dst, added_typ = self._src, self._dst, self._typ
         out_counts = [0] * nodes
         in_counts = [0] * nodes
         for s in added_src:
@@ -243,15 +243,15 @@ class GraphBuilder:
 
         out_dst = array("q", map(added_dst.__getitem__, old_of))
         out_typ = array(added_typ.typecode, map(added_typ.__getitem__, old_of))
-        out_key = self.__empty_keys(edges)
-        if self.__has_keys:
+        out_key = self._empty_keys(edges)
+        if self._has_keys:
             for node in range(nodes):
                 slice_edges = range(out_off[node], out_off[node + 1])
-                self.__assign_keys(slice_edges, old_of, (out_dst, out_typ), out_key)
+                self._assign_keys(slice_edges, old_of, (out_dst, out_typ), out_key)
         order: Iterable[int] = range(edges)
-        if self.__in or not self.__has_keys:
+        if self._in or not self._has_keys:
             out_src = array("q", map(added_src.__getitem__, old_of))
-            order = self.__match(out_src, out_dst, out_typ, out_key)
+            order = self._match(out_src, out_dst, out_typ, out_key)
             del out_src
 
         # Stable counting sort by target, over the edges add_in_edges
@@ -266,25 +266,25 @@ class GraphBuilder:
 
         edge_cols = {
             name: {new_of[old]: value for old, value in col.items()}
-            for name, col in self.__edge_cols.items()
+            for name, col in self._edge_cols.items()
         }
         return GraphBase(
-            ids=self.__ids,
-            index=self.__index,
-            node_keys=_key_tuples(nodes, self.__node_cols),
-            node_cols=self.__node_cols,
+            ids=self._ids,
+            index=self._index,
+            node_keys=_key_tuples(nodes, self._node_cols),
+            node_cols=self._node_cols,
             out_off=out_off,
             out_dst=out_dst,
             out_typ=out_typ,
             out_key=out_key,
-            types=self.__types,
+            types=self._types,
             in_off=in_off,
             in_edge=in_edge,
             edge_keys=_key_tuples(edges, edge_cols),
             edge_cols=edge_cols,
         )
 
-    def __match(
+    def _match(
         self,
         out_src: array[int],
         out_dst: array[int],
@@ -292,18 +292,18 @@ class GraphBuilder:
         out_key: MutableSequence[int],
     ) -> list[int]:
         # One edge type at a time, so the tables hold one edge type.
-        nodes = len(self.__ids)
+        nodes = len(self._ids)
         # Edge indices of each edge type, in edge index order.
-        by_type: list[array[int]] = [array("q") for _ in self.__types]
+        by_type: list[array[int]] = [array("q") for _ in self._types]
         appends = [group.append for group in by_type]
         for e, t in enumerate(out_typ):
             appends[t](e)
-        named = [0] * self.__in_count
+        named = [0] * self._in_count
         rest: list[int] = []
         # Position, source and target of the first named edge with no
         # matching edge.
-        missing = (self.__in_count, 0, 0)
-        for etype, group in zip(self.__types, by_type):
+        missing = (self._in_count, 0, 0)
+        for etype, group in zip(self._types, by_type):
             # Source and target form the key source * nodes + target.
             keys = [out_src[e] * nodes + out_dst[e] for e in group]
             # Edges of one key share their source, so the counting sort
@@ -319,12 +319,12 @@ class GraphBuilder:
                         if queue is None:
                             later[key] = queue = deque()
                         queue.append(e)
-                if not self.__has_keys:
+                if not self._has_keys:
                     for queue in later.values():
                         for k, e in enumerate(queue, 1):
                             out_key[e] = k
             del keys
-            named_edges = self.__in.get(etype)
+            named_edges = self._in.get(etype)
             if named_edges is not None:
                 in_src, in_dst, in_pos = named_edges
                 found = list(
@@ -348,28 +348,28 @@ class GraphBuilder:
             rest.extend(first.values())
             for queue in later.values():
                 rest.extend(queue)
-        for etype, (in_src, in_dst, in_pos) in self.__in.items():
-            if etype not in self.__type_index and in_pos[0] < missing[0]:
+        for etype, (in_src, in_dst, in_pos) in self._in.items():
+            if etype not in self._type_index and in_pos[0] < missing[0]:
                 missing = (in_pos[0], in_src[0], in_dst[0])
-        if missing[0] < self.__in_count:
+        if missing[0] < self._in_count:
             raise ValueError(
                 f"add_in_edges names more edges from"
-                f" '{self.__ids[missing[1]]}' to"
-                f" '{self.__ids[missing[2]]}' of the named"
+                f" '{self._ids[missing[1]]}' to"
+                f" '{self._ids[missing[2]]}' of the named"
                 " edge type than the base layer holds"
             )
         rest.sort()
         named.extend(rest)
         return named
 
-    def __empty_keys(self, edges: int) -> MutableSequence[int]:
+    def _empty_keys(self, edges: int) -> MutableSequence[int]:
         """Return the edge key 0 for each edge index, in an array
         unless a recorded edge key is too large for its items."""
-        if self.__key and max(self.__key.values()) > _MAX_ARRAY_KEY:
+        if self._key and max(self._key.values()) > _MAX_ARRAY_KEY:
             return [0] * edges
         return array("I", [0]) * edges
 
-    def __assign_keys(
+    def _assign_keys(
         self,
         edges: range,
         old_of: array[int],
@@ -379,7 +379,7 @@ class GraphBuilder:
         """Give the edges of one outgoing slice their edge keys: the
         recorded ones first, then the smallest free ones."""
         out_dst, out_typ = targets
-        recorded = self.__key
+        recorded = self._key
         held: dict[tuple[int, int], set[int]] = {}
         # Edges with no recorded key, by target and edge type.
         free: dict[tuple[int, int], list[int]] = {}
@@ -391,18 +391,18 @@ class GraphBuilder:
                 continue
             used = held.setdefault(group, set())
             if key in used:
-                raise self.__duplicate_key(old_of[e])
+                raise self._duplicate_key(old_of[e])
             used.add(key)
             out_key[e] = key
         _reserve_smallest_keys(free, held, out_key)
 
-    def __duplicate_key(self, old: int) -> ValueError:
+    def _duplicate_key(self, old: int) -> ValueError:
         """Return the error of an edge whose recorded key is held."""
-        source, target = self.__ids[self.__src[old]], self.__ids[self.__dst[old]]
-        key = self.__key[old]
+        source, target = self._ids[self._src[old]], self._ids[self._dst[old]]
+        key = self._key[old]
         # A key of very many digits has no decimal text; it is left out.
         shown = f" {key}" if key <= _MAX_ARRAY_KEY else ""
         return ValueError(
             f"duplicate edge key{shown} from '{source}' to '{target}'"
-            f" of type '{self.__types[self.__typ[old]]}'"
+            f" of type '{self._types[self._typ[old]]}'"
         )

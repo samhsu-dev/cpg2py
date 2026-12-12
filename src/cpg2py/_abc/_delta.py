@@ -39,10 +39,10 @@ class DeltaProperties(Generic[_Id]):
         self.added: dict[_Id, dict[str, Any]] = {}
         self.changed: dict[int, dict[str, Any]] = {}
         self.removed: set[int] = set()
-        self.__keys = keys
-        self.__cols = cols
-        self.__base_index = base_index
-        self.__not_found = not_found
+        self._keys = keys
+        self._cols = cols
+        self._base_index = base_index
+        self._not_found = not_found
 
     def current(self, element: _Id) -> dict[str, Any]:
         """Return the property dictionary of element; the caller does
@@ -50,14 +50,14 @@ class DeltaProperties(Generic[_Id]):
         props = self.added.get(element)
         if props is not None:
             return props
-        idx = self.__base_index(element)
+        idx = self._base_index(element)
         if idx is None or idx in self.removed:
-            raise self.__not_found(element)
+            raise self._not_found(element)
         props = self.changed.get(idx)
         if props is not None:
             return props
-        cols = self.__cols
-        return {key: cols[key][idx] for key in self.__keys[idx]}
+        cols = self._cols
+        return {key: cols[key][idx] for key in self._keys[idx]}
 
     def writable(self, element: _Id) -> dict[str, Any]:
         """Return the dictionary of the delta layer that holds the
@@ -65,9 +65,9 @@ class DeltaProperties(Generic[_Id]):
         props = self.added.get(element)
         if props is not None:
             return props
-        idx = self.__base_index(element)
+        idx = self._base_index(element)
         if idx is None or idx in self.removed:
-            raise self.__not_found(element)
+            raise self._not_found(element)
         props = self.changed.get(idx)
         if props is None:
             props = self.changed[idx] = self.current(element)
@@ -79,11 +79,11 @@ class DeltaProperties(Generic[_Id]):
         props = self.added.get(element)
         if props is not None:
             return props.get(key)
-        idx = self.__base_index(element)
+        idx = self._base_index(element)
         if idx is None or idx in self.removed:
-            raise self.__not_found(element)
+            raise self._not_found(element)
         changed = self.changed.get(idx)
         if changed is not None:
             return changed.get(key)
-        col = self.__cols.get(key)
+        col = self._cols.get(key)
         return None if col is None else col.get(idx)

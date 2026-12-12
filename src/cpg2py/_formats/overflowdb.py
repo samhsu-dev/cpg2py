@@ -143,15 +143,15 @@ class _RecordReader:
     """The values of one node record in file order."""
 
     def __init__(self, data: bytes, names: _Names, schema: JoernSchema) -> None:
-        self.__unpacker = _msgpack.Unpacker(data)
-        self.__value = self.__unpacker.value
-        self.__names = names
-        self.__schema = schema
+        self._unpacker = _msgpack.Unpacker(data)
+        self._value = self._unpacker.value
+        self._names = names
+        self._schema = schema
         self.nid: Any = None
 
     def identifier(self, key: Any) -> int:
         """Return the node identifier, which is the map key."""
-        nid = _int(self.__value(), key, "identifier")
+        nid = _int(self._value(), key, "identifier")
         if nid != key:
             raise DecodeError(f"node {key}: the record names node {nid}")
         self.nid = nid
@@ -159,23 +159,23 @@ class _RecordReader:
 
     def label(self) -> str:
         """Return the node label that the next value indexes."""
-        return self.__names(self.__value(), self.nid)
+        return self._names(self._value(), self.nid)
 
     def values(self) -> dict[str, list[Any]]:
         """Return the values each node property holds."""
         nid = self.nid
         return {
-            self.__names(index, nid): _held(typed, nid)
-            for index, typed in _typed_map(self.__value(), nid).items()
+            self._names(index, nid): _held(typed, nid)
+            for index, typed in _typed_map(self._value(), nid).items()
         }
 
     def out_edges(self) -> list[tuple[str, str, dict[str, Any]]]:
         """Return the outgoing edges as (target, edge type, edge
         properties)."""
-        value, nid = self.__value, self.nid
+        value, nid = self._value, self.nid
         edges: list[tuple[str, str, dict[str, Any]]] = []
         for _ in range(_count(value(), nid, "edge group count")):
-            etype = self.__names(value(), nid)
+            etype = self._names(value(), nid)
             for _ in range(_count(value(), nid, "edge count")):
                 target = str(_int(value(), nid, "adjacent node"))
                 found = list(_typed_map(value(), nid).values())
@@ -183,7 +183,7 @@ class _RecordReader:
                     raise DecodeError(f"node {nid}: {etype} edge with {found!r}")
                 props = {}
                 if found:
-                    pname = edge_property_name(self.__schema, etype)
+                    pname = edge_property_name(self._schema, etype)
                     props[pname] = _value(found[0], nid)
                 edges.append((target, etype, props))
         return edges
@@ -195,10 +195,10 @@ class _RecordReader:
         their order is read, so their properties are checked and
         dropped.
         """
-        value, nid = self.__value, self.nid
+        value, nid = self._value, self.nid
         incoming: list[tuple[str, list[str]]] = []
         for _ in range(_count(value(), nid, "edge group count")):
-            etype = self.__names(value(), nid)
+            etype = self._names(value(), nid)
             sources = []
             for _ in range(_count(value(), nid, "edge count")):
                 sources.append(str(_int(value(), nid, "adjacent node")))
@@ -208,7 +208,7 @@ class _RecordReader:
 
     def end(self) -> None:
         """Check that the record holds no value after those read."""
-        unpacker = self.__unpacker
+        unpacker = self._unpacker
         if unpacker.at != len(unpacker.data):
             raise DecodeError(f"node {self.nid}: value after the incoming edges")
 

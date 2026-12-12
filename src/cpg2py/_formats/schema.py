@@ -37,40 +37,40 @@ class JoernSchema:
         """Initialize from node labels in node kind order, with the
         PropertySpec of each of their properties, from edge types
         with their edge property key, and from property defaults."""
-        self.__version = version
-        self.__node_labels = tuple(nodes)
-        self.__edge_types = tuple(edges)
-        self.__kinds = {label: i for i, label in enumerate(nodes)}
-        self.__nodes: dict[str, dict[str, PropertySpec]] = {
+        self._version = version
+        self._node_labels = tuple(nodes)
+        self._edge_types = tuple(edges)
+        self._kinds = {label: i for i, label in enumerate(nodes)}
+        self._nodes: dict[str, dict[str, PropertySpec]] = {
             label: dict(props) for label, props in nodes.items()
         }
-        self.__edges = dict(edges)
-        self.__defaults = dict(defaults)
+        self._edges = dict(edges)
+        self._defaults = dict(defaults)
         # Per node label, the properties every node of it must hold.
-        self.__required = {
+        self._required = {
             label: tuple(
                 name
                 for name, spec in props.items()
                 if spec.quantity is PropertyQuantity.ONE
-                and self.__defaults.get(name) is None
+                and self._defaults.get(name) is None
             )
-            for label, props in self.__nodes.items()
+            for label, props in self._nodes.items()
         }
 
     @property
     def version(self) -> str:
         """The Joern version of the schema."""
-        return self.__version
+        return self._version
 
     @property
     def node_labels(self) -> tuple[str, ...]:
         """The node labels in node kind order."""
-        return self.__node_labels
+        return self._node_labels
 
     @property
     def edge_types(self) -> tuple[str, ...]:
         """The edge types."""
-        return self.__edge_types
+        return self._edge_types
 
     @classmethod
     def bundled(cls) -> JoernSchema:
@@ -124,29 +124,29 @@ class JoernSchema:
         Raises:
             SchemaError: If the schema lacks label.
         """
-        kind = self.__kinds.get(label)
+        kind = self._kinds.get(label)
         if kind is None:
             raise SchemaError([f"unknown node label '{label}'"])
         return kind
 
     def property(self, label: str, name: str) -> PropertySpec | None:
         """Return the spec of property name of label, or None."""
-        return self.__nodes.get(label, _NO_PROPERTIES).get(name)
+        return self._nodes.get(label, _NO_PROPERTIES).get(name)
 
     def properties(self, label: str) -> Mapping[str, PropertySpec]:
         """Return a read-only view of the specs of every property of
         label."""
         # The view is built here and not kept: a kept mappingproxy
         # would bar pickling and deep copy of the schema.
-        return MappingProxyType(self.__nodes.get(label, _NO_PROPERTIES))
+        return MappingProxyType(self._nodes.get(label, _NO_PROPERTIES))
 
     def edge_property(self, edge_type: str) -> str | None:
         """Return the edge property key of edge_type, or None."""
-        return self.__edges.get(edge_type)
+        return self._edges.get(edge_type)
 
     def default(self, name: str) -> Any:
         """Return the default of property name, or None."""
-        return self.__defaults.get(name)
+        return self._defaults.get(name)
 
     def check(self, storage: Storage, limit: int = 20) -> None:
         """Check every node and edge of storage against the schema.
@@ -160,29 +160,29 @@ class JoernSchema:
         if type(limit) is not int or limit < 1:
             raise ValueError(f"limit must be a positive int, not {limit!r}")
         problems: list[str] = []
-        for found in self.__problems(storage):
+        for found in self._problems(storage):
             problems.extend(found)
             if len(problems) >= limit:
                 raise SchemaError(problems[:limit])
         if problems:
             raise SchemaError(problems)
 
-    def __problems(self, storage: Storage) -> Iterator[list[str]]:
+    def _problems(self, storage: Storage) -> Iterator[list[str]]:
         """Yield the problems of each node, then of each edge."""
         for nid in storage.nodes():
-            yield self.__node_problems(storage, nid)
+            yield self._node_problems(storage, nid)
         for eid in storage.edges():
-            yield self.__edge_problems(storage, eid)
+            yield self._edge_problems(storage, eid)
 
-    def __node_problems(self, storage: Storage, nid: str) -> list[str]:
+    def _node_problems(self, storage: Storage, nid: str) -> list[str]:
         props = storage.node_properties(nid)
         label = props.get("label")
         if label is None:
             return [f"node '{nid}': no label property"]
-        if not isinstance(label, str) or label not in self.__kinds:
+        if not isinstance(label, str) or label not in self._kinds:
             return [f"node '{nid}': unknown node label {shown(label)}"]
-        problems = self.__held_problems(storage, nid, props)
-        for name in self.__required[label]:
+        problems = self._held_problems(storage, nid, props)
+        for name in self._required[label]:
             if name not in props:
                 problems.append(
                     f"node '{nid}': property '{name}' of {label} is absent"
@@ -190,7 +190,7 @@ class JoernSchema:
                 )
         return problems
 
-    def __held_problems(
+    def _held_problems(
         self, storage: Storage, nid: str, props: Mapping[str, Any]
     ) -> list[str]:
         label = props["label"]
@@ -209,12 +209,12 @@ class JoernSchema:
                 problems.append(f"node '{nid}': property '{name}' {wrong}")
         return problems
 
-    def __edge_problems(self, storage: Storage, eid: EdgeId) -> list[str]:
+    def _edge_problems(self, storage: Storage, eid: EdgeId) -> list[str]:
         # The text of eid is built only where a problem names it.
         etype = eid[2]
-        if etype not in self.__edges:
+        if etype not in self._edges:
             return [f"edge {shown(eid)}: unknown edge type '{etype}'"]
-        expected = self.__edges[etype]
+        expected = self._edges[etype]
         allowed = f"'{expected}'" if expected is not None else "none"
         problems = []
         for name, value in storage.edge_properties(eid).items():
