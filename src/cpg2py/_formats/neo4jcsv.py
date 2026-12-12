@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from .._abc.base import GraphBase, GraphBuilder
+from .._csv_cells import LongCells
 from .._exceptions import FormatError
 from ._export import DECODERS, FileEdges, NodeTable, edge_property_name
 from .schema import JoernSchema
@@ -77,7 +78,7 @@ class _HeaderFile:
 def _read_header(header: Path) -> _HeaderFile:
     """Read the header row of a header file; FormatError when its data
     file is missing."""
-    with open(header, newline="", encoding="utf-8") as opened:
+    with LongCells(), open(header, newline="", encoding="utf-8") as opened:
         file = _HeaderFile.from_header_row(header, next(csv.reader(opened), []))
     if not file.data.is_file():
         raise FormatError(str(file.data), "data file of the header is missing")
@@ -87,7 +88,7 @@ def _read_header(header: Path) -> _HeaderFile:
 def _read_rows(file: _HeaderFile) -> list[tuple[int, list[str]]]:
     """Read the data rows of file with their line numbers; FormatError
     for a row whose length differs from the header."""
-    with open(file.data, newline="", encoding="utf-8") as opened:
+    with LongCells(), open(file.data, newline="", encoding="utf-8") as opened:
         rows = list(enumerate(csv.reader(opened), 1))
     for line, row in rows:
         if len(row) != len(file.columns):

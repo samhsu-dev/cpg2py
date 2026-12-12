@@ -17,6 +17,9 @@ test_neo4jcsv_read_property_and_edge_type_unknown_to_schema:
 test_neo4jcsv_read_non_string_edge_property_column:
     An empty cell of an int edge property column leaves the edge
     without the property; a filled one becomes an int.
+test_neo4jcsv_read_cell_of_131073_characters:
+    A cell longer than the default field size limit of the csv module
+    is read whole, and the limit is the one found before the read.
 test_neo4jcsv_read_graph_selects_reader:
     read_graph runs this reader for GraphFormat.NEO4J_CSV.
 test_neo4jcsv_read_broken_folder_raises_format_error:
@@ -33,6 +36,7 @@ test_neo4jcsv_read_graph_missing_folder_raises_os_error:
 
 from __future__ import annotations
 
+import csv
 import json
 import shutil
 from pathlib import Path
@@ -153,6 +157,21 @@ def test_neo4jcsv_read_non_string_edge_property_column(
 
     assert storage.edge_properties(("1", "2", "FLOW", 0)) == {}
     assert storage.edge_properties(("2", "1", "FLOW", 0)) == {"PROPERTY": 7}
+
+
+def test_neo4jcsv_read_cell_of_131073_characters(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    text = "a" * 131073
+    folder = _small_folder(
+        tmp_path, ":START_ID,:END_ID,:TYPE,NOTE:string\n", f"1,2,FLOW,{text}\n"
+    )
+    limit = csv.field_size_limit()
+
+    storage = Storage(neo4jcsv.read(folder, schema))
+
+    assert storage.edge_properties(("1", "2", "FLOW", 0)) == {"PROPERTY": text}
+    assert csv.field_size_limit() == limit
 
 
 @pytest.mark.parametrize(

@@ -137,4 +137,3 @@ except NodeNotFoundError as error:
 ## Open Gaps
 
 - Should the traversals of `CpgGraph` and `CpgEdge.type` fall back to `edge_type` when an edge has no `type` property? Edges built through `Storage.add_edge` alone are never followed.
-- The phpjoern CSV reader raises `csv.Error` for a cell of more than 131072 characters, the field size limit of the `csv` module, so `load_cpg_graph` and `load_storage` cannot read back a pair in which `save_tsv` wrote a longer string value.

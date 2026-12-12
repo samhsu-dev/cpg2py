@@ -10,6 +10,7 @@ from typing import Any
 
 from ._abc import Storage
 from ._abc.storage import EdgeId
+from ._csv_cells import LongCells
 from ._json_file import Serializing
 from ._logger import get_logger
 
@@ -30,10 +31,10 @@ def _edge_column(row: Mapping[str, str | None], name: str) -> str:
 
 def read_storage(nodes: Path | str, edges: Path | str) -> Storage:
     storage = Storage()
-    with open(nodes, encoding="utf-8", newline="") as node_file:
+    with LongCells(), open(nodes, encoding="utf-8", newline="") as node_file:
         for node_props in DictReader(node_file, delimiter="\t"):
             _add_node_row(storage, node_props)
-    with open(edges, encoding="utf-8", newline="") as edge_file:
+    with LongCells(), open(edges, encoding="utf-8", newline="") as edge_file:
         for edge_props in DictReader(edge_file, delimiter="\t"):
             _add_edge_row(storage, edge_props)
     return storage
