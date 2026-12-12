@@ -10,7 +10,15 @@ from typing import Callable
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
-from . import _mvstore, flatgraph, graphml, graphson, neo4jcsv, overflowdb
+from . import (
+    _flatgraph_file,
+    _mvstore,
+    flatgraph,
+    graphml,
+    graphson,
+    neo4jcsv,
+    overflowdb,
+)
 from .schema import JoernSchema, PropertyQuantity, PropertySpec, PropertyType
 
 _PROBE = 4096
@@ -54,7 +62,7 @@ def detect_format(path: Path) -> GraphFormat:
         size = file.tell()
         file.seek(max(size - _PROBE, 0))
         tail = file.read()
-    if head.startswith(flatgraph.MAGIC):
+    if head.startswith(_flatgraph_file.MAGIC):
         return GraphFormat.FLATGRAPH
     if head.startswith(_mvstore.MAGIC):
         return GraphFormat.OVERFLOWDB

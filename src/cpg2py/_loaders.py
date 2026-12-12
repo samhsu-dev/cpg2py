@@ -18,7 +18,7 @@ from ._abc.base import GraphBuilder
 from ._abc.storage import EdgeId
 from ._cpg import CpgGraph
 from ._formats import GraphFormat, JoernSchema, detect_format, read_graph
-from ._formats.flatgraph import FlatgraphWriter
+from ._formats._flatgraph_writer import FlatgraphWriter
 from ._formats.schema import schema_or_bundled
 from ._logger import get_logger
 

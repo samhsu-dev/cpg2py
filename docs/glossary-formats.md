@@ -13,7 +13,7 @@ Routing file: [glossary.md](glossary.md).
 - **Is a:** Graph file format
 - **Definition:** The binary CPG file of Joern 4 and later: the bytes `FLT GRPH`, then zstd-compressed arrays of counts, neighbors and property values per node label, and a JSON manifest that lists them.
 - **Example:** `joern-parse src/` with Joern 4.0.655 → `cpg.bin` starting with `FLT GRPH`.
-- **Source:** `src/cpg2py/_formats/flatgraph.py` `read`; `src/cpg2py/_formats/flatgraph.py` `FlatgraphWriter`
+- **Source:** `src/cpg2py/_formats/flatgraph.py` `read`; `src/cpg2py/_formats/_flatgraph_writer.py` `FlatgraphWriter`
 
 ### OverflowDB file
 - **Is a:** Graph file format
