@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
@@ -99,26 +100,29 @@ def _read_nodes(header: Path, table: NodeTable) -> None:
     for line, row in file.rows():
         nid, label = row[at_id], row[at_label]
         try:
-            values = _node_values(row, label, columns, table)
+            values = _node_values(row, columns, partial(table.default, label))
         except ValueError as error:
             raise FormatError(path, f"row {line}: {error}") from error
         table.add(nid, label, values)
 
 
 def _node_values(
-    row: list[str], label: str, columns: list[tuple[int, _Column]], table: NodeTable
+    row: list[str],
+    columns: list[tuple[int, _Column]],
+    default: Callable[[str], Any],
 ) -> dict[str, list[Any]]:
     """Return the values of each property column of a node row; an
-    empty cell takes the schema default of the node label. ValueError
-    for a cell its column type cannot decode."""
+    empty cell takes the value default gives for the column name
+    unless that is None. ValueError for a cell its column type cannot
+    decode."""
     values: dict[str, list[Any]] = {}
     for i, column in columns:
         if row[i]:
             values[column.name] = column.values(row[i])
             continue
-        default = table.default(label, column.name)
-        if default is not None:
-            values[column.name] = [default]
+        value = default(column.name)
+        if value is not None:
+            values[column.name] = [value]
     return values
 
 
