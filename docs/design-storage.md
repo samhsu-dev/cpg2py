@@ -150,3 +150,4 @@ print([n.node_id for n in graph.children(graph.node("1"))])  # ['2']
 ## Open Gaps
 
 - Performance risk: `contains_edge`, the edge property methods and `remove_edge` on a base edge scan the outgoing slice of the source; a node with many outgoing edges makes each call linear in that count.
+- Which edge identifier tuples and edge key values does `Storage` reject? It checks neither: a method with a parameter `edge_id` raises `IndexError` for a tuple of fewer than three components and ignores every component after the fourth; `add_edge` stores `int(key)`, so `-1` gives the edge key `-1`, and `True` and `1.7` give the edge key `1`; a `key` that `int()` rejects raises the `ValueError` or `TypeError` of `int()`. [model.md](model.md) Invariants states that every edge key is a non-negative integer.
