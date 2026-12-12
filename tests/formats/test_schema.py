@@ -37,6 +37,9 @@ test_schema_check_limit_keeps_first_problems_nodes_before_edges:
 test_schema_bundled_properties_write_leaves_bundled_schema_unchanged:
     Disabled reproduction: a write to the mapping that properties
     returns, refused or not, leaves the bundled schema as it was.
+test_schema_check_unhashable_label_or_long_int_raises_schema_error:
+    Disabled reproduction: a label that is a list or a dictionary, or
+    an int value of 4301 digits, raises SchemaError naming the node.
 """
 
 from __future__ import annotations
@@ -354,3 +357,26 @@ def test_schema_bundled_properties_write_leaves_bundled_schema_unchanged() -> No
         # The other tests read the bundled schema of this process.
         with contextlib.suppress(TypeError):
             properties["NAME"] = name
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="JoernSchema.check raises the TypeError of looking up a label "
+    "that is not hashable, and the ValueError of writing an int of more "
+    "than 4300 digits into the problem text",
+)
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [("label", []), ("label", {}), ("ORDER", 10**4300)],
+    ids=["list-label", "dict-label", "int-of-4301-digits"],
+)
+def test_schema_check_unhashable_label_or_long_int_raises_schema_error(
+    schema: JoernSchema, key: str, value: Any
+) -> None:
+    storage = _storage()
+    storage.set_node_property("c1", key, value)
+
+    with pytest.raises(SchemaError) as excinfo:
+        schema.check(storage)
+
+    assert "c1" in excinfo.value.problems[0]
