@@ -20,7 +20,7 @@ from .._abc.base import GraphBase, GraphBuilder
 from .._abc.storage import Storage
 from .._exceptions import FormatError
 from . import zstd
-from ._export import UNKNOWN_EDGE_PROPERTY
+from ._export import UNKNOWN_EDGE_PROPERTY, FileEdges, malformed
 from .schema import JoernSchema, PropertyQuantity, PropertySpec, PropertyType
 
 MAGIC = b"FLT GRPH"
@@ -107,8 +107,10 @@ class _File:
 
     def strings(self) -> list[str]:
         """Decode the string pool."""
-        lengths = self.array(self.manifest["stringPoolLength"], "stringPoolLength")
-        data = bytes(self.array(self.manifest["stringPoolBytes"], "stringPoolBytes"))
+        with malformed(self.path, "manifest string pool"):
+            lengths = self.array(self.manifest["stringPoolLength"], "stringPoolLength")
+            pool_bytes = self.array(self.manifest["stringPoolBytes"], "stringPoolBytes")
+        data = bytes(pool_bytes)
         if sum(lengths) != len(data) or min(lengths, default=0) < 0:
             raise FormatError(self.path, "string pool lengths do not match its bytes")
         pool: list[str] = []
@@ -144,18 +146,30 @@ class _Reader:
     def fail(self, message: str) -> FormatError:
         return FormatError(self.file.path, message)
 
+    def entries(self, key: str) -> list[tuple[Any, str]]:
+        """Return each entry of the manifest list key with the name
+        that an error names it by."""
+        with malformed(self.file.path, f"manifest {key}"):
+            found = list(self.file.manifest[key])
+        return [(entry, f"manifest {key} entry {i}") for i, entry in enumerate(found)]
+
     def read(self) -> GraphBase:
-        manifest = self.file.manifest
-        for kind, node in enumerate(manifest["nodes"]):
-            label, count = str(node["nodeLabel"]), int(node["nnodes"])
-            deleted = set(node["deletions"] or ())
-            self.kinds[label] = kind
-            self.counts.append(count)
-            self.props.append(
-                [None if seq in deleted else {"label": label} for seq in range(count)]
-            )
-        for entry in manifest["properties"]:
-            self.read_property(entry)
+        path = self.file.path
+        for kind, (node, element) in enumerate(self.entries("nodes")):
+            with malformed(path, element):
+                label, count = str(node["nodeLabel"]), int(node["nnodes"])
+                deleted = set(node["deletions"] or ())
+                self.kinds[label] = kind
+                self.counts.append(count)
+                self.props.append(
+                    [
+                        None if seq in deleted else {"label": label}
+                        for seq in range(count)
+                    ]
+                )
+        for entry, element in self.entries("properties"):
+            with malformed(path, element):
+                self.read_property(entry)
         self.assign_unknown()
         builder = GraphBuilder()
         ids = self.ids
@@ -165,13 +179,16 @@ class _Reader:
                     ref = kind << 32 | seq
                     nid = ids[ref] = str(ref)
                     builder.add_node(nid, props)
-        for entry in manifest["edges"]:
-            if entry["inout"] == OUTGOING:
-                self.read_edges(entry, builder)
-        for entry in manifest["edges"]:
-            if entry["inout"] == INCOMING:
-                self.read_in_order(entry, builder)
-        return builder.freeze()
+        edges = self.entries("edges")
+        for entry, element in edges:
+            with malformed(path, element):
+                if entry["inout"] == OUTGOING:
+                    self.read_edges(entry, builder)
+        for entry, element in edges:
+            with malformed(path, element):
+                if entry["inout"] == INCOMING:
+                    self.read_in_order(entry, builder)
+        return FileEdges(builder, path).freeze()
 
     def counts_of(self, entry: Mapping[str, Any], what: str) -> tuple[int, array[Any]]:
         """Return the kind of the entry's node label and its counts."""
@@ -340,11 +357,7 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
             file and the broken element.
         OSError: If the file cannot be read.
     """
-    file = _File(path)
-    try:
-        return _Reader(file, schema).read()
-    except (KeyError, TypeError, ValueError, AttributeError) as error:
-        raise FormatError(file.path, f"malformed manifest: {error!r}") from error
+    return _Reader(_File(path), schema).read()
 
 
 class FlatgraphWriter:
@@ -405,13 +418,13 @@ class FlatgraphWriter:
     @staticmethod
     def __replace(path: Path, data: bytes) -> None:
         fd, temp = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
+        # After the replacement no temporary file is left to remove.
         try:
             with os.fdopen(fd, "wb") as out:
                 out.write(data)
             os.replace(temp, path)
-        except BaseException:
-            os.unlink(temp)
-            raise
+        finally:
+            Path(temp).unlink(missing_ok=True)
 
     # Positions
 

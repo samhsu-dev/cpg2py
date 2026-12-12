@@ -8,7 +8,7 @@ from typing import Any
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
-from ._export import FileEdges, NodeTable, edge_property_name
+from ._export import FileEdges, NodeTable, edge_property_name, malformed
 from .schema import JoernSchema
 
 _GRAPH = "tinker:graph"
@@ -36,25 +36,31 @@ def _values(path: str, prop: Any) -> list[Any]:
 
 
 def _read(path: str, document: Any, schema: JoernSchema) -> GraphBase:
-    if document["@type"] != _GRAPH:
-        raise FormatError(path, f"document type {document['@type']!r}, not {_GRAPH}")
-    graph = document["@value"]
+    with malformed(path, "document"):
+        if document["@type"] != _GRAPH:
+            raise FormatError(
+                path, f"document type {document['@type']!r}, not {_GRAPH}"
+            )
+        graph = document["@value"]
+        vertices, edges = list(graph["vertices"]), list(graph["edges"])
     table = NodeTable(path, schema)
-    for vertex in graph["vertices"]:
-        values = {
-            name: _values(path, prop) for name, prop in vertex["properties"].items()
-        }
-        table.add(str(_value(path, vertex["id"])), str(vertex["label"]), values)
+    for index, vertex in enumerate(vertices):
+        with malformed(path, f"vertex {index}"):
+            values = {
+                name: _values(path, prop) for name, prop in vertex["properties"].items()
+            }
+            table.add(str(_value(path, vertex["id"])), str(vertex["label"]), values)
     file_edges = FileEdges(table.builder(), path)
-    for edge in graph["edges"]:
-        etype = str(edge["label"])
-        props = {
-            edge_property_name(schema, etype): _value(path, prop["@value"])
-            for prop in edge["properties"].values()
-        }
-        src = str(_value(path, edge["outV"]))
-        dst = str(_value(path, edge["inV"]))
-        file_edges.add_edge(src, dst, etype, props)
+    for index, edge in enumerate(edges):
+        with malformed(path, f"edge {index}"):
+            etype = str(edge["label"])
+            props = {
+                edge_property_name(schema, etype): _value(path, prop["@value"])
+                for prop in edge["properties"].values()
+            }
+            src = str(_value(path, edge["outV"]))
+            dst = str(_value(path, edge["inV"]))
+            file_edges.add_edge(src, dst, etype, props)
     return file_edges.freeze()
 
 
@@ -73,8 +79,5 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
         try:
             document = json.load(file)
         except ValueError as error:
-            raise FormatError(name, f"not JSON: {error}") from None
-    try:
-        return _read(name, document, schema)
-    except (KeyError, TypeError, ValueError, AttributeError) as error:
-        raise FormatError(name, f"malformed GraphSON: {error!r}") from error
+            raise FormatError(name, f"not JSON: {error}") from error
+    return _read(name, document, schema)

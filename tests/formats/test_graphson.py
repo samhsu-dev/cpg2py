@@ -21,7 +21,7 @@ test_graphson_read_graph_selects_reader:
 test_graphson_read_broken_file_raises_format_error:
     A vertex without id, a single-valued property with two values, an
     unknown typed value, an edge to no node or an edge without outV
-    raises FormatError naming the file.
+    raises FormatError naming the file and the broken element.
 test_graphson_read_broken_document_raises_format_error:
     Invalid JSON, a document other than tinker:graph or one without
     vertices raises FormatError naming the file.
@@ -198,17 +198,25 @@ def test_graphson_read_graph_selects_reader(
 
 
 @pytest.mark.parametrize(
-    ("vertices", "edges"),
+    ("vertices", "edges", "element"),
     [
-        ([{"label": "CALL", "properties": {}}], []),
-        ([_vertex(1, "CALL", NAME=["a", "b"])], []),
-        ([_vertex(1, "CALL", ORDER=[{"@type": "g:Double", "@value": 1.5}])], []),
-        ([_vertex(1, "CALL")], [_edge(1, 9, "AST")]),
-        ([_vertex(1, "CALL")], [{"label": "AST"}]),
+        ([_vertex(1, "CALL"), {"label": "CALL", "properties": {}}], [], "vertex 1"),
+        ([_vertex(1, "CALL", NAME=["a", "b"])], [], "node 1: CALL.NAME"),
+        (
+            [_vertex(1, "CALL", ORDER=[{"@type": "g:Double", "@value": 1.5}])],
+            [],
+            "'g:Double'",
+        ),
+        ([_vertex(1, "CALL")], [_edge(1, 9, "AST")], "AST edge 1 -> 9"),
+        ([_vertex(1, "CALL")], [_edge(1, 1, "AST"), {"label": "AST"}], "edge 1"),
     ],
 )
 def test_graphson_read_broken_file_raises_format_error(
-    tmp_path: Path, schema: JoernSchema, vertices: list[Any], edges: list[Any]
+    tmp_path: Path,
+    schema: JoernSchema,
+    vertices: list[Any],
+    edges: list[Any],
+    element: str,
 ) -> None:
     path = _write(tmp_path, vertices, edges)
 
@@ -216,6 +224,7 @@ def test_graphson_read_broken_file_raises_format_error(
         graphson.read(path, schema)
 
     assert excinfo.value.path == str(path)
+    assert element in excinfo.value.message
 
 
 @pytest.mark.parametrize(

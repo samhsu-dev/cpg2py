@@ -10,7 +10,8 @@ test_schema_kind_unknown_label_raises_schema_error:
 test_schema_from_json_reads_layout:
     from_json reads a schema file of the dump script layout.
 test_schema_from_json_malformed_raises_schema_error:
-    A missing key or an unknown type or quantity raises SchemaError.
+    A missing key, an unknown type or quantity or an entry that is no
+    object raises SchemaError naming the broken element.
 test_schema_from_json_invalid_json_raises_schema_error:
     A schema file that is not JSON raises SchemaError.
 test_schema_check_joern_storage_passes:
@@ -129,23 +130,33 @@ def test_schema_from_json_reads_layout(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "change",
+    ("change", "element"),
     [
-        lambda d: d.pop("nodes"),  # missing key
-        lambda d: d.pop("version"),  # missing version
-        lambda d: d["nodes"]["CALL"]["NAME"].update(type="float"),  # type
-        lambda d: d["nodes"]["CALL"]["NAME"].update(quantity="many"),  # qty
-        lambda d: d["edges"]["CALL"].pop("property"),  # edge entry key
+        (lambda d: d.pop("nodes"), "schema: missing key 'nodes'"),
+        (lambda d: d.pop("version"), "schema: missing key 'version'"),
+        (
+            lambda d: d["nodes"]["CALL"]["NAME"].update(type="float"),
+            "property CALL.NAME",
+        ),
+        (
+            lambda d: d["nodes"]["CALL"]["NAME"].update(quantity="many"),
+            "property CALL.NAME",
+        ),
+        (lambda d: d["nodes"].update(METHOD=3), "node label METHOD"),
+        (lambda d: d["edges"]["CALL"].pop("property"), "edge type CALL"),
     ],
 )
 def test_schema_from_json_malformed_raises_schema_error(
-    tmp_path: Path, change: Any
+    tmp_path: Path, change: Any, element: str
 ) -> None:
     data = json.loads(json.dumps(_SMALL))
     change(data)
 
-    with pytest.raises(SchemaError):
+    with pytest.raises(SchemaError) as excinfo:
         JoernSchema.from_json(_write(tmp_path / "s.json", data))
+
+    (problem,) = excinfo.value.problems
+    assert element in problem
 
 
 def test_schema_from_json_invalid_json_raises_schema_error(tmp_path: Path) -> None:

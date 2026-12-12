@@ -23,6 +23,9 @@ test_flatgraph_read_incoming_edges_follow_incoming_entries:
 test_flatgraph_read_broken_file_raises_format_error:
     A broken header, manifest or array raises FormatError naming the
     file.
+test_flatgraph_read_manifest_lacking_key_names_the_entry:
+    A manifest that lacks a list, or an entry that lacks a key, raises
+    FormatError whose message names the list or the entry by index.
 test_flatgraph_write_then_read_keeps_storage:
     read -> write -> read keeps every node, edge, edge key and
     property, and no node identifier changes.
@@ -315,6 +318,27 @@ def test_flatgraph_read_broken_file_raises_format_error(
         flatgraph.read(path, schema)
 
     assert excinfo.value.path == str(path)
+
+
+@pytest.mark.parametrize(
+    ("change", "element"),
+    [
+        (lambda m: m.pop("properties"), "manifest properties"),
+        (lambda m: m["nodes"][5].pop("nnodes"), "manifest nodes entry 5"),
+        (lambda m: m["edges"][1].pop("neighbors"), "manifest edges entry 1"),
+        (lambda m: m.pop("stringPoolBytes"), "manifest string pool"),
+    ],
+)
+def test_flatgraph_read_manifest_lacking_key_names_the_entry(
+    tiny_fg: Path, tmp_path: Path, schema: JoernSchema, change: Any, element: str
+) -> None:
+    path = tmp_path / "cpg.bin"
+    path.write_bytes(_break_manifest(tiny_fg.read_bytes(), change))
+
+    with pytest.raises(FormatError) as excinfo:
+        flatgraph.read(path, schema)
+
+    assert excinfo.value.message.startswith(f"malformed {element}: KeyError")
 
 
 def test_flatgraph_write_then_read_keeps_storage(

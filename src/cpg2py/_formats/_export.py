@@ -1,11 +1,13 @@
 """What the neo4jcsv, GraphML, GraphSON and OverflowDB readers share:
 NodeTable with the node property rule, the edge property name and
 FileEdges, which raises the errors of a GraphBuilder as FormatError;
-and the value decoders of the first three."""
+and the value decoders of the first three. The flatgraph reader shares
+the edge property name, FileEdges.freeze and malformed."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from typing import Any, Callable
 
 from .._abc.base import GraphBase, GraphBuilder
@@ -13,6 +15,17 @@ from .._exceptions import FormatError
 from .schema import JoernSchema, PropertyQuantity, PropertyType
 
 UNKNOWN_EDGE_PROPERTY = "PROPERTY"
+
+
+@contextmanager
+def malformed(path: str, element: str) -> Iterator[None]:
+    """Raise a missing key or a value of the wrong type that the block
+    meets while it reads element as a FormatError naming path and
+    element."""
+    try:
+        yield
+    except (KeyError, TypeError, ValueError, AttributeError) as error:
+        raise FormatError(path, f"malformed {element}: {error!r}") from error
 
 
 class NodeTable:

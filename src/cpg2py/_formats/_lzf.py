@@ -25,30 +25,31 @@ def expand(data: bytes, size: int) -> bytes:
     """
     out = bytearray()
     at, end = 0, len(data)
-    try:
-        while at < end:
-            ctrl = data[at]
+    while at < end:
+        ctrl = data[at]
+        at += 1
+        if ctrl < _LITERAL_MAX:
+            run = ctrl + 1
+            if at + run > end:
+                raise DecodeError(f"LZF literal run past the end at {at}")
+            out += data[at : at + run]
+            at += run
+            continue
+        length = ctrl >> 5
+        # The bytes after the control byte: a length byte when the
+        # length is long, then the distance byte.
+        if at + (2 if length == _LONG_LENGTH else 1) > end:
+            raise DecodeError(f"LZF back reference past the end at {at}")
+        if length == _LONG_LENGTH:
+            length += data[at]
             at += 1
-            if ctrl < _LITERAL_MAX:
-                run = ctrl + 1
-                if at + run > end:
-                    raise DecodeError(f"LZF literal run past the end at {at}")
-                out += data[at : at + run]
-                at += run
-                continue
-            length = ctrl >> 5
-            if length == _LONG_LENGTH:
-                length += data[at]
-                at += 1
-            length += 2
-            start = len(out) - ((ctrl & 0x1F) << 8) - data[at] - 1
-            at += 1
-            if start < 0:
-                raise DecodeError(f"LZF back reference before the start at {at}")
-            for i in range(start, start + length):
-                out.append(out[i])
-    except IndexError as error:
-        raise DecodeError("LZF back reference past the end") from error
+        length += 2
+        start = len(out) - ((ctrl & 0x1F) << 8) - data[at] - 1
+        at += 1
+        if start < 0:
+            raise DecodeError(f"LZF back reference before the start at {at}")
+        for i in range(start, start + length):
+            out.append(out[i])
     if len(out) != size:
         raise DecodeError(f"LZF stream holds {len(out)} bytes instead of {size}")
     return bytes(out)

@@ -55,7 +55,7 @@ class _Reader:
             try:
                 pairs.append((kid, decode(child.text or "")))
             except ValueError as error:
-                raise self.fail(f"key {kid}: {error}") from None
+                raise self.fail(f"key {kid}: {error}") from error
         return pairs
 
     def node(self, elem: ET.Element) -> None:
@@ -95,7 +95,7 @@ class _Reader:
                     if handler != self.key:
                         elem.clear()
         except ET.ParseError as error:
-            raise self.fail(f"malformed XML: {error}") from None
+            raise self.fail(f"malformed XML: {error}") from error
         file_edges = FileEdges(self.table.builder(), self.path)
         for src, dst, etype, props in self.edges:
             file_edges.add_edge(src, dst, etype, props)

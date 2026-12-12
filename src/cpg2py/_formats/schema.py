@@ -83,26 +83,32 @@ class JoernSchema:
         except json.JSONDecodeError as error:
             raise SchemaError([f"{path}: not JSON: {error}"]) from error
         except SchemaError as error:
-            raise SchemaError([f"{path}: {p}" for p in error.problems]) from None
+            raise SchemaError([f"{path}: {p}" for p in error.problems]) from error
 
     @classmethod
     def _from_dict(cls, data: Any) -> JoernSchema:
+        # The element being read, which an error names.
+        element = "schema"
         try:
-            nodes = {
-                label: {
-                    name: PropertySpec(
+            nodes: dict[str, dict[str, PropertySpec]] = {}
+            for label, props in data["nodes"].items():
+                element = f"node label {label}"
+                nodes[label] = {}
+                for name, spec in props.items():
+                    element = f"property {label}.{name}"
+                    nodes[label][name] = PropertySpec(
                         PropertyType(spec["type"]), PropertyQuantity(spec["quantity"])
                     )
-                    for name, spec in props.items()
-                }
-                for label, props in data["nodes"].items()
-            }
-            edges = {etype: entry["property"] for etype, entry in data["edges"].items()}
+            edges: dict[str, str | None] = {}
+            for etype, entry in data["edges"].items():
+                element = f"edge type {etype}"
+                edges[etype] = entry["property"]
+            element = "schema"
             return cls(str(data["version"]), nodes, edges, data["defaults"])
         except KeyError as error:
-            raise SchemaError([f"missing key {error}"]) from error
+            raise SchemaError([f"{element}: missing key {error}"]) from error
         except (ValueError, TypeError, AttributeError) as error:
-            raise SchemaError([f"malformed entry: {error}"]) from error
+            raise SchemaError([f"{element}: malformed entry: {error}"]) from error
 
     def kind(self, label: str) -> int:
         """Return the Joern node kind, the position of label in

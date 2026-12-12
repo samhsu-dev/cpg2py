@@ -90,7 +90,7 @@ def _read_nodes(header: Path, table: NodeTable) -> None:
                 try:
                     values[column.name] = column.values(cell)
                 except ValueError as error:
-                    raise FormatError(path, f"row {line}: {error}") from None
+                    raise FormatError(path, f"row {line}: {error}") from error
                 continue
             default = table.default(label, column.name)
             if default is not None:
@@ -118,7 +118,7 @@ def _read_edges(header: Path, builder: GraphBuilder, schema: JoernSchema) -> Non
             try:
                 props[edge_property_name(schema, etype)] = column.decode(row[i])
             except ValueError as error:
-                raise FormatError(path, f"row {line}: {error}") from None
+                raise FormatError(path, f"row {line}: {error}") from error
         file_edges.add_edge(row[at_src], row[at_dst], etype, props)
 
 
