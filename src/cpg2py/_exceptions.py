@@ -29,7 +29,8 @@ class EdgeNotFoundError(CpgError):
         target: Target node identifier of the missing edge.
         edge_type: Edge type of the missing edge.
         key: Edge key of the missing edge. The message names a key
-            whose decimal text Python refuses to write by its type.
+            whose decimal text Python refuses to write by its type,
+            and writes every other key as format(key) does.
     """
 
     def __init__(
@@ -43,9 +44,13 @@ class EdgeNotFoundError(CpgError):
         self.target = target
         self.edge_type = edge_type
         self.key = key
+        try:
+            text = f"{key}"
+        except ValueError:
+            text = shown(key)
         super().__init__(
             f"Edge from '{source}' to '{target}' with type '{edge_type}' "
-            f"and key {shown(key)} not found in graph"
+            f"and key {text} not found in graph"
         )
 
 

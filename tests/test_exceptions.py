@@ -18,6 +18,9 @@ test_exceptions_edge_not_found_takes_edge_identifier_by_position:
 test_exceptions_edge_not_found_names_a_key_above_the_digit_limit:
     A key of more digits than Python writes as decimal text is kept
     and named by its type in the message.
+test_exceptions_edge_not_found_writes_a_key_as_format_does:
+    A text key stands in the message without quotes and an IntEnum
+    key as its number.
 test_exceptions_top_file_not_found_message_names_node:
     The message names the node and node_id is set.
 test_exceptions_not_found_error_takes_no_message:
@@ -35,6 +38,7 @@ test_exceptions_schema_error_lists_problems:
 from __future__ import annotations
 
 from collections.abc import Callable
+from enum import IntEnum
 from typing import Any
 
 import pytest
@@ -143,6 +147,26 @@ def test_exceptions_edge_not_found_names_a_key_above_the_digit_limit() -> None:
         " a int too long to write not found in graph"
     )
     assert error.key == 10**4300
+
+
+class _Slot(IntEnum):
+    FOURTH = 4
+
+
+@pytest.mark.parametrize(
+    ("key", "text"),
+    [
+        pytest.param("x", "key x not", id="text"),
+        pytest.param(_Slot.FOURTH, "key 4 not", id="int-enum"),
+    ],
+)
+def test_exceptions_edge_not_found_writes_a_key_as_format_does(
+    key: Any, text: str
+) -> None:
+    error = EdgeNotFoundError("node1", "node2", "TYPE", key)
+
+    assert text in str(error)
+    assert error.key is key
 
 
 def test_exceptions_top_file_not_found_message_names_node() -> None:
