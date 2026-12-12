@@ -91,9 +91,9 @@ Methods:
 
 ## Function Specifications
 
-- **`load_joern_graph(path: Path | str, format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> JoernGraph`** (`cpg2py`) — Responsibility: loads a Joern graph file into a `JoernGraph`.
-  - **Behavior:** takes `schema` or `JoernSchema.bundled()`, reads the file with `load_storage(path, format, schema=schema)` and returns `JoernGraph(storage, schema=schema)`, so that `JoernGraph.save` writes with the schema the file was read with.
-  - **Input:** `path`, the graph file or folder; `format`, a `GraphFormat` or its value, or `None` to detect it; `schema`, the Joern schema.
+- **`load_joern_graph(path: Path | str, graph_format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> JoernGraph`** (`cpg2py`) — Responsibility: loads a Joern graph file into a `JoernGraph`.
+  - **Behavior:** takes `schema` or `JoernSchema.bundled()`, reads the file with `load_storage(path, graph_format, schema=schema)` and returns `JoernGraph(storage, schema=schema)`, so that `JoernGraph.save` writes with the schema the file was read with.
+  - **Input:** `path`, the graph file or folder; `graph_format`, a `GraphFormat` or its value, or `None` to detect it; `schema`, the Joern schema.
   - **Output:** the graph querier.
   - **Errors:** what `load_storage` raises.
 

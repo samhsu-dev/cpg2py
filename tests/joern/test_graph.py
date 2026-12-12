@@ -3,6 +3,9 @@
 test_load_joern_graph_detects_format_or_takes_it:
     load_joern_graph reads the flatgraph sample by detection, by a
     format name and by a GraphFormat into the same JoernGraph.
+test_load_joern_graph_names_its_second_parameter_graph_format:
+    The keyword graph_format names the format; the keyword format
+    raises TypeError.
 test_node_and_edge_absent_raise_not_found:
     node and edge raise NodeNotFoundError and EdgeNotFoundError for an
     absent element.
@@ -52,6 +55,7 @@ from __future__ import annotations
 
 import copy
 import pickle
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -86,6 +90,19 @@ def test_load_joern_graph_detects_format_or_takes_it(
     assert isinstance(graph, JoernGraph)
     assert graph.storage.node_count() == 193
     assert graph.storage.edge_count() == 910
+
+
+def test_load_joern_graph_names_its_second_parameter_graph_format(
+    tiny_fg: Path,
+) -> None:
+    loader: Callable[..., JoernGraph] = load_joern_graph
+
+    graph = loader(tiny_fg, graph_format="flatgraph")
+    with pytest.raises(TypeError) as excinfo:
+        loader(tiny_fg, format="flatgraph")
+
+    assert graph.storage.node_count() == 193
+    assert "'format'" in excinfo.value.args[0]
 
 
 def test_node_and_edge_absent_raise_not_found(tiny: JoernGraph) -> None:

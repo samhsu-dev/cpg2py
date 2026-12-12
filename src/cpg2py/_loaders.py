@@ -77,7 +77,7 @@ def save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None:
 
 def load_storage(
     path: Path | str,
-    format: GraphFormat | str | None = None,
+    graph_format: GraphFormat | str | None = None,
     *,
     schema: JoernSchema | None = None,
 ) -> Storage:
@@ -85,8 +85,8 @@ def load_storage(
 
     Args:
         path: The graph file or folder.
-        format: Its graph file format, a GraphFormat or its value, or
-            None to detect it.
+        graph_format: Its graph file format, a GraphFormat or its
+            value, or None to detect it.
         schema: The Joern schema of the reader; None takes the bundled
             schema. JSON and the phpjoern CSV pair do not use it.
 
@@ -97,11 +97,12 @@ def load_storage(
         FormatError: If the format is not detected or the file breaks
             the layout of its format, whichever the format; it is a
             ValueError.
-        ValueError: If format names no GraphFormat.
+        ValueError: If graph_format names no GraphFormat.
         OSError: If the path cannot be read.
     """
     path = Path(path)
-    fmt = detect_format(path) if format is None else GraphFormat(format)
+    given = graph_format
+    fmt = detect_format(path) if given is None else GraphFormat(given)
     if fmt is GraphFormat.JSON:
         return _json_file.read_storage(path)
     if fmt is GraphFormat.PHPJOERN_CSV:

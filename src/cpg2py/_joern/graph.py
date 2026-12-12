@@ -148,7 +148,7 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
 
 def load_joern_graph(
     path: Path | str,
-    format: GraphFormat | str | None = None,
+    graph_format: GraphFormat | str | None = None,
     *,
     schema: JoernSchema | None = None,
 ) -> JoernGraph:
@@ -156,16 +156,15 @@ def load_joern_graph(
 
     Args:
         path: The graph file or folder.
-        format: Its graph file format, or None to detect it.
+        graph_format: Its graph file format, or None to detect it.
         schema: The Joern schema the file is read with and the
             JoernGraph keeps; None takes the bundled schema.
 
     Raises:
         FormatError: If the format is not detected or the file breaks
-            its layout.
-        ValueError: If format names no GraphFormat; or for a JSON file
-            or a phpjoern CSV pair, in the cases load_storage lists.
-        KeyError: For a JSON file, in the cases load_storage lists.
+            its layout; it is a ValueError.
+        ValueError: If graph_format names no GraphFormat.
         OSError: If the path cannot be read.
     """
-    return JoernGraph(load_storage(path, format, schema=schema), schema=schema)
+    storage = load_storage(path, graph_format, schema=schema)
+    return JoernGraph(storage, schema=schema)

@@ -6,6 +6,9 @@ test_load_storage_flatgraph_reads_base_layer:
 test_load_storage_json_reads_graph:
     A JSON file, detected or named, given as a Path or a str, becomes
     a new Storage with its nodes, edges and properties.
+test_load_storage_names_its_second_parameter_graph_format:
+    The keyword graph_format names the format; the keyword format
+    raises TypeError.
 test_load_storage_json_missing_file_raises_os_error:
     An absent JSON file raises OSError.
 test_load_storage_passes_schema_to_reader:
@@ -75,6 +78,19 @@ def test_load_storage_json_reads_graph(
 
     assert isinstance(loaded, Storage)
     assert graph_snapshot(loaded) == expected_json(directory)["graph"]
+
+
+def test_load_storage_names_its_second_parameter_graph_format(
+    tiny_fg: Path,
+) -> None:
+    loader: Callable[..., Storage] = load_storage
+
+    loaded = loader(tiny_fg, graph_format="flatgraph")
+    with pytest.raises(TypeError) as excinfo:
+        loader(tiny_fg, format="flatgraph")
+
+    assert loaded.node_count() == 193
+    assert "'format'" in excinfo.value.args[0]
 
 
 def test_load_storage_json_missing_file_raises_os_error(tmp_path: Path) -> None:

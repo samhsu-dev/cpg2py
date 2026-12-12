@@ -85,8 +85,8 @@ All names are imported from `cpg2py`.
 
 | Name | Signature or role |
 |------|-------------------|
-| `load_joern_graph` | `load_joern_graph(path: Path \| str, format: GraphFormat \| str \| None = None, *, schema: JoernSchema \| None = None) -> JoernGraph` — loads any Joern graph file format |
-| `load_storage` | `load_storage(path: Path \| str, format: GraphFormat \| str \| None = None, *, schema: JoernSchema \| None = None) -> Storage` — reads any graph file format, detected when `format` is `None` |
+| `load_joern_graph` | `load_joern_graph(path: Path \| str, graph_format: GraphFormat \| str \| None = None, *, schema: JoernSchema \| None = None) -> JoernGraph` — loads any Joern graph file format |
+| `load_storage` | `load_storage(path: Path \| str, graph_format: GraphFormat \| str \| None = None, *, schema: JoernSchema \| None = None) -> Storage` — reads any graph file format, detected when `graph_format` is `None` |
 | `save_flatgraph` | `save_flatgraph(storage: Storage, path: Path \| str, *, schema: JoernSchema \| None = None) -> dict[str, str]` — writes a flatgraph file that Joern 4 loads; returns the changed node identifiers |
 | `JoernGraph` | `JoernGraph(storage: Storage, *, schema: JoernSchema \| None = None)` — `schema`, `nodes_by_label`, `calls`, `methods`, `callees`, `callers`, `add_call_edge`, `save`, and the queries of `GraphQuerier` |
 | `JoernNode` | node view — `label`, `name`, `full_name`, `method_full_name`, `signature`, `code`, `filename`, `line_number`, and the members of `NodeQuerier` |

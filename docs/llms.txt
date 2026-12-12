@@ -8,7 +8,7 @@
 
 - Import every name from the top-level package `cpg2py`; never import from `cpg2py._abc`, `cpg2py._cpg`, `cpg2py._formats`, `cpg2py._joern` or `cpg2py._loaders`.
 - Call `load_joern_graph(path)` or `load_storage(path)` for a Joern `cpg.bin` or export.
-- Pass `format=` only when detection fails with `FormatError`.
+- Pass `graph_format=` only when detection fails with `FormatError`.
 - Call `load_cpg_graph(nodes, edges)` to load a phpjoern CSV pair.
 - Call `save_tsv(storage, nodes, edges)` to write a phpjoern CSV pair.
 - Pass node identifiers as `str` values, such as `graph.node("2")`.
