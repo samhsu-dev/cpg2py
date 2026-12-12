@@ -9,9 +9,12 @@ test_schema_property_spec_field_assignment_raises_frozen_error:
     Assigning a field of a PropertySpec raises FrozenInstanceError.
 test_schema_kind_unknown_label_raises_schema_error:
     kind of a label that the schema lacks raises SchemaError.
+test_schema_bundled_attribute_assignment_leaves_bundled_schema_unchanged:
+    An assignment to version, node_labels or edge_types, refused or
+    not, leaves the bundled schema as it was.
 test_schema_bundled_properties_write_leaves_bundled_schema_unchanged:
-    Disabled reproduction: a write to the mapping that properties
-    returns, refused or not, leaves the bundled schema as it was.
+    A write to the mapping that properties returns, refused or not,
+    leaves the bundled schema as it was.
 """
 
 from __future__ import annotations
@@ -94,11 +97,31 @@ def test_schema_kind_unknown_label_raises_schema_error(schema: JoernSchema) -> N
         schema.kind("NO_LABEL")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="JoernSchema.properties returns the dictionary the schema holds, "
-    "so a write to it changes the cached bundled schema",
+@pytest.mark.parametrize(
+    "name",
+    [
+        "version",  # the Joern version
+        "node_labels",  # the node labels
+        "edge_types",  # the edge types
+    ],
 )
+def test_schema_bundled_attribute_assignment_leaves_bundled_schema_unchanged(
+    name: str,
+) -> None:
+    schema: Any = JoernSchema.bundled()
+    before = getattr(schema, name)
+
+    try:
+        with contextlib.suppress(AttributeError):
+            setattr(schema, name, ())
+
+        assert getattr(JoernSchema.bundled(), name) == before
+    finally:
+        # The other tests read the bundled schema of this process.
+        with contextlib.suppress(AttributeError):
+            setattr(schema, name, before)
+
+
 def test_schema_bundled_properties_write_leaves_bundled_schema_unchanged() -> None:
     properties: Any = JoernSchema.bundled().properties("CALL")
     name, order = properties["NAME"], properties["ORDER"]

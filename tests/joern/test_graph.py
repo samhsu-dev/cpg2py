@@ -40,10 +40,18 @@ test_joern_graph_positional_schema_raises_type_error:
 test_save_checks_with_held_schema:
     save checks the storage against the schema the JoernGraph holds:
     a schema without the label FILE raises SchemaError, writes nothing.
+test_joern_graph_deep_copy_holds_the_same_graph_and_schema:
+    copy.deepcopy of a loaded JoernGraph gives another JoernGraph with
+    the same nodes, edges and schema entries.
+test_joern_graph_schema_takes_a_pickle_round_trip:
+    pickle writes a loaded JoernGraph, and the schema it holds reads
+    back from its pickle with the same entries.
 """
 
 from __future__ import annotations
 
+import copy
+import pickle
 from pathlib import Path
 
 import pytest
@@ -240,3 +248,25 @@ def test_save_checks_with_held_schema(tiny: JoernGraph, tmp_path: Path) -> None:
         graph.save(out)
 
     assert not out.exists()
+
+
+def test_joern_graph_deep_copy_holds_the_same_graph_and_schema(
+    tiny: JoernGraph,
+) -> None:
+    result = copy.deepcopy(tiny)
+
+    assert result is not tiny
+    assert result.schema is not tiny.schema
+    assert list(result.storage.nodes()) == list(tiny.storage.nodes())
+    assert list(result.storage.edges()) == list(tiny.storage.edges())
+    assert result.node(GREET_METHOD).properties == tiny.node(GREET_METHOD).properties
+    assert result.schema.node_labels == tiny.schema.node_labels
+    assert result.schema.properties("CALL") == tiny.schema.properties("CALL")
+
+
+def test_joern_graph_schema_takes_a_pickle_round_trip(tiny: JoernGraph) -> None:
+    result: JoernSchema = pickle.loads(pickle.dumps(tiny.schema))
+
+    assert result.node_labels == tiny.schema.node_labels
+    assert result.properties("CALL") == tiny.schema.properties("CALL")
+    assert b"JoernGraph" in pickle.dumps(tiny)

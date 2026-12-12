@@ -23,11 +23,11 @@ test_graphml_read_unknown_attr_type_raises_format_error:
     A key whose attr.type is not string, int or boolean raises
     FormatError naming the file.
 test_graphml_read_document_of_other_root_raises_format_error:
-    Disabled reproduction: an XML document whose root element is not
-    graphml raises FormatError naming the file.
+    An XML document whose root element is not graphml raises
+    FormatError naming the file.
 test_graphml_read_edge_with_two_properties_raises_format_error:
-    Disabled reproduction: an edge that holds two property data
-    elements raises FormatError naming the file.
+    An edge that holds two property data elements raises FormatError
+    naming the file.
 """
 
 from __future__ import annotations
@@ -203,11 +203,6 @@ def test_graphml_read_unknown_attr_type_raises_format_error(
     assert excinfo.value.path == str(path)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the GraphML reader does not check the root element and reads "
-    "an XML document of another kind as an empty graph",
-)
 def test_graphml_read_document_of_other_root_raises_format_error(
     tmp_path: Path, schema: JoernSchema
 ) -> None:
@@ -220,12 +215,6 @@ def test_graphml_read_document_of_other_root_raises_format_error(
     assert excinfo.value.path == str(path)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the GraphML reader stores every property data element of an "
-    "edge under one property key, so the last of two values replaces the "
-    "first",
-)
 def test_graphml_read_edge_with_two_properties_raises_format_error(
     tmp_path: Path, schema: JoernSchema
 ) -> None:

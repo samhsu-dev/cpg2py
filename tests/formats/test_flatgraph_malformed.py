@@ -10,9 +10,9 @@ test_flatgraph_read_manifest_lacking_key_names_the_entry:
 test_flatgraph_read_several_values_of_single_property_raises:
     A single-valued property with a count above 1 raises FormatError.
 test_flatgraph_read_manifest_value_out_of_range_raises_format_error:
-    Disabled reproduction: a negative node count, a deleted position
-    below 0 or past the node count, or an edge direction other than 0
-    and 1 raises FormatError naming the file.
+    A negative node count, a deleted position below 0 or past the node
+    count, or an edge direction other than 0 and 1 raises FormatError
+    naming the file.
 """
 
 from __future__ import annotations
@@ -112,12 +112,6 @@ def test_flatgraph_read_several_values_of_single_property_raises(
         flatgraph.read(tmp_path / "cpg.bin", schema)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the flatgraph reader does not check the range of a node count, "
-    "of a deleted position or of an edge direction, and skips an edge "
-    "entry of an unknown direction",
-)
 @pytest.mark.parametrize(
     "change",
     [

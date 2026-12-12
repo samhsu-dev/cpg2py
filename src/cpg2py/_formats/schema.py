@@ -7,10 +7,12 @@ import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Iterator, Mapping
 
 from .._abc.storage import EdgeId, Storage
 from .._exceptions import SchemaError
+from ._schema_reading import Reading, typed
 
 _BUNDLED = "schema-4.0.655.json"
 
@@ -40,26 +42,7 @@ class PropertySpec:
     quantity: PropertyQuantity
 
 
-class _Reading:
-    """Context manager that raises a missing key or a malformed entry
-    that its block meets in a schema file as a SchemaError.
-
-    Attributes:
-        element: Set by the block to the element it reads, which the
-            error names.
-    """
-
-    def __init__(self) -> None:
-        self.element = "schema"
-
-    def __enter__(self) -> _Reading:
-        return self
-
-    def __exit__(self, kind: object, error: object, traceback: object) -> None:
-        if isinstance(error, KeyError):
-            raise SchemaError([f"{self.element}: missing key {error}"]) from error
-        if isinstance(error, (ValueError, TypeError, AttributeError)):
-            raise SchemaError([f"{self.element}: malformed entry: {error}"]) from error
+_NO_PROPERTIES: dict[str, PropertySpec] = {}
 
 
 class JoernSchema:
@@ -76,15 +59,30 @@ class JoernSchema:
         """Initialize from node labels in node kind order, with the
         PropertySpec of each of their properties, from edge types
         with their edge property key, and from property defaults."""
-        self.version = version
-        self.node_labels: tuple[str, ...] = tuple(nodes)
-        self.edge_types: tuple[str, ...] = tuple(edges)
-        self.__kinds = {label: i for i, label in enumerate(self.node_labels)}
+        self.__version = version
+        self.__node_labels = tuple(nodes)
+        self.__edge_types = tuple(edges)
+        self.__kinds = {label: i for i, label in enumerate(nodes)}
         self.__nodes: dict[str, dict[str, PropertySpec]] = {
             label: dict(props) for label, props in nodes.items()
         }
         self.__edges = dict(edges)
         self.__defaults = dict(defaults)
+
+    @property
+    def version(self) -> str:
+        """The Joern version of the schema."""
+        return self.__version
+
+    @property
+    def node_labels(self) -> tuple[str, ...]:
+        """The node labels in node kind order."""
+        return self.__node_labels
+
+    @property
+    def edge_types(self) -> tuple[str, ...]:
+        """The edge types."""
+        return self.__edge_types
 
     @classmethod
     def bundled(cls) -> JoernSchema:
@@ -96,8 +94,9 @@ class JoernSchema:
         """Load a schema file written by tools/dump_schema.sc.
 
         Raises:
-            SchemaError: If the file is not JSON, a key is missing, or a
-                type or quantity name is unknown.
+            SchemaError: If the file is not JSON, a key is missing, a
+                type or quantity name is unknown, or a value has
+                another type than the layout states.
             OSError: If the file cannot be read.
         """
         try:
@@ -110,7 +109,7 @@ class JoernSchema:
 
     @classmethod
     def _from_dict(cls, data: Any) -> JoernSchema:
-        with _Reading() as reading:
+        with Reading() as reading:
             nodes: dict[str, dict[str, PropertySpec]] = {}
             for label, props in data["nodes"].items():
                 reading.element = f"node label {label}"
@@ -123,9 +122,10 @@ class JoernSchema:
             edges: dict[str, str | None] = {}
             for etype, entry in data["edges"].items():
                 reading.element = f"edge type {etype}"
-                edges[etype] = entry["property"]
+                edges[etype] = typed(entry["property"], (str, type(None)))
             reading.element = "schema"
-            return cls(str(data["version"]), nodes, edges, data["defaults"])
+            version = typed(data["version"], str)
+            return cls(version, nodes, edges, typed(data["defaults"], dict))
 
     def kind(self, label: str) -> int:
         """Return the node kind of label, its position in node_labels.
@@ -140,11 +140,14 @@ class JoernSchema:
 
     def property(self, label: str, name: str) -> PropertySpec | None:
         """Return the spec of property name of label, or None."""
-        return self.__nodes.get(label, {}).get(name)
+        return self.__nodes.get(label, _NO_PROPERTIES).get(name)
 
     def properties(self, label: str) -> Mapping[str, PropertySpec]:
-        """Return the specs of every property of label."""
-        return self.__nodes.get(label, {})
+        """Return a read-only view of the specs of every property of
+        label."""
+        # The view is built here and not kept: a kept mappingproxy
+        # would bar pickling and deep copy of the schema.
+        return MappingProxyType(self.__nodes.get(label, _NO_PROPERTIES))
 
     def edge_property(self, edge_type: str) -> str | None:
         """Return the edge property key of edge_type, or None."""
@@ -181,8 +184,8 @@ class JoernSchema:
         label = props.get("label")
         if label is None:
             return [f"node '{nid}': no label property"]
-        if label not in self.__kinds:
-            return [f"node '{nid}': unknown node label '{label}'"]
+        if not isinstance(label, str) or label not in self.__kinds:
+            return [f"node '{nid}': unknown node label {_shown(label)}"]
         problems = []
         for name, value in props.items():
             if name == "label":
@@ -199,21 +202,22 @@ class JoernSchema:
         return problems
 
     def __edge_problems(self, storage: Storage, eid: EdgeId) -> list[str]:
-        etype = eid[2]
+        etype, edge = eid[2], _shown(eid)
         if etype not in self.__edges:
-            return [f"edge {eid}: unknown edge type '{etype}'"]
+            return [f"edge {edge}: unknown edge type '{etype}'"]
         expected = self.__edges[etype]
         allowed = f"'{expected}'" if expected is not None else "none"
         problems = []
         for name, value in storage.edge_properties(eid).items():
             if name != expected:
                 problems.append(
-                    f"edge {eid}: edge property '{name}' is not the edge"
+                    f"edge {edge}: edge property '{name}' is not the edge"
                     f" property of {etype}, which is {allowed}"
                 )
             elif not isinstance(value, str):
                 problems.append(
-                    f"edge {eid}: edge property '{name}' must be string, got {value!r}"
+                    f"edge {edge}: edge property '{name}' must be string,"
+                    f" got {_shown(value)}"
                 )
         return problems
 
@@ -244,14 +248,27 @@ def _value_problem(storage: Storage, spec: PropertySpec, value: Any) -> str | No
         expected = "int of 32 bits"
     if spec.quantity is PropertyQuantity.MULTI:
         if not isinstance(value, list):
-            return f"must be a list of {expected}, got {value!r}"
+            return f"must be a list of {expected}, got {_shown(value)}"
         for item in value:
             if not _type_ok(storage, spec.type, item):
-                return f"must hold {expected} values, got {item!r}"
+                return f"must hold {expected} values, got {_shown(item)}"
         return None
     if not _type_ok(storage, spec.type, value):
-        return f"must be {expected}, got {value!r}"
+        return f"must be {expected}, got {_shown(value)}"
     return None
+
+
+def _shown(value: Any) -> str:
+    """The text of value in a problem. Python refuses the decimal text
+    of an int of more digits than sys.get_int_max_str_digits, alone or
+    inside a list; such a value is named by its type, and an edge
+    identifier with such an edge key keeps its other components."""
+    try:
+        return repr(value)
+    except ValueError:
+        if isinstance(value, tuple):
+            return f"({', '.join(_shown(part) for part in value)})"
+        return f"a {type(value).__name__} too long to write"
 
 
 _cache: dict[str, JoernSchema] = {}

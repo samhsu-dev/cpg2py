@@ -8,7 +8,7 @@ from typing import Any
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
-from ._export import FileEdges, Malformed, NodeTable, edge_property_name
+from ._export import FileEdges, Malformed, NodeTable, single_edge_property
 from .schema import JoernSchema
 
 _GRAPH = "tinker:graph"
@@ -54,11 +54,13 @@ def _read(path: str, document: Any, schema: JoernSchema) -> GraphBase:
     with Malformed(path, "edge") as reading:
         for index, edge in enumerate(edges):
             reading.index = index
+            # The identifier names no edge here; an edge without one
+            # breaks the layout.
+            if "id" not in edge:
+                raise KeyError("id")
             etype = str(edge["label"])
-            props = {
-                edge_property_name(schema, etype): _value(path, prop["@value"])
-                for prop in edge["properties"].values()
-            }
+            held = [_value(path, p["@value"]) for p in edge["properties"].values()]
+            props = single_edge_property(schema, etype, held)
             src = str(_value(path, edge["outV"]))
             dst = str(_value(path, edge["inV"]))
             file_edges.add_edge(src, dst, etype, props)

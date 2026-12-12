@@ -8,9 +8,10 @@ from typing import Any, Callable
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
-from ._export import DECODERS, FileEdges, NodeTable, edge_property_name
+from ._export import DECODERS, FileEdges, NodeTable, single_edge_property
 from .schema import JoernSchema
 
+_ROOT = "graphml"
 _NODE_LABEL = "labelV"
 _EDGE_LABEL = "labelE"
 
@@ -82,12 +83,15 @@ class _ElementReader:
                 values.append(value)
         if src is None or dst is None or etype is None:
             raise self.fail(f"edge {src!r} -> {dst!r} without ends or {_EDGE_LABEL}")
-        props = {edge_property_name(self.schema, etype): v for v in values}
+        try:
+            props = single_edge_property(self.schema, etype, values)
+        except ValueError as error:
+            raise self.fail(f"edge {src} -> {dst}: {error}") from error
         self.edges.append((src, dst, etype, props))
 
-    def element(self, elem: ET.Element) -> None:
-        """Read one closed element; a node or edge element is cleared
-        once read."""
+    def element(self, elem: ET.Element) -> str:
+        """Read one closed element and return its tag; a node or edge
+        element is cleared once read."""
         tag = _local(elem.tag)
         if tag == "key":
             self.key(elem)
@@ -97,13 +101,18 @@ class _ElementReader:
         elif tag == "edge":
             self.edge(elem)
             elem.clear()
+        return tag
 
     def read(self) -> GraphBase:
+        tag = ""
         try:
             for _, elem in ET.iterparse(self.path, events=("end",)):
-                self.element(elem)
+                tag = self.element(elem)
         except ET.ParseError as error:
             raise self.fail(f"malformed XML: {error}") from error
+        # The root element is the last one that closes.
+        if tag != _ROOT:
+            raise self.fail(f"root element {tag!r}, not {_ROOT}")
         file_edges = FileEdges(self.table.builder(), self.path)
         for src, dst, etype, props in self.edges:
             file_edges.add_edge(src, dst, etype, props)

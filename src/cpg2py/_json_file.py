@@ -9,6 +9,7 @@ from typing import Any
 from ._abc import Storage
 from ._abc.base import GraphBuilder
 from ._abc.storage import EdgeId
+from ._json_values import Serializing
 
 
 def read_storage(path: Path | str) -> Storage:
@@ -96,5 +97,5 @@ def write_storage(storage: Storage, path: Path | str) -> None:
     incoming = _incoming_pairs(storage, list(nodes), edges)
     if incoming:
         payload["incoming"] = incoming
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path, "w", encoding="utf-8") as f, Serializing():
         json.dump(payload, f, ensure_ascii=False, indent=2)

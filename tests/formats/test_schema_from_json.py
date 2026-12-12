@@ -8,9 +8,9 @@ test_schema_from_json_malformed_raises_schema_error:
 test_schema_from_json_invalid_json_raises_schema_error:
     A schema file that is not JSON raises SchemaError.
 test_schema_from_json_value_of_other_type_raises_schema_error:
-    Disabled reproduction: a version that is no string, an edge
-    property name that is neither a string nor null, or defaults that
-    are no object raise SchemaError.
+    A version that is no string, an edge property name that is neither
+    a string nor null, or defaults that are no object raise
+    SchemaError.
 """
 
 from __future__ import annotations
@@ -99,17 +99,12 @@ def test_schema_from_json_invalid_json_raises_schema_error(tmp_path: Path) -> No
         JoernSchema.from_json(path)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="JoernSchema.from_json does not check the type of version, of an "
-    "edge property name or of defaults, and loads the file",
-)
 @pytest.mark.parametrize(
     "change",
     [
-        lambda d: d.update(version=3),
-        lambda d: d["edges"]["CALL"].update(property=3),
-        lambda d: d.update(defaults=[]),
+        lambda d: d.update(version=3),  # version
+        lambda d: d["edges"]["CALL"].update(property=3),  # edge property name
+        lambda d: d.update(defaults=[]),  # defaults
     ],
 )
 def test_schema_from_json_value_of_other_type_raises_schema_error(
@@ -121,4 +116,5 @@ def test_schema_from_json_value_of_other_type_raises_schema_error(
     with pytest.raises(SchemaError) as excinfo:
         JoernSchema.from_json(_write(tmp_path / "s.json", data))
 
+    # Each row holds one fault, so the error lists one problem.
     assert len(excinfo.value.problems) == 1

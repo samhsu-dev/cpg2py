@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import csv
+import os
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from .._abc.base import GraphBase, GraphBuilder
+from .._csv_cells import LongCells
 from .._exceptions import FormatError
 from ._export import DECODERS, FileEdges, NodeTable, edge_property_name
 from .schema import JoernSchema
@@ -75,7 +78,7 @@ class _HeaderFile:
 def _read_header(header: Path) -> _HeaderFile:
     """Read the header row of a header file; FormatError when its data
     file is missing."""
-    with open(header, newline="", encoding="utf-8") as opened:
+    with LongCells(), open(header, newline="", encoding="utf-8") as opened:
         file = _HeaderFile.from_header_row(header, next(csv.reader(opened), []))
     if not file.data.is_file():
         raise FormatError(str(file.data), "data file of the header is missing")
@@ -85,7 +88,7 @@ def _read_header(header: Path) -> _HeaderFile:
 def _read_rows(file: _HeaderFile) -> list[tuple[int, list[str]]]:
     """Read the data rows of file with their line numbers; FormatError
     for a row whose length differs from the header."""
-    with open(file.data, newline="", encoding="utf-8") as opened:
+    with LongCells(), open(file.data, newline="", encoding="utf-8") as opened:
         rows = list(enumerate(csv.reader(opened), 1))
     for line, row in rows:
         if len(row) != len(file.columns):
@@ -154,6 +157,12 @@ def _read_edges(header: Path, builder: GraphBuilder, schema: JoernSchema) -> Non
         file_edges.add_edge(row[at_src], row[at_dst], etype, props)
 
 
+def _header_names(names: list[str], prefix: str) -> list[str]:
+    """The names of the header files whose name starts with prefix."""
+    pattern = prefix + "*" + _HEADER_SUFFIX
+    return [name for name in names if fnmatchcase(name, pattern)]
+
+
 def read(path: Path, schema: JoernSchema) -> GraphBase:
     """Read a neo4jcsv folder into a base layer.
 
@@ -163,14 +172,16 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
     Raises:
         FormatError: If a file breaks the neo4jcsv layout; names the
             file and the broken element.
-        OSError: If a file cannot be read.
+        OSError: If path is no folder that can be listed, or a file
+            cannot be read.
     """
+    names = sorted(os.listdir(path))
     table = NodeTable(str(path), schema)
-    for header in sorted(path.glob("nodes_*" + _HEADER_SUFFIX)):
-        _read_nodes(header, table)
+    for name in _header_names(names, "nodes_"):
+        _read_nodes(path / name, table)
     builder = table.builder()
-    for header in sorted(path.glob("edges_*" + _HEADER_SUFFIX)):
-        _read_edges(header, builder, schema)
+    for name in _header_names(names, "edges_"):
+        _read_edges(path / name, builder, schema)
     # No edge key and no incoming order is recorded, so freeze raises
     # nothing.
     return builder.freeze()

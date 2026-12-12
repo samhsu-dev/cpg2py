@@ -137,6 +137,5 @@ except NodeNotFoundError as error:
 ## Open Gaps
 
 - Should the traversals of `CpgGraph` and `CpgEdge.type` fall back to `edge_type` when an edge has no `type` property? Edges built through `Storage.add_edge` alone are never followed.
-- The phpjoern CSV reader raises `csv.Error` for a cell of more than 131072 characters, the field size limit of the `csv` module, so `load_cpg_graph` and `load_storage` cannot read back a pair in which `save_tsv` wrote a longer string value.
-- `CpgNode.line_number`, `child_index`, `func_id` and `end_line_number` and `CpgEdge.start` and `end` raise `ValueError` for a text of more than 4300 decimal digits that `str.isdecimal` accepts, since Python's limit on the conversion of decimal text to `int` refuses it.
-- `save_tsv` raises `ValueError` in place of `TypeError` for a property value that holds itself, such as a list appended to itself: `json.dumps` reports the circular reference with that error. No file is opened.
+- What does `save_tsv` do with an `int` property value or an edge key of more decimal digits than `sys.get_int_max_str_digits()`, 4300 by default? It takes the cell text from `str()`, which refuses such an `int`, so `save_tsv` raises `ValueError` before a file is opened, where `save_json` raises `TypeError` for the same storage; no sentence states the result.
+- What does the phpjoern CSV reader do with a `key:int` cell of more decimal digits than `sys.get_int_max_str_digits()`? It converts the cell with `int()`, which refuses such a text, so `load_cpg_graph` and `load_storage` raise `ValueError`, the error stated for a cell that is not an integer, although the cell is one.

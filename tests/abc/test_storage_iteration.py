@@ -18,9 +18,9 @@ test_storage_iteration_continues_after_calls_that_change_no_structure:
     Property writes, additions of held elements and removals of
     absent ones leave a running iteration of nodes and edges valid.
 test_storage_change_after_last_item_raises_on_next_item:
-    Disabled reproduction: an edge removed after nodes yielded its
-    last item, or a node added after edges yielded its last item,
-    raises RuntimeError on the next item.
+    An edge removed after nodes yielded its last item, or a node added
+    after edges yielded its last item, raises RuntimeError on the next
+    item.
 """
 
 from __future__ import annotations
@@ -159,11 +159,6 @@ def test_storage_iteration_continues_after_calls_that_change_no_structure(
     ]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="after its last item, nodes ends with StopIteration when an edge "
-    "changed, and edges when a node changed",
-)
 @pytest.mark.parametrize(
     "listing,change",
     [

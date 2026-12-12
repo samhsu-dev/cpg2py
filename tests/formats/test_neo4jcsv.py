@@ -17,6 +17,9 @@ test_neo4jcsv_read_property_and_edge_type_unknown_to_schema:
 test_neo4jcsv_read_non_string_edge_property_column:
     An empty cell of an int edge property column leaves the edge
     without the property; a filled one becomes an int.
+test_neo4jcsv_read_cell_of_131073_characters:
+    A cell longer than the default field size limit of the csv module
+    is read whole, and the limit is the one found before the read.
 test_neo4jcsv_read_graph_selects_reader:
     read_graph runs this reader for GraphFormat.NEO4J_CSV.
 test_neo4jcsv_read_broken_folder_raises_format_error:
@@ -27,12 +30,13 @@ test_neo4jcsv_read_broken_edge_columns_raise_format_error:
     Two edge property columns, or a bad cell of an int edge property
     column, raise FormatError naming the broken file.
 test_neo4jcsv_read_graph_missing_folder_raises_os_error:
-    Disabled reproduction: read_graph of a path that does not exist,
-    under the format neo4jcsv, raises OSError.
+    read_graph of a path that does not exist, or of a file, under the
+    format neo4jcsv, raises OSError naming the path.
 """
 
 from __future__ import annotations
 
+import csv
 import json
 import shutil
 from pathlib import Path
@@ -155,6 +159,21 @@ def test_neo4jcsv_read_non_string_edge_property_column(
     assert storage.edge_properties(("2", "1", "FLOW", 0)) == {"PROPERTY": 7}
 
 
+def test_neo4jcsv_read_cell_of_131073_characters(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    text = "a" * 131073
+    folder = _small_folder(
+        tmp_path, ":START_ID,:END_ID,:TYPE,NOTE:string\n", f"1,2,FLOW,{text}\n"
+    )
+    limit = csv.field_size_limit()
+
+    storage = Storage(neo4jcsv.read(folder, schema))
+
+    assert storage.edge_properties(("1", "2", "FLOW", 0)) == {"PROPERTY": text}
+    assert csv.field_size_limit() == limit
+
+
 @pytest.mark.parametrize(
     ("edge_header", "edge_rows", "broken"),
     [
@@ -228,15 +247,19 @@ def test_neo4jcsv_read_broken_folder_raises_format_error(
     assert excinfo.value.path == str(broken / name)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the neo4jcsv reader lists the header files of its path without "
-    "checking that the path is a folder, and returns an empty graph",
+@pytest.mark.parametrize(
+    "name",
+    [
+        "missing",  # no such path
+        "file.csv",  # a file, not a folder
+    ],
 )
 def test_neo4jcsv_read_graph_missing_folder_raises_os_error(
-    tmp_path: Path, schema: JoernSchema
+    tmp_path: Path, schema: JoernSchema, name: str
 ) -> None:
-    with pytest.raises(OSError) as excinfo:
-        read_graph(tmp_path / "missing", GraphFormat.NEO4J_CSV, schema)
+    (tmp_path / "file.csv").write_text(":ID\n", encoding="utf-8")
 
-    assert excinfo.value.filename == str(tmp_path / "missing")
+    with pytest.raises(OSError) as excinfo:
+        read_graph(tmp_path / name, GraphFormat.NEO4J_CSV, schema)
+
+    assert excinfo.value.filename == str(tmp_path / name)

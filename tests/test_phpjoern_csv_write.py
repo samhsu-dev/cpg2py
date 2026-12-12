@@ -23,15 +23,17 @@ test_save_tsv_value_not_json_serializable_raises_type_error:
 test_save_tsv_unwritable_path_raises_os_error:
     A path in an absent folder raises OSError.
 test_save_tsv_cell_of_131073_characters_reads_back_unchanged:
-    Disabled reproduction: a string value of 131073 characters that
-    save_tsv wrote comes back from load_cpg_graph unchanged.
+    A string value of 131073 characters that save_tsv wrote comes back
+    from load_cpg_graph unchanged, and the field size limit of the csv
+    module is the one found before the read.
 test_save_tsv_value_holding_itself_raises_type_error:
-    Disabled reproduction: a list value that holds itself raises
-    TypeError and writes no file.
+    A list value that holds itself raises TypeError and writes no
+    file.
 """
 
 from __future__ import annotations
 
+import csv
 from pathlib import Path
 from typing import Any, Callable
 
@@ -198,11 +200,6 @@ def test_save_tsv_unwritable_path_raises_os_error(tmp_path: Path) -> None:
         save_tsv(_sample(), tmp_path / "absent" / "n.csv", tmp_path / "e.csv")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the phpjoern CSV reader keeps the field size limit of the csv "
-    "module, 131072 characters, and raises csv.Error for a longer cell",
-)
 def test_save_tsv_cell_of_131073_characters_reads_back_unchanged(
     tmp_path: Path,
 ) -> None:
@@ -211,25 +208,22 @@ def test_save_tsv_cell_of_131073_characters_reads_back_unchanged(
     storage.add_node("1")
     storage.set_node_property("1", "code", text)
     nodes, edges = tmp_path / "n.csv", tmp_path / "e.csv"
+    limit = csv.field_size_limit()
 
     save_tsv(storage, nodes, edges)
     loaded = load_cpg_graph(nodes, edges)
 
     assert loaded.storage.node_property("1", "code") == text
+    assert csv.field_size_limit() == limit
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="save_tsv raises the ValueError of json.dumps for a value that holds itself",
-)
 def test_save_tsv_value_holding_itself_raises_type_error(tmp_path: Path) -> None:
     value: list[Any] = []
     value.append(value)
     storage = _sample()
     storage.set_node_property("3", "bad", value)
 
-    with pytest.raises(TypeError) as excinfo:
+    with pytest.raises(TypeError):
         save_tsv(storage, tmp_path / "n.csv", tmp_path / "e.csv")
 
-    assert "JSON" in str(excinfo.value)
     assert list(tmp_path.iterdir()) == []

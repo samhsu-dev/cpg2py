@@ -308,6 +308,8 @@ class Storage:
         for nid in self.__added_nodes:
             self.__check(started)
             yield nid
+        # A change after the last item raises on the next request.
+        self.__check(started)
 
     def edges(self) -> Iterable[EdgeId]:
         """Yield the base edges, then the added edges.
@@ -329,6 +331,7 @@ class Storage:
         for edge in self.__added_edges:
             self.__check(started)
             yield edge
+        self.__check(started)
 
     def remove_node(self, node_id: str) -> bool:
         """Remove a node, its properties and every edge incident to it.
