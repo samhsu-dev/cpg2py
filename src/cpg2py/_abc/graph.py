@@ -239,8 +239,7 @@ def _bfs(
     step: Callable[[_GenericNode], Iterable[_GenericNode]],
     max_depth: int | None,
 ) -> Iterable[_GenericNode]:
-    # Yields the nodes within max_depth applications of step from root
-    # in BFS order, root excluded; step gives the neighbours of a node.
+    # Yields the nodes within max_depth steps of root, nearest first.
     seen = {root.node_id}
     level = [root]
     depth = 0

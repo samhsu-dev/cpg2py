@@ -12,8 +12,6 @@ from ._abc.storage import EdgeId
 
 
 def read_storage(path: Path | str) -> Storage:
-    # Reads a JSON file into a new storage; its errors are the JSON
-    # entries of the load_storage docstring.
     with open(path, encoding="utf-8") as f:
         data: dict[str, Any] = json.load(f)
     if "nodes" not in data or "edges" not in data:
@@ -80,8 +78,6 @@ def _incoming_pairs(
 
 
 def write_storage(storage: Storage, path: Path | str) -> None:
-    # Writes a storage as a JSON file; its errors are those of the
-    # save_json docstring.
     nodes = {nid: storage.node_properties(nid) for nid in storage.nodes()}
     edges = list(storage.edges())
     payload: dict[str, Any] = {

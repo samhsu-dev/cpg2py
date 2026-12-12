@@ -118,8 +118,7 @@ def _chunk_at(data: bytes, at: int) -> tuple[int, int, int] | None:
 
 
 def _complete_chunks(data: bytes) -> tuple[dict[int, int], int]:
-    # Returns the file offset of each complete chunk by chunk id, and
-    # the meta map root of the complete chunk with the highest version.
+    # Complete chunk offsets by id, and the newest meta map root.
     chunks: dict[int, int] = {}
     # (version, meta map root) of the newest complete chunk.
     newest: tuple[int, int] | None = None

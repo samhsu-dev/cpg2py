@@ -20,9 +20,7 @@ _KEY_COLUMN = "key:int"
 
 
 def _edge_column(row: Mapping[str, str | None], name: str) -> str:
-    # The cell of an edge CSV row under the header name ("start", "end"
-    # or "type"), else under "<name>:str", converted with str(); "None"
-    # when the row has neither.
+    # The cell under name, else under "<name>:str"; "None" without both.
     value = row.get(name)
     if value is None:
         value = row.get(f"{name}:str")
@@ -30,9 +28,6 @@ def _edge_column(row: Mapping[str, str | None], name: str) -> str:
 
 
 def read_storage(nodes: Path | str, edges: Path | str) -> Storage:
-    # Reads a phpjoern CSV pair into a new storage. Logs one warning for
-    # each node row whose node exists, each source or target no node
-    # row named, and each edge row whose edge exists.
     storage = Storage()
     with open(nodes, encoding="utf-8", newline="") as node_file:
         for node_props in DictReader(node_file, delimiter="\t"):
@@ -77,8 +72,7 @@ def _add_edge_row(storage: Storage, row: dict[str, Any]) -> None:
 
 
 def _cell(value: Any) -> str:
-    # The CSV cell text of a property value; TypeError for a value that
-    # is not JSON-serializable.
+    # TypeError of json.dumps for a value that is not JSON-serializable.
     if value is None:
         return ""
     if isinstance(value, str):
@@ -94,9 +88,7 @@ def _cells(props: Mapping[str, Any], names: list[str]) -> list[str]:
 
 
 def _check_values(props: Mapping[str, Any], ids: Mapping[str, str], owner: str) -> None:
-    # ValueError for an identifier property that differs from its part
-    # of the identifier; TypeError for a value that is not
-    # JSON-serializable.
+    # _cell raises TypeError for a value that is not JSON-serializable.
     for key, value in props.items():
         text = _cell(value)
         if key in ids and value is not None and text != ids[key]:
@@ -117,8 +109,7 @@ def _write_rows(path: Path | str, header: list[str], rows: Iterable[list[str]]) 
 
 
 def _checked_node_columns(storage: Storage) -> list[str]:
-    # Checks every node property value and returns the property keys
-    # other than the identifier column, in first-seen order.
+    # The property keys besides the identifier, in first-seen order.
     cols: dict[str, None] = {}
     for nid in storage.nodes():
         props = storage.node_properties(nid)
@@ -129,9 +120,7 @@ def _checked_node_columns(storage: Storage) -> list[str]:
 
 
 def _checked_edge_columns(storage: Storage) -> tuple[list[str], bool]:
-    # Checks every edge property value and returns the property keys
-    # other than the identifier columns, in first-seen order, and
-    # whether the edge file needs the edge key column.
+    # The same for edges, and whether to write the edge key column.
     cols: dict[str, None] = {}
     keyed = False
     for eid in storage.edges():
@@ -146,11 +135,7 @@ def _checked_edge_columns(storage: Storage) -> tuple[list[str], bool]:
 
 
 def write_storage(storage: Storage, nodes: Path | str, edges: Path | str) -> None:
-    # Writes a storage as a phpjoern CSV pair; its errors are those of
-    # the save_tsv docstring.
-    #
-    # Both checks run before a file is opened, so that an error leaves
-    # both files unopened.
+    # Both checks run before any open, so an error opens no file.
     node_rest = _checked_node_columns(storage)
     edge_rest, keyed = _checked_edge_columns(storage)
     _write_rows(
