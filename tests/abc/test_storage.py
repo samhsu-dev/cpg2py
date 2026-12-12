@@ -46,6 +46,14 @@ test_storage_set_node_properties_empty_dict_keeps_properties:
     An empty dictionary changes nothing.
 test_storage_set_node_properties_non_string_key_stores_string:
     A property key goes through str().
+test_storage_single_property_methods_non_string_key_use_string:
+    set_node_property, node_property, set_edge_property and
+    edge_property convert the property key with str().
+test_storage_set_edge_properties_non_string_key_stores_string:
+    A property key of an edge goes through str().
+test_storage_set_properties_keys_equal_as_strings_keep_last_value:
+    Two keys with one string form give one property with the value
+    of the later key.
 test_storage_node_properties_returns_copy:
     Changing the dictionary node_properties returns leaves the node.
 test_storage_set_node_property_existing_node_sets_value:
@@ -420,6 +428,49 @@ def test_storage_set_node_properties_non_string_key_stores_string(
     storage.set_node_properties("1", raw)
 
     assert storage.node_properties("1") == {"7": "x"}
+
+
+def test_storage_single_property_methods_non_string_key_use_string(
+    storage_with_single_edge: Storage,
+) -> None:
+    storage = storage_with_single_edge
+    eid = ("1", "2", "T", 0)
+    name: Any = 7
+
+    storage.set_node_property("1", name, "x")
+    storage.set_edge_property(eid, name, "y")
+
+    assert storage.node_properties("1") == {"7": "x"}
+    assert storage.node_property("1", name) == "x"
+    assert storage.node_property("1", "7") == "x"
+    assert storage.edge_properties(eid) == {"7": "y"}
+    assert storage.edge_property(eid, name) == "y"
+    assert storage.edge_property(eid, "7") == "y"
+
+
+def test_storage_set_edge_properties_non_string_key_stores_string(
+    storage_with_single_edge: Storage,
+) -> None:
+    eid = ("1", "2", "T", 0)
+    raw: Any = {7: "x"}
+
+    storage_with_single_edge.set_edge_properties(eid, raw)
+
+    assert storage_with_single_edge.edge_properties(eid) == {"7": "x"}
+
+
+def test_storage_set_properties_keys_equal_as_strings_keep_last_value(
+    storage_with_single_edge: Storage,
+) -> None:
+    storage = storage_with_single_edge
+    eid = ("1", "2", "T", 0)
+    raw: Any = {7: 1, "7": "2"}
+
+    storage.set_node_properties("1", raw)
+    storage.set_edge_properties(eid, raw)
+
+    assert storage.node_properties("1") == {"7": "2"}
+    assert storage.edge_properties(eid) == {"7": "2"}
 
 
 def test_storage_node_properties_returns_copy(
