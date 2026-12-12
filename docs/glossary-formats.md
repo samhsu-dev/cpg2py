@@ -19,7 +19,7 @@ Routing file: [glossary.md](glossary.md).
 - **Is a:** Graph file format
 - **Definition:** The binary CPG file of Joern before version 4: an H2 MVStore file whose maps hold one MessagePack record per node with its properties and adjacent edges.
 - **Example:** `joern-parse src/` with Joern 2.0.448 → `cpg.bin` starting with `H:2,block:`.
-- **Source:** `src/cpg2py/_formats/overflowdb.py` `read`
+- **Source:** `src/cpg2py/_formats/overflowdb/_reader.py` `read`
 
 ### neo4jcsv folder
 - **Is a:** Graph file format

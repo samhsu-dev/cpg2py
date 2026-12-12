@@ -1,5 +1,5 @@
 """Tests of the LZF expansion of OverflowDB files
-(cpg2py._formats._lzf).
+(cpg2py._formats.overflowdb._lzf).
 
 test_lzf_expand_literal_and_back_reference:
     A literal run copies bytes; a back reference copies earlier
@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import pytest
 
-from cpg2py._formats import _lzf
-from cpg2py._formats._decode import DecodeError
+from cpg2py._formats.overflowdb import _lzf
+from cpg2py._formats.overflowdb._decode import DecodeError
 
 
 @pytest.mark.parametrize(

@@ -23,13 +23,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from .._abc.base import GraphBase
-from .._exceptions import FormatError
+from ..._abc.base import GraphBase
+from ..._exceptions import FormatError
+from .._export import FileEdges, NodeTable, edge_property_name
+from ..schema import JoernSchema
 from . import _msgpack, _mvstore
 from ._decode import DecodeError
-from ._export import FileEdges, NodeTable, edge_property_name
 from ._mvstore_values import object_value
-from .schema import JoernSchema
 
 # OverflowDB ValueTypes ids (overflowdb-core 1.193).
 _BOOLEAN = 0

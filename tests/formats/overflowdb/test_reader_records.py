@@ -1,5 +1,5 @@
 """Tests of the OverflowDB reader on record values and incidence
-(cpg2py._formats.overflowdb).
+(cpg2py._formats.overflowdb._reader).
 
 test_overflowdb_read_values_and_edges:
     Each OverflowDB value type decodes to its Python value; a
