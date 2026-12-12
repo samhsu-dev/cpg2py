@@ -21,28 +21,43 @@ def read_storage(path: Path | str) -> Storage:
     builder = GraphBuilder()
     nodes: dict[str, dict[str, Any] | None] = data["nodes"]
     for nid, props in nodes.items():
-        builder.add_node(str(nid), {str(k): v for k, v in (props or {}).items()})
+        builder.add_node(str(nid), _text_keys(props))
     for obj in data["edges"]:
-        src, dst, etype = str(obj["from"]), str(obj["to"]), str(obj["type"])
-        builder.add_node(src, {})
-        builder.add_node(dst, {})
-        key = obj.get("key")
-        props = {str(k): v for k, v in (obj.get("props") or {}).items()}
-        builder.add_edge(src, dst, etype, props, None if key is None else int(key))
+        _add_edge(builder, obj)
     incoming: dict[str, list[list[str]]] = data.get("incoming") or {}
     for dst, pairs in incoming.items():
-        # One add_in_edges call per run of pairs of one edge type.
-        run: list[str] = []
-        run_type = ""
-        for etype, src in pairs:
-            if run and str(etype) != run_type:
-                builder.add_in_edges(str(dst), run_type, run)
-                run = []
-            run_type = str(etype)
-            run.append(str(src))
-        if run:
-            builder.add_in_edges(str(dst), run_type, run)
+        _add_in_edges(builder, str(dst), pairs)
     return Storage(builder.freeze())
+
+
+def _text_keys(props: dict[str, Any] | None) -> dict[str, Any]:
+    """Return the properties of a JSON object under text keys."""
+    return {str(k): v for k, v in (props or {}).items()}
+
+
+def _add_edge(builder: GraphBuilder, obj: dict[str, Any]) -> None:
+    """Add the edge of one edge object and its two nodes."""
+    src, dst, etype = str(obj["from"]), str(obj["to"]), str(obj["type"])
+    builder.add_node(src, {})
+    builder.add_node(dst, {})
+    key = obj.get("key")
+    props = _text_keys(obj.get("props"))
+    builder.add_edge(src, dst, etype, props, None if key is None else int(key))
+
+
+def _add_in_edges(builder: GraphBuilder, dst: str, pairs: list[list[str]]) -> None:
+    """Record the incoming order of dst from its [edge type, source]
+    pairs, with one add_in_edges call per run of one edge type."""
+    run: list[str] = []
+    run_type = ""
+    for etype, src in pairs:
+        if run and str(etype) != run_type:
+            builder.add_in_edges(dst, run_type, run)
+            run = []
+        run_type = str(etype)
+        run.append(str(src))
+    if run:
+        builder.add_in_edges(dst, run_type, run)
 
 
 def _incoming_pairs(
