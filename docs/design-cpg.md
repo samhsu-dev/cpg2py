@@ -137,3 +137,5 @@ except NodeNotFoundError as error:
 ## Open Gaps
 
 - Should the traversals of `CpgGraph` and `CpgEdge.type` fall back to `edge_type` when an edge has no `type` property? Edges built through `Storage.add_edge` alone are never followed.
+- What does `save_tsv` do with an `int` property value or an edge key of more decimal digits than `sys.get_int_max_str_digits()`, 4300 by default? It takes the cell text from `str()`, which refuses such an `int`, so `save_tsv` raises `ValueError` before a file is opened, where `save_json` raises `TypeError` for the same storage; no sentence states the result.
+- What does the phpjoern CSV reader do with a `key:int` cell of more decimal digits than `sys.get_int_max_str_digits()`? It converts the cell with `int()`, which refuses such a text, so `load_cpg_graph` and `load_storage` raise `ValueError`, the error stated for a cell that is not an integer, although the cell is one.
