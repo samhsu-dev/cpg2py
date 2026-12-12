@@ -19,8 +19,8 @@ test_schema_check_limit_keeps_first_problems_nodes_before_edges:
     A limit keeps the first problems, those of the nodes in storage
     order before those of the edges.
 test_schema_check_unhashable_label_or_long_int_raises_schema_error:
-    Disabled reproduction: a label that is a list or a dictionary, or
-    an int value of 4301 digits, raises SchemaError naming the node.
+    A label that is a list or a dictionary, or an int value of 4301
+    digits, alone or in a list, raises SchemaError naming the node.
 """
 
 from __future__ import annotations
@@ -182,16 +182,15 @@ def test_schema_check_limit_keeps_first_problems_nodes_before_edges(
         assert word in problem
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="JoernSchema.check raises the TypeError of looking up a label "
-    "that is not hashable, and the ValueError of writing an int of more "
-    "than 4300 digits into the problem text",
-)
 @pytest.mark.parametrize(
     ("key", "value"),
-    [("label", []), ("label", {}), ("ORDER", 10**4300)],
-    ids=["list-label", "dict-label", "int-of-4301-digits"],
+    [
+        ("label", []),
+        ("label", {}),
+        ("ORDER", 10**4300),
+        ("DYNAMIC_TYPE_HINT_FULL_NAME", [10**4300]),
+    ],
+    ids=["list-label", "dict-label", "int-of-4301-digits", "list-of-such-an-int"],
 )
 def test_schema_check_unhashable_label_or_long_int_raises_schema_error(
     schema: JoernSchema, key: str, value: Any

@@ -12,6 +12,7 @@ from typing import Any, Iterator, Mapping
 
 from .._abc.storage import EdgeId, Storage
 from .._exceptions import SchemaError
+from ._schema_reading import Reading
 
 _BUNDLED = "schema-4.0.655.json"
 
@@ -39,28 +40,6 @@ class PropertySpec:
 
     type: PropertyType
     quantity: PropertyQuantity
-
-
-class _Reading:
-    """Context manager that raises a missing key or a malformed entry
-    that its block meets in a schema file as a SchemaError.
-
-    Attributes:
-        element: Set by the block to the element it reads, which the
-            error names.
-    """
-
-    def __init__(self) -> None:
-        self.element = "schema"
-
-    def __enter__(self) -> _Reading:
-        return self
-
-    def __exit__(self, kind: object, error: object, traceback: object) -> None:
-        if isinstance(error, KeyError):
-            raise SchemaError([f"{self.element}: missing key {error}"]) from error
-        if isinstance(error, (ValueError, TypeError, AttributeError)):
-            raise SchemaError([f"{self.element}: malformed entry: {error}"]) from error
 
 
 _NO_PROPERTIES: Mapping[str, PropertySpec] = MappingProxyType({})
@@ -133,7 +112,7 @@ class JoernSchema:
 
     @classmethod
     def _from_dict(cls, data: Any) -> JoernSchema:
-        with _Reading() as reading:
+        with Reading() as reading:
             nodes: dict[str, dict[str, PropertySpec]] = {}
             for label, props in data["nodes"].items():
                 reading.element = f"node label {label}"
@@ -205,8 +184,8 @@ class JoernSchema:
         label = props.get("label")
         if label is None:
             return [f"node '{nid}': no label property"]
-        if label not in self.__kinds:
-            return [f"node '{nid}': unknown node label '{label}'"]
+        if not isinstance(label, str) or label not in self.__kinds:
+            return [f"node '{nid}': unknown node label {_shown(label)}"]
         problems = []
         for name, value in props.items():
             if name == "label":
@@ -237,7 +216,8 @@ class JoernSchema:
                 )
             elif not isinstance(value, str):
                 problems.append(
-                    f"edge {eid}: edge property '{name}' must be string, got {value!r}"
+                    f"edge {eid}: edge property '{name}' must be string,"
+                    f" got {_shown(value)}"
                 )
         return problems
 
@@ -268,14 +248,24 @@ def _value_problem(storage: Storage, spec: PropertySpec, value: Any) -> str | No
         expected = "int of 32 bits"
     if spec.quantity is PropertyQuantity.MULTI:
         if not isinstance(value, list):
-            return f"must be a list of {expected}, got {value!r}"
+            return f"must be a list of {expected}, got {_shown(value)}"
         for item in value:
             if not _type_ok(storage, spec.type, item):
-                return f"must hold {expected} values, got {item!r}"
+                return f"must hold {expected} values, got {_shown(item)}"
         return None
     if not _type_ok(storage, spec.type, value):
-        return f"must be {expected}, got {value!r}"
+        return f"must be {expected}, got {_shown(value)}"
     return None
+
+
+def _shown(value: Any) -> str:
+    """The text of value in a problem. Python refuses the decimal text
+    of an int of more digits than sys.get_int_max_str_digits, alone or
+    inside a list; such a value is named by its type."""
+    try:
+        return repr(value)
+    except ValueError:
+        return f"a {type(value).__name__} too long to write"
 
 
 _cache: dict[str, JoernSchema] = {}
