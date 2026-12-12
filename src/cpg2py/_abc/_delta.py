@@ -56,6 +56,10 @@ class DeltaProperties(Generic[_Id]):
         self._base_index = base_index
         self._not_found = not_found
 
+    # The three readers below repeat the check of the base index: a
+    # shared method adds one call to every property read, which the
+    # timings of reading node properties show.
+
     def current(self, element: _Id) -> dict[str, Any]:
         """Return the property dictionary of element; the caller does
         not change it."""
