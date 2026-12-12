@@ -54,6 +54,18 @@ test_graph_querier_max_depth_counts_the_shortest_path:
     distance 1.
 test_graph_querier_negative_max_depth_raises_value_error_at_call:
     A negative max_depth raises ValueError before any iteration.
+test_graph_querier_generators_read_storage_when_iterated:
+    nodes, edges, successors and descendants created before a node
+    and an edge are added yield them when iterated afterwards.
+test_graph_querier_first_node_stops_at_first_accepted_node:
+    first_node calls the condition on no node after the accepted one.
+test_graph_querier_self_loop_parallel_edges_and_cycle_traversal:
+    With a self-loop, two parallel edges and a cycle, successors and
+    predecessors yield one node per edge, and descendants and
+    ancestors yield each other node once within the depth limit.
+test_graph_querier_removed_start_node_has_no_neighbours:
+    successors, predecessors, descendants and ancestors of a removed
+    node yield nothing.
 """
 
 from __future__ import annotations
@@ -457,3 +469,66 @@ def test_graph_querier_negative_max_depth_raises_value_error_at_call(
 ) -> None:
     with pytest.raises(ValueError, match="max_depth"):
         getattr(tree, method)(tree.node("1"), max_depth=-1)
+
+
+def test_graph_querier_generators_read_storage_when_iterated(
+    tree_storage: Storage, tree: _Graph
+) -> None:
+    five = tree.node("5")
+    nodes, edges = tree.nodes(), tree.edges()
+    successors, descendants = tree.successors(five), tree.descendants(five)
+
+    tree_storage.add_node("6")
+    tree_storage.add_edge("5", "6", "T")
+
+    assert _ids(nodes) == ["1", "2", "3", "4", "5", "6"]
+    assert [e.edge_id for e in edges][-1] == ("5", "6", "T", 0)
+    assert _ids(successors) == ["6"]
+    assert _ids(descendants) == ["6"]
+
+
+def test_graph_querier_first_node_stops_at_first_accepted_node(
+    tree: _Graph,
+) -> None:
+    seen: list[str] = []
+
+    def is_two(node: NodeQuerier) -> bool:
+        seen.append(node.node_id)
+        return node.node_id == "2"
+
+    found = tree.first_node(is_two)
+
+    assert found is not None and found.node_id == "2"
+    assert seen == ["1", "2"]
+
+
+def test_graph_querier_self_loop_parallel_edges_and_cycle_traversal(
+    storage: Storage,
+) -> None:
+    for nid in ("1", "2", "3"):
+        storage.add_node(nid)
+    for src, dst in (("1", "1"), ("1", "2"), ("1", "2"), ("2", "3"), ("3", "1")):
+        storage.add_edge(src, dst, "T")
+    graph = _Graph(storage)
+    one = graph.node("1")
+
+    assert _ids(graph.successors(one)) == ["1", "2", "2"]
+    assert _ids(graph.predecessors(one)) == ["1", "3"]
+    assert _ids(graph.descendants(one)) == ["2", "3"]
+    assert _ids(graph.ancestors(one)) == ["3", "2"]
+    assert _ids(graph.descendants(one, max_depth=0)) == []
+    assert _ids(graph.descendants(one, max_depth=1)) == ["2"]
+    assert _ids(graph.ancestors(one, max_depth=1)) == ["3"]
+
+
+@pytest.mark.parametrize(
+    "method", ["successors", "predecessors", "descendants", "ancestors"]
+)
+def test_graph_querier_removed_start_node_has_no_neighbours(
+    tree_storage: Storage, tree: _Graph, method: str
+) -> None:
+    two = tree.node("2")
+
+    tree_storage.remove_node("2")
+
+    assert _ids(getattr(tree, method)(two)) == []
