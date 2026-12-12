@@ -157,8 +157,10 @@ def test_detect_format_graphml_element_counts_within_first_4096_bytes(
     outside = _file_with_text_ending_at(tmp_path / "out", b"<?xml?>", b"<graphml", 4097)
 
     assert detect_format(inside) is GraphFormat.GRAPHML
-    with pytest.raises(FormatError):
+    with pytest.raises(FormatError) as excinfo:
         detect_format(outside)
+
+    assert excinfo.value.path == str(outside)
 
 
 @pytest.mark.parametrize(

@@ -285,5 +285,7 @@ def test_save_json_value_holding_itself_raises_type_error(
     storage.add_node("1")
     storage.set_node_property("1", "k", value)
 
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError) as excinfo:
         save_json(storage, tmp_path / "graph.json")
+
+    assert "JSON" in str(excinfo.value)

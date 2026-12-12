@@ -120,8 +120,10 @@ def test_load_storage_json_empty_file_raises_json_decode_error(
     path = tmp_path / "graph.json"
     path.write_bytes(b"")
 
-    with pytest.raises(json.JSONDecodeError):
+    with pytest.raises(json.JSONDecodeError) as excinfo:
         load_storage(path, "json")
+
+    assert (excinfo.value.doc, excinfo.value.pos) == ("", 0)
 
 
 def test_load_storage_json_edge_key_kept(tmp_path: Path) -> None:

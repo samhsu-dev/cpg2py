@@ -227,6 +227,8 @@ def test_save_tsv_value_holding_itself_raises_type_error(tmp_path: Path) -> None
     storage = _sample()
     storage.set_node_property("3", "bad", value)
 
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError) as excinfo:
         save_tsv(storage, tmp_path / "n.csv", tmp_path / "e.csv")
+
+    assert "JSON" in str(excinfo.value)
     assert list(tmp_path.iterdir()) == []

@@ -31,6 +31,10 @@ import pytest
 
 from cpg2py._abc import Storage
 
+# Ends the message of the RuntimeError of Storage and of the one a
+# dict raises when its size changed.
+_CHANGED = "during iteration"
+
 
 def _swap_node(storage: Storage) -> None:
     storage.remove_node("3")
@@ -60,8 +64,10 @@ def test_storage_nodes_node_change_while_iterating_raises_on_next_item(
 
     change(storage)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError) as excinfo:
         next(nodes)
+
+    assert _CHANGED in str(excinfo.value)
 
 
 @pytest.mark.parametrize("layer", ["three_edge_storage", "based_storage"])
@@ -82,8 +88,10 @@ def test_storage_edges_edge_change_while_iterating_raises_on_next_item(
 
     change(storage)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError) as excinfo:
         next(edges)
+
+    assert _CHANGED in str(excinfo.value)
 
 
 @pytest.mark.parametrize(
@@ -101,8 +109,10 @@ def test_storage_nodes_edge_change_while_iterating_raises_on_next_item(
 
     change(three_edge_storage)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError) as excinfo:
         next(nodes)
+
+    assert _CHANGED in str(excinfo.value)
 
 
 @pytest.mark.parametrize(
@@ -121,8 +131,10 @@ def test_storage_edges_node_change_while_iterating_raises_on_next_item(
 
     change(three_edge_storage)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError) as excinfo:
         next(edges)
+
+    assert _CHANGED in str(excinfo.value)
 
 
 def test_storage_iteration_continues_after_calls_that_change_no_structure(
@@ -168,5 +180,7 @@ def test_storage_change_after_last_item_raises_on_next_item(
 
     change(three_edge_storage)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError) as excinfo:
         next(items)
+
+    assert _CHANGED in str(excinfo.value)

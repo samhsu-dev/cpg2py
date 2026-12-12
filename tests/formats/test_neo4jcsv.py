@@ -236,5 +236,7 @@ def test_neo4jcsv_read_broken_folder_raises_format_error(
 def test_neo4jcsv_read_graph_missing_folder_raises_os_error(
     tmp_path: Path, schema: JoernSchema
 ) -> None:
-    with pytest.raises(OSError):
+    with pytest.raises(OSError) as excinfo:
         read_graph(tmp_path / "missing", GraphFormat.NEO4J_CSV, schema)
+
+    assert excinfo.value.filename == str(tmp_path / "missing")

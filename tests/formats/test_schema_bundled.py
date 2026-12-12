@@ -79,11 +79,13 @@ def test_schema_property_returns_spec_or_none(
 def test_schema_property_spec_field_assignment_raises_frozen_error() -> None:
     spec = PropertySpec(PropertyType.INT, PropertyQuantity.ONE)
 
-    with pytest.raises(dataclasses.FrozenInstanceError):
+    with pytest.raises(dataclasses.FrozenInstanceError) as of_type:
         spec.type = PropertyType.STRING  # type: ignore[misc]
-    with pytest.raises(dataclasses.FrozenInstanceError):
+    with pytest.raises(dataclasses.FrozenInstanceError) as of_quantity:
         spec.quantity = PropertyQuantity.MULTI  # type: ignore[misc]
 
+    assert "'type'" in str(of_type.value)
+    assert "'quantity'" in str(of_quantity.value)
     assert spec == PropertySpec(PropertyType.INT, PropertyQuantity.ONE)
 
 
