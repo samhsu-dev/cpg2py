@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import enum
 import json
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Iterator, Mapping
@@ -13,36 +11,13 @@ from typing import Any, Iterator, Mapping
 from .._abc.storage import EdgeId, Storage
 from .._decimal import shown
 from .._exceptions import SchemaError
+from ._schema_property import PropertyQuantity as PropertyQuantity
+from ._schema_property import PropertySpec as PropertySpec
+from ._schema_property import PropertyType as PropertyType
+from ._schema_property import value_problem
 from ._schema_reading import Reading, typed
 
 _BUNDLED = "schema-4.0.655.json"
-
-
-class PropertyType(str, enum.Enum):
-    """The value type of a Joern node property."""
-
-    INT = "int"
-    STRING = "string"
-    BOOL = "bool"
-    REF = "ref"
-
-
-class PropertyQuantity(str, enum.Enum):
-    """How many values a Joern node property holds."""
-
-    ONE = "one"
-    OPTION = "option"
-    MULTI = "multi"
-
-
-@dataclass(frozen=True)
-class PropertySpec:
-    """The type and quantity of one property of one node label."""
-
-    type: PropertyType
-    quantity: PropertyQuantity
-
-
 _NO_PROPERTIES: dict[str, PropertySpec] = {}
 
 
@@ -227,7 +202,7 @@ class JoernSchema:
                     f"node '{nid}': property '{name}' is not a property of {label}"
                 )
                 continue
-            wrong = _value_problem(storage, spec, value)
+            wrong = value_problem(storage, spec, value)
             if wrong is not None:
                 problems.append(f"node '{nid}': property '{name}' {wrong}")
         return problems
@@ -252,42 +227,6 @@ class JoernSchema:
                     f" string, got {shown(value)}"
                 )
         return problems
-
-
-_INT_MIN, _INT_MAX = -(2**31), 2**31 - 1
-
-
-def _type_ok(storage: Storage, ptype: PropertyType, value: Any) -> bool:
-    if ptype is PropertyType.INT:
-        return (
-            isinstance(value, int)
-            and not isinstance(value, bool)
-            and _INT_MIN <= value <= _INT_MAX
-        )
-    if ptype is PropertyType.BOOL:
-        return isinstance(value, bool)
-    if ptype is PropertyType.STRING:
-        return isinstance(value, str)
-    return isinstance(value, str) and storage.contains_node(value)
-
-
-def _value_problem(storage: Storage, spec: PropertySpec, value: Any) -> str | None:
-    """Return why value breaks spec, or None."""
-    expected = spec.type.value
-    if spec.type is PropertyType.REF:
-        expected = "node identifier of the storage"
-    elif spec.type is PropertyType.INT:
-        expected = "int of 32 bits"
-    if spec.quantity is PropertyQuantity.MULTI:
-        if not isinstance(value, list):
-            return f"must be a list of {expected}, got {shown(value)}"
-        for item in value:
-            if not _type_ok(storage, spec.type, item):
-                return f"must hold {expected} values, got {shown(item)}"
-        return None
-    if not _type_ok(storage, spec.type, value):
-        return f"must be {expected}, got {shown(value)}"
-    return None
 
 
 _cache: dict[str, JoernSchema] = {}

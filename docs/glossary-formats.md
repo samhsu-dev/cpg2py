@@ -61,7 +61,7 @@ Routing file: [glossary.md](glossary.md).
 ### Property type
 - **Definition:** The kind of value that one Joern version allows for one node property.
 - **Example:** property `LINE_NUMBER` of node label `CALL` in Joern 4.0.655 → `INT`.
-- **Source:** `src/cpg2py/_formats/schema.py` `PropertyType`
+- **Source:** `src/cpg2py/_formats/_schema_property.py` `PropertyType`
 
 | Member | Definition | Reference | Literature | Tools |
 |--------|------------|-----------|------------|-------|
@@ -75,7 +75,7 @@ Routing file: [glossary.md](glossary.md).
 ### Property quantity
 - **Definition:** The number of values that one Joern version allows a node to hold for one property.
 - **Example:** property `OVERLAYS` of node label `META_DATA` in Joern 4.0.655 → `MULTI`.
-- **Source:** `src/cpg2py/_formats/schema.py` `PropertyQuantity`
+- **Source:** `src/cpg2py/_formats/_schema_property.py` `PropertyQuantity`
 
 | Member | Definition | Reference | Literature | Tools |
 |--------|------------|-----------|------------|-------|
@@ -88,7 +88,7 @@ Routing file: [glossary.md](glossary.md).
 ### Joern schema
 - **Definition:** The node labels, properties with their property type and property quantity, edge types, edge properties and defaults that one Joern version accepts in a CPG.
 - **Example:** schema of Joern 4.0.655 → 43 node labels, 34 edge types, edge property `VARIABLE` on `REACHING_DEF`.
-- **Source:** `src/cpg2py/_formats/schema.py` `JoernSchema`; `src/cpg2py/_formats/schema.py` `PropertySpec`
+- **Source:** `src/cpg2py/_formats/schema.py` `JoernSchema`; `src/cpg2py/_formats/_schema_property.py` `PropertySpec`
 
 ### Node kind
 - **Definition:** The position of a node label in the node label list of a Joern schema, counted from `0`; a flatgraph file names each node label by it.
