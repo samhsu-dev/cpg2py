@@ -105,6 +105,9 @@ test_flatgraph_read_manifest_value_out_of_range_raises_format_error:
     Disabled reproduction: a negative node count, a deleted position
     below 0 or past the node count, or an edge direction other than 0
     and 1 raises FormatError naming the file.
+test_flatgraph_write_node_identifier_of_4301_digits_takes_position:
+    Disabled reproduction: a node whose identifier is a decimal text of
+    4301 digits is written and takes a position of its node kind.
 """
 
 from __future__ import annotations
@@ -907,3 +910,22 @@ def test_flatgraph_read_manifest_value_out_of_range_raises_format_error(
         flatgraph.read(path, schema)
 
     assert excinfo.value.path == str(path)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="the flatgraph writer raises the ValueError of Python's limit of "
+    "4300 digits when it parses a node identifier of more digits",
+)
+def test_flatgraph_write_node_identifier_of_4301_digits_takes_position(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    storage = Storage()
+    storage.add_node("9" * 4301)
+    storage.set_node_property("9" * 4301, "label", "CALL")
+
+    _write(storage, tmp_path / "cpg.bin", schema)
+
+    assert list(_read(tmp_path / "cpg.bin", schema).nodes()) == [
+        _nid(schema, "CALL", 0)
+    ]

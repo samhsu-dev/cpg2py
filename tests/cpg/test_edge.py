@@ -15,6 +15,9 @@ test_cpg_edge_variable_returns_column_value:
     variable reads the "var" column, or None when absent.
 test_cpg_edge_accessor_removed_edge_raises_edge_not_found:
     Each accessor raises EdgeNotFoundError once the edge is removed.
+test_cpg_edge_end_point_converts_decimal_text_of_4301_digits:
+    Disabled reproduction: start and end convert a column text of
+    4301 digits to int.
 """
 
 from __future__ import annotations
@@ -154,3 +157,17 @@ def test_cpg_edge_accessor_removed_edge_raises_edge_not_found(
 
     error = excinfo.value
     assert (error.source, error.target, error.edge_type) == ("1", "2", "T")
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="start and end raise the ValueError of Python's limit of 4300 "
+    "digits on the conversion of decimal text",
+)
+@pytest.mark.parametrize("accessor", ["start", "end"])
+def test_cpg_edge_end_point_converts_decimal_text_of_4301_digits(
+    make_edge: Any, accessor: str
+) -> None:
+    edge = make_edge({accessor: "1" + "0" * 4300})
+
+    assert getattr(edge, accessor) == 10**4300
