@@ -1,11 +1,7 @@
 from __future__ import annotations
 
 from .._abc import EdgeQuerier
-
-
-def _decimal(*texts: str) -> int | None:
-    """Return the first text of decimal digits as an int, else None."""
-    return next((int(text) for text in texts if text.isdecimal()), None)
+from ._columns import decimal
 
 
 class CpgEdge(EdgeQuerier):
@@ -28,12 +24,12 @@ class CpgEdge(EdgeQuerier):
     @property
     def start(self) -> int | None:
         column = self.first_property("start", "start:START_ID")
-        return _decimal(str(column), self.source_id)
+        return decimal(str(column), self.source_id)
 
     @property
     def end(self) -> int | None:
         column = self.first_property("end", "end:END_ID")
-        return _decimal(str(column), self.target_id)
+        return decimal(str(column), self.target_id)
 
     @property
     def type(self) -> str | None:

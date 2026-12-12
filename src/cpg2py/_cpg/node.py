@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from .._abc import NodeQuerier
+from ._columns import decimal
 
 
 class CpgNode(NodeQuerier):
@@ -29,6 +30,9 @@ class CpgNode(NodeQuerier):
         type: Column "type".
     """
 
+    def __integer(self, *names: str) -> int | None:
+        return decimal(str(self.first_property(*names)))
+
     @property
     def code(self) -> str | None:
         return self.get_property("code")
@@ -44,18 +48,15 @@ class CpgNode(NodeQuerier):
 
     @property
     def line_number(self) -> int | None:
-        line_str = str(self.first_property("lineno:int", "lineno"))
-        return int(line_str) if line_str.isdecimal() else None
+        return self.__integer("lineno:int", "lineno")
 
     @property
     def child_index(self) -> int | None:
-        index_str = str(self.first_property("childnum:int", "childnum"))
-        return int(index_str) if index_str.isdecimal() else None
+        return self.__integer("childnum:int", "childnum")
 
     @property
     def func_id(self) -> int | None:
-        fid_str = str(self.first_property("funcid:int", "funcid"))
-        return int(fid_str) if fid_str.isdecimal() else None
+        return self.__integer("funcid:int", "funcid")
 
     @property
     def class_name(self) -> str | None:
@@ -71,8 +72,7 @@ class CpgNode(NodeQuerier):
 
     @property
     def end_line_number(self) -> int | None:
-        end_str = str(self.first_property("endlineno:int", "endlineno"))
-        return int(end_str) if end_str.isdecimal() else None
+        return self.__integer("endlineno:int", "endlineno")
 
     @property
     def comment(self) -> str | None:

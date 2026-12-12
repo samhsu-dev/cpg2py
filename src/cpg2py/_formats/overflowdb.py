@@ -123,9 +123,9 @@ def _typed_map(found: Any, nid: Any) -> dict[Any, Any]:
 
 
 def _int(found: Any, nid: Any, what: str) -> int:
-    if not isinstance(found, int) or isinstance(found, bool):
+    if not _is_int(found):
         raise DecodeError(f"node {nid}: {what} {found!r} is not an integer")
-    return found
+    return int(found)
 
 
 def _record(key: Any, data: Any, names: _Names, schema: JoernSchema) -> Any:

@@ -9,7 +9,7 @@ from typing import Callable
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
-from . import flatgraph, graphml, graphson, neo4jcsv, overflowdb
+from . import _mvstore, flatgraph, graphml, graphson, neo4jcsv, overflowdb
 from .schema import JoernSchema, PropertyQuantity, PropertySpec, PropertyType
 
 _PROBE = 4096
@@ -45,7 +45,6 @@ def detect_format(path: Path) -> GraphFormat:
         FormatError: If no rule matches.
         OSError: If the path cannot be read.
     """
-    path = Path(path)
     if path.is_dir():
         return _detect_folder(path)
     with open(path, "rb") as file:
@@ -56,7 +55,7 @@ def detect_format(path: Path) -> GraphFormat:
         tail = file.read()
     if head.startswith(flatgraph.MAGIC):
         return GraphFormat.FLATGRAPH
-    if head.startswith(b"H:2,"):
+    if head.startswith(_mvstore.MAGIC):
         return GraphFormat.OVERFLOWDB
     text = head.lstrip()
     if text.startswith(b"<") and b"<graphml" in head:
@@ -94,7 +93,7 @@ def read_graph(path: Path, fmt: GraphFormat | str, schema: JoernSchema) -> Graph
     reader = _READERS.get(fmt)
     if reader is None:
         raise FormatError(str(path), f"no reader for format '{fmt.value}'")
-    return reader(Path(path), schema)
+    return reader(path, schema)
 
 
 __all__ = [

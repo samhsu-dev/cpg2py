@@ -7,7 +7,7 @@ import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Iterator, Mapping
 
 from .._abc.storage import Storage
 from .._exceptions import SchemaError
@@ -146,16 +146,19 @@ class JoernSchema:
                 each with its node identifier or edge identifier.
         """
         problems: list[str] = []
-        for nid in storage.nodes():
-            problems.extend(self.__node_problems(storage, nid))
-            if len(problems) >= limit:
-                raise SchemaError(problems[:limit])
-        for eid in storage.edges():
-            problems.extend(self.__edge_problems(storage, eid))
+        for found in self.__problems(storage):
+            problems.extend(found)
             if len(problems) >= limit:
                 raise SchemaError(problems[:limit])
         if problems:
             raise SchemaError(problems)
+
+    def __problems(self, storage: Storage) -> Iterator[list[str]]:
+        """Yield the problems of each node, then of each edge."""
+        for nid in storage.nodes():
+            yield self.__node_problems(storage, nid)
+        for eid in storage.edges():
+            yield self.__edge_problems(storage, eid)
 
     def __node_problems(self, storage: Storage, nid: str) -> list[str]:
         props = storage.node_properties(nid)

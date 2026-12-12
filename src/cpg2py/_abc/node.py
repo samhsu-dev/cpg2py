@@ -4,6 +4,7 @@ import abc
 from typing import Any
 
 from .._exceptions import NodeNotFoundError
+from ._values import first_not_none
 from .storage import Storage
 
 
@@ -72,8 +73,7 @@ class NodeQuerier(abc.ABC):  # noqa: B024
         Raises:
             NodeNotFoundError: If the node was removed.
         """
-        values = (self.get_property(name) for name in names)
-        return next((value for value in values if value is not None), None)
+        return first_not_none(self.get_property(name) for name in names)
 
     def set_property(self, name: str, value: Any) -> None:
         """Set single node property value.

@@ -133,12 +133,11 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
             file and the broken element.
         OSError: If a file cannot be read.
     """
-    folder = Path(path)
-    table = NodeTable(str(folder), schema)
-    for header in sorted(folder.glob("nodes_*" + _HEADER_SUFFIX)):
+    table = NodeTable(str(path), schema)
+    for header in sorted(path.glob("nodes_*" + _HEADER_SUFFIX)):
         _read_nodes(header, table)
     builder = table.builder()
-    for header in sorted(folder.glob("edges_*" + _HEADER_SUFFIX)):
+    for header in sorted(path.glob("edges_*" + _HEADER_SUFFIX)):
         _read_edges(header, builder, schema)
     # No edge key and no incoming order is recorded, so freeze raises
     # nothing.

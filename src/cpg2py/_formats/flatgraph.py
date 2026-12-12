@@ -31,6 +31,9 @@ OUTGOING = 1
 
 _HEADER = len(MAGIC) + 8
 _NO_STRING = -1
+# A node ref holds seq in its low _SEQ_BITS bits and the kind above.
+_SEQ_BITS = 32
+_SEQ_MASK = (1 << _SEQ_BITS) - 1
 
 # Array type name of the manifest -> array module type code.
 _CODES = {
@@ -66,7 +69,7 @@ class _File:
 
     def __init__(self, path: Path) -> None:
         self.path = str(path)
-        self.raw = Path(path).read_bytes()
+        self.raw = path.read_bytes()
         if len(self.raw) < _HEADER or not self.raw.startswith(MAGIC):
             raise FormatError(self.path, "no FLT GRPH header")
         (self.end,) = struct.unpack_from("<q", self.raw, len(MAGIC))
@@ -176,7 +179,7 @@ class _Reader:
         for kind, positions in enumerate(self.props):
             for seq, props in enumerate(positions):
                 if props is not None:
-                    ref = kind << 32 | seq
+                    ref = _node_ref(kind, seq)
                     nid = ids[ref] = str(ref)
                     builder.add_node(nid, props)
         edges = self.entries("edges")
@@ -297,7 +300,7 @@ class _Reader:
         for seq, count in enumerate(qty[:-1]):
             if not count:
                 continue
-            ref = kind << 32 | seq
+            ref = _node_ref(kind, seq)
             src = ids.get(ref) or str(ref)
             for i in range(at, at + count):
                 props = empty
@@ -333,7 +336,7 @@ class _Reader:
         for seq, count in enumerate(qty[:-1]):
             if not count:
                 continue
-            ref = kind << 32 | seq
+            ref = _node_ref(kind, seq)
             srcs = sources[at : at + count]
             try:
                 builder.add_in_edges(ids.get(ref) or str(ref), etype, srcs)
@@ -412,7 +415,7 @@ class FlatgraphWriter:
         body = self.__body
         struct.pack_into("<q", body, len(MAGIC), len(body))
         body += json.dumps(manifest).encode("utf-8")
-        self.__replace(Path(path), bytes(body))
+        self.__replace(path, bytes(body))
         return {nid: str(new) for nid, new in new_ids.items() if str(new) != nid}
 
     @staticmethod
@@ -454,7 +457,7 @@ class FlatgraphWriter:
                 slots[count + i] = nid
             for seq, slot in enumerate(slots):
                 if slot is not None:
-                    new_ids[slot] = kind << 32 | seq
+                    new_ids[slot] = _node_ref(kind, seq)
             positions.append(slots)
         return positions, new_ids
 
@@ -622,11 +625,16 @@ def _parallel_edges_by_key(
     return ordered
 
 
+def _node_ref(kind: int, seq: int) -> int:
+    """Return the node ref of the node at position seq of its kind."""
+    return kind << _SEQ_BITS | seq
+
+
 def _seq_of(nid: str, kind: int) -> int | None:
-    """Return seq when nid is the decimal str(kind << 32 | seq)."""
+    """Return seq when nid is the decimal str(_node_ref(kind, seq))."""
     if not (nid.isascii() and nid.isdigit()) or str(int(nid)) != nid:
         return None
     value = int(nid)
-    if value >> 32 != kind:
+    if value >> _SEQ_BITS != kind:
         return None
-    return value & 0xFFFFFFFF
+    return value & _SEQ_MASK

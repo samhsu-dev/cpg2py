@@ -114,4 +114,4 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
             file and the broken element.
         OSError: If the file cannot be read.
     """
-    return _Reader(Path(path), schema).read()
+    return _Reader(path, schema).read()
