@@ -30,16 +30,9 @@ _KEY_COLUMN = "key:int"
 
 
 def _edge_column(row: Mapping[str, str | None], name: str) -> str:
-    """Return the text of an edge column, by plain or ``:str`` header.
-
-    Args:
-        row: One edge CSV row, keyed by header.
-        name: The plain header: ``start``, ``end`` or ``type``.
-
-    Returns:
-        The cell under ``name``, else the cell under ``name:str``,
-        converted with ``str()``; ``"None"`` when the row has neither.
-    """
+    # The cell of an edge CSV row under the header name ("start", "end"
+    # or "type"), else under "<name>:str", converted with str(); "None"
+    # when the row has neither.
     value = row.get(name)
     if value is None:
         value = row.get(f"{name}:str")
@@ -47,16 +40,8 @@ def _edge_column(row: Mapping[str, str | None], name: str) -> str:
 
 
 def _read_json(path: Path | str) -> Storage:
-    """Read a JSON file into a new storage.
-
-    Raises:
-        OSError: If the file cannot be read.
-        ValueError: If the text is not JSON, lacks "nodes" or "edges",
-            names one edge identifier twice, or an "incoming" pair
-            names an edge the file lacks.
-        KeyError: If an edge object lacks "from", "to" or "type", or an
-            "incoming" pair names an unknown node.
-    """
+    # Reads a JSON file into a new storage; its errors are the JSON
+    # entries of the load_storage docstring.
     with open(path, encoding="utf-8") as f:
         data: dict[str, Any] = json.load(f)
     if "nodes" not in data or "edges" not in data:
@@ -144,14 +129,9 @@ def save_json(storage: Storage, path: Path | str) -> None:
 
 
 def _read_phpjoern_csv(nodes: Path | str, edges: Path | str) -> Storage:
-    """Read a phpjoern CSV pair into a new storage.
-
-    Logs one warning for each node row whose node exists, each source
-    or target no node row named, and each edge row whose edge exists.
-
-    Raises:
-        OSError: If a file cannot be read.
-    """
+    # Reads a phpjoern CSV pair into a new storage. Logs one warning for
+    # each node row whose node exists, each source or target no node
+    # row named, and each edge row whose edge exists.
     storage = Storage()
     with open(nodes, encoding="utf-8", newline="") as node_file:
         for node_props in DictReader(node_file, delimiter="\t"):
@@ -203,11 +183,8 @@ def load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph:
 
 
 def _cell(value: Any) -> str:
-    """Return the CSV cell text of a property value.
-
-    Raises:
-        TypeError: If the value is not JSON-serializable.
-    """
+    # The CSV cell text of a property value; TypeError for a value that
+    # is not JSON-serializable.
     if value is None:
         return ""
     if isinstance(value, str):
@@ -223,12 +200,9 @@ def _cells(props: Mapping[str, Any], names: list[str]) -> list[str]:
 
 
 def _check_ids(props: Mapping[str, Any], ids: Mapping[str, str], owner: str) -> None:
-    """Check identifier properties and the cell text of every value.
-
-    Raises:
-        ValueError: If an identifier property differs from its part.
-        TypeError: If a value is not JSON-serializable.
-    """
+    # ValueError for an identifier property that differs from its part
+    # of the identifier; TypeError for a value that is not
+    # JSON-serializable.
     for key, value in props.items():
         text = _cell(value)
         if key in ids and value is not None and text != ids[key]:

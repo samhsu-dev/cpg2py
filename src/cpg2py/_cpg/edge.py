@@ -1,3 +1,6 @@
+"""Edge querier of a code property graph read from a phpjoern CSV
+pair."""
+
 from __future__ import annotations
 
 from .._abc import EdgeQuerier

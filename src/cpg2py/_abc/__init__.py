@@ -1,3 +1,6 @@
+"""The storage and the base classes of the node, edge and graph
+queriers."""
+
 from __future__ import annotations
 
 from .edge import EdgeQuerier

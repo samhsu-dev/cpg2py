@@ -1,3 +1,5 @@
+"""Base class of the edge queriers."""
+
 from __future__ import annotations
 
 import abc

@@ -1,3 +1,6 @@
+"""Graph querier of a CPG read from a Joern graph file format, and its
+loader."""
+
 from __future__ import annotations
 
 from collections.abc import Iterable

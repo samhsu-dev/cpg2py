@@ -1,3 +1,6 @@
+"""Base class of the graph queriers: node and edge queries and
+traversal."""
+
 from __future__ import annotations
 
 import abc
@@ -190,17 +193,8 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         max_depth: int | None,
         reverse: bool,
     ) -> Iterable[_GenericNode]:
-        """Return the nodes reachable from root in BFS order, not root.
-
-        Args:
-            root: Starting node
-            where: Edge condition filter
-            max_depth: Largest distance from root, or None for no limit
-            reverse: If True, traverse backwards
-
-        Yields:
-            Nodes in BFS order (excluding root)
-        """
+        # Yields the nodes within max_depth edges of root in BFS order,
+        # root excluded; reverse follows incoming edges.
         step = self.predecessors if reverse else self.successors
         seen = {root.node_id}
         level = [root]

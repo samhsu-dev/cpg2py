@@ -1,3 +1,5 @@
+"""Node querier of a CPG read from a Joern graph file format."""
+
 from __future__ import annotations
 
 from .._abc import NodeQuerier

@@ -1,3 +1,6 @@
+"""The storage: a directed multigraph of a base layer and a delta
+layer."""
+
 from __future__ import annotations
 
 from bisect import bisect_right

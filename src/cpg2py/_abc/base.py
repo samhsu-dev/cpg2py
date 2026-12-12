@@ -256,16 +256,15 @@ class GraphBuilder:
         out_typ: array[int],
         out_key: array[int],
     ) -> list[int]:
-        """Return the edge indices add_in_edges names, in call and
-        source order, followed by the other edge indices in edge index
-        order; the k-th naming of a source, target and edge type takes
-        the k-th such edge in edge index order.
-
-        Without recorded edge keys, also give the k-th edge of each
-        source, target and edge type, from 0, the edge key k. Works one
-        edge type at a time, so the lookup tables hold the edges of one
-        edge type.
-        """
+        # Returns the edge indices add_in_edges names, in call and
+        # source order, followed by the other edge indices in edge index
+        # order; the k-th naming of a source, target and edge type takes
+        # the k-th such edge in edge index order.
+        #
+        # Without recorded edge keys, also gives the k-th edge of each
+        # source, target and edge type, from 0, the edge key k. Works
+        # one edge type at a time, so the lookup tables hold the edges
+        # of one edge type.
         nodes = len(self.__ids)
         # Edge indices of each edge type, in edge index order.
         by_type: list[array[int]] = [array("q") for _ in self.__types]
