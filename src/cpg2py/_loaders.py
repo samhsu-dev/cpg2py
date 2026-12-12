@@ -19,6 +19,7 @@ from ._abc.storage import EdgeId
 from ._cpg import CpgGraph
 from ._formats import GraphFormat, JoernSchema, detect_format, read_graph
 from ._formats.flatgraph import FlatgraphWriter
+from ._formats.schema import schema_or_bundled
 from ._logger import get_logger
 
 # The package name gives this module the logger "cpg2py.cpg2py".
@@ -340,7 +341,7 @@ def load_storage(
         return _read_json(path)
     if fmt is GraphFormat.PHPJOERN_CSV:
         return _read_phpjoern_csv(path / "nodes.csv", path / "rels.csv")
-    base = read_graph(path, fmt, schema or JoernSchema.bundled())
+    base = read_graph(path, fmt, schema_or_bundled(schema))
     return Storage(base)
 
 
@@ -364,6 +365,6 @@ def save_flatgraph(
             written.
         OSError: If the file cannot be written.
     """
-    schema = schema or JoernSchema.bundled()
-    schema.check(storage)
-    return FlatgraphWriter(storage, schema).write(Path(path))
+    resolved = schema_or_bundled(schema)
+    resolved.check(storage)
+    return FlatgraphWriter(storage, resolved).write(Path(path))

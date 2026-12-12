@@ -6,6 +6,7 @@ from typing import Callable
 
 from .._abc import GraphQuerier, Storage
 from .._formats import GraphFormat, JoernSchema
+from .._formats.schema import schema_or_bundled
 from .._loaders import load_storage, save_flatgraph
 from .edge import JoernEdge
 from .node import JoernNode
@@ -35,7 +36,7 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
         """Initialize over storage with the Joern schema that save
         checks and writes with; None takes the bundled schema."""
         super().__init__(storage)
-        self.__schema = schema or JoernSchema.bundled()
+        self.__schema = schema_or_bundled(schema)
 
     @property
     def schema(self) -> JoernSchema:
@@ -142,5 +143,4 @@ def load_joern_graph(
         ValueError: If format names no GraphFormat.
         OSError: If the path cannot be read.
     """
-    schema = schema or JoernSchema.bundled()
     return JoernGraph(load_storage(path, format, schema=schema), schema=schema)

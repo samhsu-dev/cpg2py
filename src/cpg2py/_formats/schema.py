@@ -248,3 +248,8 @@ def _bundled() -> JoernSchema:
             text = read_text(__package__, _BUNDLED, encoding="utf-8")
         schema = _cache[_BUNDLED] = JoernSchema._from_dict(json.loads(text))
     return schema
+
+
+def schema_or_bundled(schema: JoernSchema | None) -> JoernSchema:
+    """Return schema, or the bundled schema when it is None."""
+    return _bundled() if schema is None else schema
