@@ -21,6 +21,8 @@ test_load_storage_json_endpoint_without_node_creates_node:
     An edge endpoint with no node entry becomes a node.
 test_load_storage_json_invalid_file_raises:
     Each invalid file raises its documented exception.
+test_load_storage_json_empty_file_raises_json_decode_error:
+    A file of no bytes read as JSON raises json.JSONDecodeError.
 test_load_storage_json_edge_key_kept:
     An edge object with "key" keeps that edge key; without it, key 0.
 test_load_storage_json_incoming_orders_named_edges_first:
@@ -45,7 +47,6 @@ test_save_json_then_load_storage_keeps_incoming_order:
 
 from __future__ import annotations
 
-import builtins
 import json
 from pathlib import Path
 from typing import Any, Callable
@@ -56,6 +57,13 @@ from cpg2py import Storage, load_storage, save_json
 from cpg2py._abc.base import GraphBuilder
 
 Snapshot = Callable[[Storage], "dict[str, Any]"]
+
+# The exception classes that expected.json names.
+_ERRORS: dict[str, type[Exception]] = {
+    "JSONDecodeError": json.JSONDecodeError,
+    "ValueError": ValueError,
+    "KeyError": KeyError,
+}
 
 
 def _read_json_case(data_dir: Path, behaviour: str) -> Any:
@@ -230,10 +238,20 @@ def test_load_storage_json_endpoint_without_node_creates_node(
 def test_load_storage_json_invalid_file_raises(data_dir: Path, case: str) -> None:
     behaviour = "load_storage_json_rejects"
     expected = _read_json_case(data_dir, behaviour)[case]
-    error_type: type[Exception] = getattr(builtins, expected["error"])
+    error_type = _ERRORS[expected["error"]]
 
     with pytest.raises(error_type, match=expected["match"]):
         load_storage(data_dir / behaviour / f"{case}.json", "json")
+
+
+def test_load_storage_json_empty_file_raises_json_decode_error(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "graph.json"
+    path.write_bytes(b"")
+
+    with pytest.raises(json.JSONDecodeError):
+        load_storage(path, "json")
 
 
 def test_load_storage_json_edge_key_kept(tmp_path: Path) -> None:
