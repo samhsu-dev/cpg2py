@@ -26,8 +26,7 @@ test_graphson_read_broken_document_raises_format_error:
     Invalid JSON, a document other than tinker:graph or one without
     vertices raises FormatError naming the file.
 test_graphson_read_edge_without_id_raises_format_error:
-    Disabled reproduction: an edge that lacks only its id raises
-    FormatError naming the file.
+    An edge that lacks only its id raises FormatError naming the file.
 test_graphson_read_edge_with_two_properties_raises_format_error:
     An edge that holds two properties raises FormatError naming the
     file.
@@ -239,11 +238,6 @@ def test_graphson_read_broken_document_raises_format_error(
     assert excinfo.value.path == str(path)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the GraphSON reader does not read the id of an edge and adds "
-    "an edge that lacks it",
-)
 def test_graphson_read_edge_without_id_raises_format_error(
     tmp_path: Path, schema: JoernSchema
 ) -> None:
