@@ -1,6 +1,10 @@
-"""Tests of the max_depth and condition arguments of GraphQuerier
+"""Tests of the traversal arguments of GraphQuerier
 (cpg2py._abc.graph).
 
+test_graph_querier_foreign_node_raises_at_call:
+    Each traversal refuses another storage even with equal contents.
+test_graph_querier_shared_storage_accepts_node:
+    Another graph querier on the same storage can supply the node.
 test_graph_querier_max_depth_not_an_int_raises_value_error_at_call:
     A boolean, a float, a text and a negative int as max_depth raise
     ValueError at the call of descendants and ancestors.
@@ -22,6 +26,7 @@ test_graph_querier_condition_runs_once_per_edge_in_order:
 
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any
 
 import pytest
@@ -31,6 +36,33 @@ from cpg2py._abc import EdgeQuerier, GraphQuerier, NodeQuerier
 _Graph = GraphQuerier[NodeQuerier, EdgeQuerier]
 
 _TRAVERSALS = ["successors", "predecessors", "descendants", "ancestors"]
+
+
+@pytest.mark.parametrize(
+    ("method", "options"),
+    [
+        *((method, {}) for method in _TRAVERSALS),
+        ("descendants", {"max_depth": 0}),  # no traversal step
+        ("ancestors", {"max_depth": -1}),  # storage checked first
+    ],
+)
+def test_graph_querier_foreign_node_raises_at_call(
+    tree: _Graph, method: str, options: dict[str, int]
+) -> None:
+    other = deepcopy(tree)
+
+    with pytest.raises(ValueError) as excinfo:
+        getattr(tree, method)(other.node("1"), **options)
+
+    assert excinfo.value.args == ("node '1' is a node querier of another storage",)
+
+
+def test_graph_querier_shared_storage_accepts_node(
+    tree: _Graph, graph_type: type[_Graph]
+) -> None:
+    node = graph_type(tree.storage).node("1")
+
+    assert [n.node_id for n in tree.successors(node)] == ["2", "3"]
 
 
 @pytest.mark.parametrize("method", ["descendants", "ancestors"])

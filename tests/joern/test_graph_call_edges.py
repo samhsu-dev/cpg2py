@@ -2,6 +2,8 @@
 parallel edges and on node queriers of another storage
 (cpg2py._joern.graph).
 
+test_joern_graph_foreign_node_raises_at_call:
+    Each CALL traversal names the parameter of another storage.
 test_callees_parallel_call_edges_give_the_method_once:
     Two CALL edges from one call site to one method give one callee.
 test_callers_parallel_call_edges_give_the_call_site_once:
@@ -46,6 +48,24 @@ def _graph() -> JoernGraph:
 def calls() -> JoernGraph:
     """JoernGraph over two CALL nodes and two METHOD nodes, no edge."""
     return _graph()
+
+
+@pytest.mark.parametrize(
+    ("method", "parameter", "nid"),
+    [("callees", "call", "c1"), ("callers", "method", "m1")],
+)
+def test_joern_graph_foreign_node_raises_at_call(
+    method: str, parameter: str, nid: str
+) -> None:
+    graph = _graph()
+    other = _graph()
+
+    with pytest.raises(ValueError) as excinfo:
+        getattr(graph, method)(other.node(nid))
+
+    assert excinfo.value.args == (
+        f"{parameter} '{nid}' is a node querier of another storage",
+    )
 
 
 def test_callees_parallel_call_edges_give_the_method_once(

@@ -89,7 +89,7 @@ Routing file: [glossary.md](glossary.md).
 - **Source:** `src/cpg2py/_abc/edge.py` `EdgeQuerier`; `src/cpg2py/_cpg/edge.py` `CpgEdge`; `src/cpg2py/_joern/edge.py` `JoernEdge`
 
 ### Graph querier
-- **Definition:** An object over one storage that creates node queriers and edge queriers and runs filters and traversals over them, generic over one node querier type and one edge querier type.
+- **Definition:** An object over one storage that creates node queriers and edge queriers and runs filters and traversals over them, taking node queriers only from that storage.
 - **Example:** `CpgGraph(storage)` on a storage with the nodes `"1"` and `"2"` and the edge `("1", "2", "PARENT_OF", 0)` → a graph querier whose `successors(graph.node("1"))` yields the node querier of `"2"`.
 - **Source:** `src/cpg2py/_abc/graph.py` `GraphQuerier`; `src/cpg2py/_cpg/graph.py` `CpgGraph`; `src/cpg2py/_joern/graph.py` `JoernGraph`
 

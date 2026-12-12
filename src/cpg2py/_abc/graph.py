@@ -69,15 +69,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         return self._storage
 
     def _check_storage(self, node: NodeQuerier, name: str) -> None:
-        """Refuse a node querier of another storage.
-
-        Args:
-            node: Node querier a caller passed.
-            name: Name of the parameter, for the message.
-
-        Raises:
-            ValueError: If node was not created over this storage.
-        """
+        """Refuse a node querier of another storage."""
         if not node._reads(self._storage):
             raise ValueError(
                 f"{name} '{node.node_id}' is a node querier of another storage"
@@ -177,10 +169,19 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
             node: Node whose outgoing edges are followed
             where: Edge condition filter
 
-        Yields:
+        Returns:
             The target of each edge the condition accepts
+
+        Raises:
+            ValueError: If node is a node querier of another storage.
         """
-        for source, target, edge_type, key in self._storage.out_edges(node.node_id):
+        self._check_storage(node, "node")
+        return self._successors(node.node_id, where)
+
+    def _successors(
+        self, node_id: str, where: _EdgeCondition[_GenericEdge]
+    ) -> Iterable[_GenericNode]:
+        for source, target, edge_type, key in self._storage.out_edges(node_id):
             if where(self.edge(source, target, edge_type, key)):
                 yield self.node(target)
 
@@ -195,10 +196,19 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
             node: Node whose incoming edges are followed
             where: Edge condition filter
 
-        Yields:
+        Returns:
             The source of each edge the condition accepts
+
+        Raises:
+            ValueError: If node is a node querier of another storage.
         """
-        for source, target, edge_type, key in self._storage.in_edges(node.node_id):
+        self._check_storage(node, "node")
+        return self._predecessors(node.node_id, where)
+
+    def _predecessors(
+        self, node_id: str, where: _EdgeCondition[_GenericEdge]
+    ) -> Iterable[_GenericNode]:
+        for source, target, edge_type, key in self._storage.in_edges(node_id):
             if where(self.edge(source, target, edge_type, key)):
                 yield self.node(source)
 
@@ -208,21 +218,17 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         where: _EdgeCondition[_GenericEdge] = always_true,
         max_depth: int | None = None,
     ) -> Iterable[_GenericNode]:
-        """Return the descendants of node in BFS order, node excluded.
+        """Return descendants in BFS order, excluding node.
 
-        Args:
-            node: Node to start from
-            where: Edge condition filter
-            max_depth: Largest distance from node, counted in edges, or
-                None for no limit
-
-        Returns:
-            Descendant nodes in BFS order
+        Follow edges accepted by where up to max_depth edges from
+        node, or without a limit for None.
 
         Raises:
-            ValueError: If max_depth is neither None nor an int of at
-                least 0; a bool and a float are refused
+            ValueError: If node belongs to another storage or
+                max_depth is neither None nor a non-negative int
+                (excluding bool).
         """
+        self._check_storage(node, "node")
         _check_max_depth(max_depth)
         return _bfs(node, lambda n: self.successors(n, where), max_depth)
 
@@ -232,21 +238,17 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         where: _EdgeCondition[_GenericEdge] = always_true,
         max_depth: int | None = None,
     ) -> Iterable[_GenericNode]:
-        """Return the ancestors of node in BFS order, node excluded.
+        """Return ancestors in BFS order, excluding node.
 
-        Args:
-            node: Node to start from
-            where: Edge condition filter
-            max_depth: Largest distance from node, counted in edges, or
-                None for no limit
-
-        Returns:
-            Ancestor nodes in BFS order
+        Follow edges accepted by where up to max_depth edges from
+        node, or without a limit for None.
 
         Raises:
-            ValueError: If max_depth is neither None nor an int of at
-                least 0; a bool and a float are refused
+            ValueError: If node belongs to another storage or
+                max_depth is neither None nor a non-negative int
+                (excluding bool).
         """
+        self._check_storage(node, "node")
         _check_max_depth(max_depth)
         return _bfs(node, lambda n: self.predecessors(n, where), max_depth)
 

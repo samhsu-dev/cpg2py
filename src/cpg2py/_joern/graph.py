@@ -93,13 +93,23 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
 
     def callees(self, call: JoernNode) -> Iterable[JoernNode]:
         """Return the nodes the call site may invoke, the targets of
-        its CALL edges, each once."""
-        return _each_once(self.successors(call, _is_call_edge))
+        its CALL edges, each once.
+
+        Raises:
+            ValueError: If call belongs to another storage.
+        """
+        self._check_storage(call, "call")
+        return _each_once(self._successors(call.node_id, _is_call_edge))
 
     def callers(self, method: JoernNode) -> Iterable[JoernNode]:
         """Return the nodes that may invoke the method, the sources of
-        its CALL edges, each once."""
-        return _each_once(self.predecessors(method, _is_call_edge))
+        its CALL edges, each once.
+
+        Raises:
+            ValueError: If method belongs to another storage.
+        """
+        self._check_storage(method, "method")
+        return _each_once(self._predecessors(method.node_id, _is_call_edge))
 
     def add_call_edge(self, call: JoernNode, method: JoernNode) -> JoernEdge:
         """Add the CALL edge from a call site to a method.

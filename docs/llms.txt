@@ -19,7 +19,7 @@
 - Use the map `save_flatgraph` returns to translate node identifiers that changed when nodes were added.
 - Catch `NodeNotFoundError` around `CpgGraph.node`, `EdgeNotFoundError` around `CpgGraph.edge` and `TopFileNotFoundError` around `CpgGraph.top_file_node`.
 - Compare `CpgEdge.edge_type` with the strings `"PARENT_OF"`, `"FLOWS_TO"`, `"ENTRY"` and `"EXIT"`; `CpgGraph.children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow edges by that edge type.
-- Pass a node querier, such as `graph.node("3")`, to the traversal methods and to `top_file_node`.
+- Pass node queriers from the graph's own storage to traversals, `top_file_node` and `add_call_edge`.
 - Pass `where=` to a traversal method for a condition.
 - Pass `max_depth=` to `descendants` and `ancestors` for a depth limit.
 

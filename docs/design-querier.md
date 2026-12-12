@@ -15,11 +15,11 @@ The generic [graph querier](glossary-graph.md#graph-querier), [node querier](glo
 ### GraphQuerier[_GenericNode, _GenericEdge]
 
 - **Responsibility**: retrieves, filters and traverses nodes and edges of one storage, typed by its node querier type `_GenericNode` (bound `NodeQuerier`) and edge querier type `_GenericEdge` (bound `EdgeQuerier`).
-- **State**: the storage, in the attribute `_storage`. Every name of `GraphQuerier`, `NodeQuerier` and `EdgeQuerier` that starts with one underscore belongs to the class, state and methods alike, and a subclass must not assign or define it; for `GraphQuerier` these names are the attribute `_storage` and the method `_check_storage`.
+- **State**: the storage, in the attribute `_storage`. Every name of `GraphQuerier`, `NodeQuerier` and `EdgeQuerier` that starts with one underscore belongs to the class, state and methods alike, and a subclass must not assign or define it; for `GraphQuerier` these names are the attribute `_storage` and the methods `_check_storage`, `_successors` and `_predecessors`.
 - **Copies**: `copy.deepcopy` and a pickle round trip of a graph querier, `CpgGraph` and `JoernGraph` included, give a graph querier of the same type over a copy of its storage ([design-storage.md](design-storage.md), Copies); a `JoernGraph` copy holds a copy of its Joern schema.
 - **Class attributes**: `NodeCondition = Callable[[_GenericNode], bool]` and `EdgeCondition = Callable[[_GenericEdge], bool]`, the types of a [node condition](glossary-graph.md#node-condition) and an [edge condition](glossary-graph.md#edge-condition). Every `where` parameter defaults to a predicate that accepts everything.
 - **Absent elements**: `node` and `edge` return a querier or raise; they never return `None`. An exception from `node` or `edge` propagates out of every method that calls them.
-- **Laziness**: `nodes`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors` are generators; they read the storage while the caller iterates.
+- **Laziness**: `nodes`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors` return generators; they read the storage while the caller iterates.
 - **Conditions**: a method calls its condition once per node querier or edge querier it reaches, in the order it yields, and only while the caller iterates. An exception a condition raises propagates unchanged out of the iteration step that called it, a `LookupError` or a `StopIteration` subclass included, except that Python turns a `StopIteration` leaving a generator into `RuntimeError`; the generator is finished after it.
 - **Storage changes during an iteration**: `nodes` and `edges` raise the `RuntimeError` of `Storage.nodes` and `Storage.edges` at the next item after a node or an edge was added or removed. For `successors`, `predecessors`, `descendants`, `ancestors` and every method built on them, the result is undefined once a node or an edge is added or removed, by the caller or by a condition, while their generator is not exhausted: a later item may be missing or repeated, and a later step may raise. A caller that changes the storage collects the generator into a list first. A change of property values alone leaves every iteration defined.
 - **Depth limit**: with `max_depth = None` the search of `descendants` and `ancestors` is unbounded; with `max_depth = k`, an `int` of at least 0, it yields the nodes at distance 1 to `k` from `node`, where the distance is the number of edges on the shortest accepted path. Any other `max_depth` raises `ValueError` at the call, before any iteration: a negative `int`, a `bool`, a `float` whatever its value, and a value of any other type.
@@ -61,26 +61,28 @@ Methods:
   - **Behavior:** for each outgoing edge of `node` whose edge querier the condition accepts, creates the node querier of its target.
   - **Input:** `node`, the node querier to start from; `where`, the edge condition.
   - **Output:** the target node queriers, one per accepted edge.
+  - **Errors:** `ValueError` at the call when `node` is a node querier of another storage.
 - **`predecessors(node: _GenericNode, where: EdgeCondition = ...) -> Iterable[_GenericNode]`**
   - **Behavior:** for each incoming edge of `node` whose edge querier the condition accepts, creates the node querier of its source.
   - **Input:** `node`, the node querier to start from; `where`, the edge condition.
   - **Output:** the source node queriers, one per accepted edge.
+  - **Errors:** `ValueError` at the call when `node` is a node querier of another storage.
 - **`descendants(node: _GenericNode, where: EdgeCondition = ..., max_depth: int | None = None) -> Iterable[_GenericNode]`**
   - **Behavior:** breadth-first search over `successors` with `where`, limited by `max_depth` (Depth limit above).
   - **Input:** `node`, the node querier to start from; `where`, the edge condition; `max_depth`, the depth limit.
   - **Output:** each reachable node querier once, level by level, never `node` itself.
-  - **Errors:** `ValueError` when `max_depth` is neither `None` nor an `int` of at least 0 that is no `bool`.
+  - **Errors:** `ValueError` at the call when `node` is a node querier of another storage or `max_depth` is neither `None` nor an `int` of at least 0 that is no `bool`.
 - **`ancestors(node: _GenericNode, where: EdgeCondition = ..., max_depth: int | None = None) -> Iterable[_GenericNode]`**
   - **Behavior:** the same search over `predecessors`.
   - **Input:** as in `descendants`.
   - **Output:** each reachable node querier once, level by level, never `node` itself.
-  - **Errors:** `ValueError` when `max_depth` is neither `None` nor an `int` of at least 0 that is no `bool`.
+  - **Errors:** `ValueError` at the call when `node` is a node querier of another storage or `max_depth` is neither `None` nor an `int` of at least 0 that is no `bool`.
 
 ### NodeQuerier
 
 - **Responsibility**: reads and writes the properties of one node.
 - **State**: the storage, in the attribute `_storage`; the node identifier, in the attribute `_node_id`. A subclass must not assign or define the names `NodeQuerier` keeps for itself: these two attributes and the method `_reads`.
-- **Storage test**: a node querier is a querier of the storage object it was created with, compared by identity; two storages with equal content are two storages. The non-public method `_reads(storage: Storage) -> bool` gives that comparison. `CpgGraph.top_file_node` and `JoernGraph.add_call_edge` raise `ValueError` for a node querier of another storage than their own. Every other method of a graph querier that takes a node querier reads only its node identifier and looks that identifier up in its own storage.
+- **Storage test**: `NodeQuerier._reads(storage: Storage) -> bool` compares storage objects by identity. Every graph querier method that takes a node querier uses `GraphQuerier._check_storage` at the call, before any iteration or depth check. A different storage raises `ValueError` with the message `<parameter> '<node_id>' is a node querier of another storage`, even when both storages have equal contents. Two graph queriers over the same storage may use each other's node queriers.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 
 Methods:

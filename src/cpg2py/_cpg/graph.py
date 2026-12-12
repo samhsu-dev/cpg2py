@@ -110,6 +110,9 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
 
         Returns:
             Iterable of child nodes
+
+        Raises:
+            ValueError: If node belongs to another storage.
         """
         return self.successors(node, lambda e: e.edge_type == _PARENT_OF and where(e))
 
@@ -124,6 +127,9 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
 
         Returns:
             Iterable of parent nodes
+
+        Raises:
+            ValueError: If node belongs to another storage.
         """
         return self.predecessors(node, lambda e: e.edge_type == _PARENT_OF and where(e))
 
@@ -138,6 +144,9 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
 
         Returns:
             Iterable of flow successor nodes
+
+        Raises:
+            ValueError: If node belongs to another storage.
         """
         return self.successors(node, lambda e: e.edge_type == _FLOWS_TO and where(e))
 
@@ -152,5 +161,8 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
 
         Returns:
             Iterable of flow predecessor nodes
+
+        Raises:
+            ValueError: If node belongs to another storage.
         """
         return self.predecessors(node, lambda e: e.edge_type == _FLOWS_TO and where(e))

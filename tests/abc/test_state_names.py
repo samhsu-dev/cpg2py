@@ -54,7 +54,7 @@ _STORAGE_METHODS = {
     "_remove_added_edge",
     "_remove_base_node",
 }
-_GRAPH_METHODS = {"_check_storage"}
+_GRAPH_METHODS = {"_check_storage", "_successors", "_predecessors"}
 _NODE_METHODS = {"_reads"}
 # The name the abc module of the standard library adds to a class.
 _ABC_NAME = "_abc_impl"

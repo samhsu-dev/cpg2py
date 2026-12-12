@@ -70,6 +70,7 @@ Every row holds as many cells as the header row, and a line without any characte
 
 ## Gotchas
 
+- All `CpgGraph` traversals raise `ValueError` at the call, before iteration, for a node querier from a different `Storage` object.
 - `CpgNode.flags` returns `[]` for a missing column and `['']` for an empty cell.
 - `CpgNode.line_number` and the other integer accessors require one or more ASCII decimal digits. They return `None` for `"٣"`, `"²"`, `"-1"` or `""`.
 - `CpgEdge.start` and `CpgEdge.end` try the property text, then the source or target node identifier. They return `None` if neither consists of one or more ASCII decimal digits.

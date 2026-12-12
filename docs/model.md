@@ -41,7 +41,7 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 - Reading or writing a property of a node or an edge that the storage does not hold fails. Reading a property key that the node or edge lacks gives no value.
 - The outgoing edges of a node are edges of the storage whose source is that node; its incoming edges are edges of the storage whose target is that node. A self-loop is one outgoing edge and one incoming edge of its node.
 - A read through the storage interface returns the merged state: the base layer with every change of the delta layer applied in the order the changes were made.
-- A node querier names a node that the storage held when the querier was created; an edge querier names an edge that the storage held when the querier was created.
+- A node querier names a node that the storage held when the querier was created; an edge querier names an edge that the storage held when the querier was created. A graph querier accepts a node querier only if both refer to the same storage.
 - A node is its own top file node when its `type` property is `File` or its `flags` include `TOPLEVEL_FILE`.
 - A storage passes the Joern schema check when every node has a `label` property that names a schema node label, every other property key of a node is a property of that node label in the schema with a value of its property type (a list of such values for a property of property quantity `MULTI`) and every value of property type `INT` within the signed 32-bit range, every node holds each property of property quantity `ONE` of its node label for which the schema gives no default, every edge type is a schema edge type, and every edge property key is the property key the schema gives that edge type with a string value.
 

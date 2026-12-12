@@ -1,5 +1,7 @@
 """Tests of the typed relations of CpgGraph (cpg2py._cpg.graph).
 
+test_cpg_graph_relation_foreign_node_raises_at_call:
+    Each relation refuses a node querier of another storage.
 test_cpg_graph_relation_follows_edges_of_its_type_and_direction:
     children and parents follow the PARENT_OF edges away from and
     toward the node; flows_to and flows_from do so for FLOWS_TO edges.
@@ -39,6 +41,19 @@ NodeIds = Callable[[Any], list[str]]
 
 
 # Typed relations
+
+
+@pytest.mark.parametrize("method", ["children", "parents", "flows_to", "flows_from"])
+def test_cpg_graph_relation_foreign_node_raises_at_call(
+    graph: CpgGraph, method: str
+) -> None:
+    other = CpgGraph(Storage())
+    other.storage.add_node("1")
+
+    with pytest.raises(ValueError) as excinfo:
+        getattr(graph, method)(other.node("1"))
+
+    assert excinfo.value.args == ("node '1' is a node querier of another storage",)
 
 
 @pytest.fixture

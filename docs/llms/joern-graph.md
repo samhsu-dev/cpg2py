@@ -69,6 +69,7 @@ except SchemaError as error:
 
 ## Gotchas
 
+- `callees`, `callers` and the inherited traversals raise `ValueError` at the call, before iteration, for a node querier from a different `Storage` object.
 - Use ASCII digits `0`–`9` in decimal text for integer fields in graph files. Other digits raise `FormatError`.
 - A node read from a Joern graph file format has the identifier `str(kind << 32 | seq)` and its node label in the property `label`.
 - `CpgGraph.children` and `flows_to` follow the edge types `PARENT_OF` and `FLOWS_TO`, which no Joern graph file format holds, so they find no node on a Joern storage; use `JoernGraph` there.
