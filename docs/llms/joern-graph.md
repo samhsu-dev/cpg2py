@@ -22,7 +22,7 @@ Constructors and writer:
 - **`load_storage(path: Path | str, graph_format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> Storage`** — Reads a graph file or folder into a new storage; detects the graph file format when `graph_format` is `None`. Raises `FormatError`, which is a `ValueError`, when no format matches or the file breaks the layout of its format, the JSON file on [Storage](storage.md) and the phpjoern CSV pair on [CPG graph](cpg-graph.md) included; `ValueError` for a format name no `GraphFormat` has; and `OSError` when the path cannot be read.
 - **`load_joern_graph(path: Path | str, graph_format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> JoernGraph`** — Reads the file with `load_storage` and returns a `JoernGraph` that keeps `schema`. Raises what `load_storage` raises.
 - **`JoernGraph(storage: Storage, *, schema: JoernSchema | None = None)`** — Wraps an existing `Storage`; the property `schema` gives the schema, `JoernSchema.bundled()` when none was passed.
-- **`save_flatgraph(storage: Storage, path: Path | str, *, schema: JoernSchema | None = None) -> dict[str, str]`** — Writes the storage as a flatgraph file that Joern 4 loads, replacing `path`, and returns the map from each changed node identifier to its new one. Raises `SchemaError` before writing when a node or edge breaks the Joern schema, and `OSError` when the file cannot be written.
+- **`save_flatgraph(storage: Storage, path: Path | str, *, schema: JoernSchema | None = None) -> dict[str, str]`** — Writes the storage as a flatgraph file that Joern 4 loads, replacing `path`, and returns the map from each changed node identifier to its new one. Raises `SchemaError` before writing when a node or edge breaks the Joern schema, `ValueError` for invalid integer text in a schema default (including non-ASCII digits), and `OSError` when the file cannot be written.
 - **`GraphFormat`** — Enum of graph file formats: `FLATGRAPH` (`"flatgraph"`), `OVERFLOWDB` (`"overflowdb"`), `NEO4J_CSV` (`"neo4jcsv"`), `GRAPHML` (`"graphml"`), `GRAPHSON` (`"graphson"`), `JSON` (`"json"`), `PHPJOERN_CSV` (`"phpjoern-csv"`).
 - **`JoernSchema.bundled() -> JoernSchema`** — The schema of Joern 4.0.655, the default of `load_storage` and `save_flatgraph`.
 - **`JoernSchema.from_json(path: Path | str) -> JoernSchema`** — Loads another Joern version's schema file. Raises `SchemaError` when the file is malformed.
@@ -69,6 +69,7 @@ except SchemaError as error:
 
 ## Gotchas
 
+- Use ASCII digits `0`–`9` in decimal text for integer fields in graph files. Other digits raise `FormatError`.
 - A node read from a Joern graph file format has the identifier `str(kind << 32 | seq)` and its node label in the property `label`.
 - `CpgGraph.children` and `flows_to` follow the edge types `PARENT_OF` and `FLOWS_TO`, which no Joern graph file format holds, so they find no node on a Joern storage; use `JoernGraph` there.
 - `copy.deepcopy(graph)` and a pickle round trip of a `JoernGraph` give a `JoernGraph` over a copy of its storage with a copy of its Joern schema; a change of the copy leaves the original as it is.

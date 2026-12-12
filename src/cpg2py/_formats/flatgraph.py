@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .._abc.base import GraphBase, GraphBuilder
+from .._decimal import file_int
 from .._exceptions import FormatError
 from ._export import FileEdges, Malformed, edge_property_name
 from ._flatgraph_file import (
@@ -90,7 +91,7 @@ class _Reader:
     def read_kind(self, node: Mapping[str, Any]) -> None:
         """Record the node label, the count and the positions of the
         next node kind."""
-        label, count = str(node["nodeLabel"]), int(node["nnodes"])
+        label, count = str(node["nodeLabel"]), file_int(node["nnodes"])
         deleted = set(node["deletions"] or ())
         if count < 0 or any(not 0 <= seq < count for seq in deleted):
             raise self.fail(

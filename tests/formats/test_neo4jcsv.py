@@ -179,15 +179,17 @@ def test_neo4jcsv_read_cell_of_131073_characters(
 
 
 @pytest.mark.parametrize(
-    ("edge_header", "edge_rows", "broken"),
+    "case",
     [
         (":START_ID,:END_ID,:TYPE,A,B\n", "1,2,FLOW,x,y\n", "edges_FLOW_header.csv"),
+        (":START_ID,:END_ID,:TYPE,W:int\n", "1,2,FLOW,٣\n", "edges_FLOW_data.csv"),
         (":START_ID,:END_ID,:TYPE,W:int\n", "1,2,FLOW,x\n", "edges_FLOW_data.csv"),
     ],
 )
 def test_neo4jcsv_read_broken_edge_columns_raise_format_error(
-    tmp_path: Path, schema: JoernSchema, edge_header: str, edge_rows: str, broken: str
+    tmp_path: Path, schema: JoernSchema, case: tuple[str, str, str]
 ) -> None:
+    edge_header, edge_rows, broken = case
     folder = _small_folder(tmp_path, edge_header, edge_rows)
 
     with pytest.raises(FormatError) as excinfo:

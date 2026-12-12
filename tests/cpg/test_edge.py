@@ -7,8 +7,7 @@ test_cpg_edge_end_point_prefers_first_listed_column:
 test_cpg_edge_end_point_without_number_falls_back_to_node_id:
     A missing or non-digit column gives the endpoint node id.
 test_cpg_edge_end_point_non_numeric_node_id_returns_none:
-    When str.isdecimal rejects both the column and the node id, a
-    superscript digit included, start and end are None.
+    Without ASCII decimal digits in either text, the result is None.
 test_cpg_edge_type_reads_first_present_column:
     type reads "type", else "type:TYPE", else None.
 test_cpg_edge_variable_returns_column_value:
@@ -74,8 +73,9 @@ def test_cpg_edge_end_point_prefers_first_listed_column(
 
 
 @pytest.mark.parametrize(
-    "accessor,column,expected",
+    "case",
     [
+        ("start", "٣", 1),  # non-ASCII property
         ("start", None, 1),  # column absent
         ("start", "abc", 1),  # letters
         ("start", "-3", 1),  # sign is not a digit
@@ -87,8 +87,9 @@ def test_cpg_edge_end_point_prefers_first_listed_column(
     ],
 )
 def test_cpg_edge_end_point_without_number_falls_back_to_node_id(
-    make_edge: Any, accessor: str, column: str | None, expected: int
+    make_edge: Any, case: tuple[str, str | None, int]
 ) -> None:
+    accessor, column, expected = case
     edge = make_edge({} if column is None else {accessor: column})
 
     assert getattr(edge, accessor) == expected
@@ -98,6 +99,7 @@ def test_cpg_edge_end_point_without_number_falls_back_to_node_id(
     "accessor,node_ids",
     [
         ("start", ("a", "2")),  # source id is letters
+        ("end", ("1", "３")),  # non-ASCII node identifier
         ("end", ("1", "b")),  # target id is letters
         ("start", ("-1", "2")),  # sign is not a digit
         ("end", ("1", "")),  # empty target id

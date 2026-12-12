@@ -19,7 +19,7 @@ print(load_storage("graph.json"))  # Storage(nodes=2, edges=2)
 
 ## API
 
-An edge identifier `EdgeId` is the tuple `(source, target, edge type, edge key)`. The edge key tells parallel edges, the edges with the same source, target and edge type, apart. Every method with a parameter `edge_id` also accepts `(source, target, edge type)`, which names edge key `0`. Every method that returns edge identifiers returns 4-tuples. An edge key is a non-negative integer of any size; a `float` whose value is an integer, a text of decimal digits and any other object with `__index__` are taken as that integer. A boolean, a negative number, a number with a fraction or any other value as an edge key raises `ValueError`, and so does an `edge_id` that is not a tuple of three or four items.
+An edge identifier `EdgeId` is the tuple `(source, target, edge type, edge key)`. The edge key tells parallel edges, the edges with the same source, target and edge type, apart. Every method with a parameter `edge_id` also accepts `(source, target, edge type)`, which names edge key `0`. Every method that returns edge identifiers returns 4-tuples. An edge key is a non-negative integer of any size; a `float` whose value is an integer, a text of one or more ASCII decimal digits and any other object with `__index__` are taken as that integer. A boolean, a negative number, a number with a fraction or any other value as an edge key raises `ValueError`, and so does an `edge_id` that is not a tuple of three or four items.
 
 Constructors:
 
@@ -82,7 +82,7 @@ JSON file layout read and written by `save_json` and `load_storage`:
 
 ## Gotchas
 
-- Every node identifier, edge identifier component and property key is converted to `str`; an edge key given as a text of decimal digits, as a `float` of integer value or as any other object with `__index__` becomes that `int`.
+- Every node identifier, edge identifier component and property key is converted to `str`; an edge key given as a text of one or more ASCII decimal digits, as a `float` of integer value or as any other object with `__index__` becomes that `int`.
 - Adding or removing a node or edge while iterating `nodes` or `edges` raises `RuntimeError` on the next item.
 - Adding, replacing or removing a key of a dictionary that `node_properties` or `edge_properties` returns leaves the storage unchanged; use the `set_*` methods.
 - Property values are never copied: a value read from the storage is the object the storage holds, and a value passed to a `set_*` method is held as that object. Changing a list or dictionary value in place changes the storage; copy it first to keep the storage unchanged.

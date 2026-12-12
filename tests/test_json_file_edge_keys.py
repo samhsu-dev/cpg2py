@@ -102,6 +102,7 @@ def test_load_storage_json_edge_without_key_takes_smallest_unused_key(
         pytest.param('"-1"', id="string-with-minus"),
         pytest.param('"1.0"', id="string-with-point"),
         pytest.param('""', id="empty-string"),
+        pytest.param('"٣"', id="arabic-indic"),
         pytest.param('"x"', id="letters"),
         pytest.param("[1]", id="array"),
         pytest.param("{}", id="object"),

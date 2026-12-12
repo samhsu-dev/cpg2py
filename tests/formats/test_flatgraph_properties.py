@@ -1,6 +1,8 @@
 """Tests of the property encoding of the flatgraph writer
 (cpg2py._formats._flatgraph_writer).
 
+test_flatgraph_write_invalid_integer_default_raises_value_error:
+    A non-ASCII digit in a default fails like other invalid text.
 test_flatgraph_write_reference_values_follow_renamed_nodes:
     A reference property value is written as the new identifier of
     its target.
@@ -26,6 +28,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+from cpg2py import PropertyQuantity, PropertySpec, PropertyType, save_flatgraph
 from cpg2py._abc import Storage
 from cpg2py._formats.schema import JoernSchema
 
@@ -33,6 +38,24 @@ _Read = Callable[[Path, JoernSchema], Storage]
 _Write = Callable[[Storage, Path, JoernSchema], dict[str, str]]
 _NodeId = Callable[[JoernSchema, str, int], str]
 _Snapshot = Callable[[Storage], Any]
+
+
+@pytest.mark.parametrize("default", ["x", "٣"])
+def test_flatgraph_write_invalid_integer_default_raises_value_error(
+    tmp_path: Path, default: str
+) -> None:
+    spec = PropertySpec(PropertyType.INT, PropertyQuantity.ONE)
+    schema = JoernSchema("test", {"CALL": {"ORDER": spec}}, {}, {"ORDER": default})
+    storage = Storage()
+    storage.add_node("1")
+    storage.set_node_property("1", "label", "CALL")
+    path = tmp_path / "cpg.bin"
+
+    with pytest.raises(ValueError) as excinfo:
+        save_flatgraph(storage, path, schema=schema)
+
+    assert repr(default) in excinfo.value.args[0]
+    assert not path.exists()
 
 
 def test_flatgraph_write_reference_values_follow_renamed_nodes(

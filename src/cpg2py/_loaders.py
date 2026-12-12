@@ -127,6 +127,7 @@ def save_flatgraph(
         identifier.
 
     Raises:
+        ValueError: For invalid integer text in a schema default.
         SchemaError: If the storage fails the schema check; nothing is
             written.
         OSError: If the file cannot be written.

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .._abc.base import GraphBase
+from .._decimal import file_int
 from .._exceptions import FormatError
 from ._export import FileEdges, Malformed, NodeTable, single_edge_property
 from .schema import JoernSchema
@@ -24,7 +25,7 @@ def _value(path: str, typed: Any) -> Any:
         return typed
     vtype = typed.get("@type")
     if vtype in _INTEGERS:
-        return int(typed["@value"])
+        return file_int(typed["@value"])
     raise FormatError(path, f"unsupported typed value {vtype!r}")
 
 

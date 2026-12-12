@@ -15,9 +15,10 @@ def _refused(what: str) -> ValueError:
 def _converted(value: Any) -> int:
     """Return the integer a value that is not an int stands for."""
     if isinstance(value, str):
-        if not value.isdecimal():
-            raise _refused(f"the text {value[:40]!r}")
-        return decimal_int(value)
+        try:
+            return decimal_int(value)
+        except ValueError:
+            raise _refused(f"the text {value[:40]!r}") from None
     if isinstance(value, float):
         if not value.is_integer():  # a fraction, an infinity or a NaN
             raise _refused(repr(value))
@@ -31,7 +32,7 @@ def _converted(value: Any) -> int:
 def edge_key(value: Any) -> int:
     """Return the edge key a value states.
 
-    An int, a float whose value is an integer, a text of decimal
+    An int, a float whose value is an integer, a text of ASCII decimal
     digits of any length and an object with __index__ state an edge
     key.
 
@@ -43,11 +44,6 @@ def edge_key(value: Any) -> int:
     kind = type(value)
     if kind is int:
         key: int = value
-    elif kind is str and value.isdecimal():
-        try:
-            return int(value)  # decimal digits state no negative number
-        except ValueError:  # more digits than int() converts
-            return decimal_int(value)
     elif isinstance(value, bool):
         raise _refused("a boolean")
     else:

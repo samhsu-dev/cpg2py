@@ -140,6 +140,7 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
             identifier.
 
         Raises:
+            ValueError: For invalid integer text in a schema default.
             SchemaError: If the storage fails the Joern schema check;
                 nothing is written.
             OSError: If the file cannot be written.

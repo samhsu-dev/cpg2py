@@ -66,6 +66,7 @@ _REFUSED = [
     pytest.param(1.7, id="float-with-fraction"),
     pytest.param(float("inf"), id="infinity"),
     pytest.param(float("nan"), id="nan"),
+    pytest.param("٣", id="arabic-indic"),
     pytest.param("", id="empty-text"),
     pytest.param("-1", id="text-with-minus"),
     pytest.param("+1", id="text-with-plus"),

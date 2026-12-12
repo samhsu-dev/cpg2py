@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 
 from .._abc.base import GraphBase, GraphBuilder
+from .._decimal import file_int
 from .._exceptions import FormatError
 from ._conversion import ErrorConversion
 from .schema import JoernSchema, PropertyQuantity, PropertyType
@@ -207,6 +208,6 @@ def _boolean(text: str) -> bool:
 # attr.type values use the same names.
 DECODERS: dict[str, Callable[[str], Any]] = {
     "string": str,
-    "int": int,
+    "int": file_int,
     "boolean": _boolean,
 }

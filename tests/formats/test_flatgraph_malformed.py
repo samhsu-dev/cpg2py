@@ -34,9 +34,17 @@ from cpg2py._formats import flatgraph
 from cpg2py._formats.schema import JoernSchema
 
 
-@pytest.mark.parametrize(
-    "corrupt",
-    [
+def _non_ascii_offset(desc: dict[str, Any]) -> None:
+    digits = str.maketrans("0123456789", "０１２３４５６７８９")
+    desc["startOffset"] = str(desc["startOffset"]).translate(digits)
+
+
+@pytest.fixture(
+    params=[
+        lambda raw, broken: broken(raw, lambda m: m["nodes"][0].update(nnodes="٠")),
+        lambda raw, broken: broken(
+            raw, lambda m: _non_ascii_offset(m["stringPoolLength"])
+        ),
         lambda raw, _: b"FLT GRPX" + raw[8:],  # wrong magic bytes
         lambda raw, _: raw[:12],  # header cut off
         lambda raw, _: raw[:8] + struct.pack("<q", len(raw) + 5) + raw[16:],
@@ -63,15 +71,18 @@ from cpg2py._formats.schema import JoernSchema
         ),  # an incoming entry naming edges no outgoing entry holds
     ],
 )
+def broken_flatgraph(
+    request: pytest.FixtureRequest, tiny_fg: Path, break_manifest: Callable[..., bytes]
+) -> bytes:
+    corrupt: Callable[..., bytes] = request.param
+    return corrupt(tiny_fg.read_bytes(), break_manifest)
+
+
 def test_flatgraph_read_broken_file_raises_format_error(
-    tiny_fg: Path,
-    tmp_path: Path,
-    schema: JoernSchema,
-    break_manifest: Callable[..., bytes],
-    corrupt: Any,
+    tmp_path: Path, schema: JoernSchema, broken_flatgraph: bytes
 ) -> None:
     path = tmp_path / "cpg.bin"
-    path.write_bytes(corrupt(tiny_fg.read_bytes(), break_manifest))
+    path.write_bytes(broken_flatgraph)
 
     with pytest.raises(FormatError) as excinfo:
         flatgraph.read(path, schema)

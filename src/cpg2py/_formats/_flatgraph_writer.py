@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .._abc.storage import EdgeId, Storage
+from .._decimal import file_int
 from ._flatgraph_body import FlatgraphBody
 from ._flatgraph_file import INCOMING, NO_STRING, OUTGOING, node_ref, seq_of
 from .schema import JoernSchema, PropertyQuantity, PropertySpec, PropertyType
@@ -74,6 +75,7 @@ class FlatgraphWriter:
             identifier.
 
         Raises:
+            ValueError: For invalid integer text in a schema default.
             OSError: If the file cannot be written; path stays
                 unchanged.
         """
@@ -208,7 +210,7 @@ class FlatgraphWriter:
             return self._body.string(value)
         if ptype is PropertyType.REF:
             return new_ids[value]
-        return int(value)
+        return file_int(value)
 
     # Edges
 

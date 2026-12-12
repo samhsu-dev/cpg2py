@@ -69,7 +69,7 @@ Methods:
 | `code -> str \| None` | `code` | value |
 | `label -> str \| None` | `labels:label`, `labels` | the text of the phpjoern `labels` column; it is not the [node label](glossary-graph.md#node-label), which is the property `label` of a node read from a Joern graph file format |
 | `flags -> list[str]` | `flags:string_array`, `flags:string[]`, `flags` | value split on single spaces; `[]` when absent, `['']` for an empty cell |
-| `line_number -> int \| None` | `lineno:int`, `lineno` | `int` when `str.isdecimal` accepts the text, so that `"12"` gives `12` and `"²"`, `"-1"` and `""` give `None` |
+| `line_number -> int \| None` | `lineno:int`, `lineno` | `int` for one or more ASCII decimal digits, so that `"12"` gives `12` and `"٣"`, `"²"`, `"-1"` and `""` give `None` |
 | `child_index -> int \| None` | `childnum:int`, `childnum` | the [child index](glossary-graph.md#child-index), same conversion |
 | `func_id -> int \| None` | `funcid:int`, `funcid` | same conversion |
 | `class_name -> str \| None` | `classname` | value |
@@ -86,7 +86,7 @@ Methods:
 
 | Accessor | Behavior (keys tried) | Output |
 |----------|-----------------------|--------|
-| `start -> int \| None` | `start`, `start:START_ID` | `int` when `str.isdecimal` accepts the text; else `source_id` as an `int` when `str.isdecimal` accepts that; else `None` |
+| `start -> int \| None` | `start`, `start:START_ID` | Try the property text, then `source_id`. Return the first that consists of one or more ASCII decimal digits as an `int`, or `None` if neither qualifies. |
 | `end -> int \| None` | `end`, `end:END_ID` | same, with `target_id` |
 | `type -> str \| None` | `type`, `type:TYPE` | value |
 | `variable -> str \| None` | `var` | value |
@@ -97,7 +97,7 @@ Methods:
   - **Behavior:** runs the phpjoern CSV reader of `src/cpg2py/_phpjoern_csv.py`, which `load_storage` also runs for a folder of format `PHPJOERN_CSV`, and wraps its storage. `load_cpg_graph` and `save_tsv` take the node file and the edge file as two paths, under any file names; `load_storage` takes one folder and reads its files `nodes.csv` and `rels.csv`. The reader reads the node CSV file, then the edge CSV file, into a new `Storage` under [model.md](model.md) Cross-Structure Contracts. The source, target and edge type columns, `start`, `end` and `type` or their `:str` forms, and the edge key column `key:int` follow that contract. After it has read a file, the reader logs at most one record of level `WARNING` for that file to the `cpg2py` logger, and none for a file without such rows. The record of the node file is `<path>: rows that repeat a node identifier: <count> (first: '<node identifier>')`. The record of the edge file holds, joined by `; `, each of the two parts whose count is above 0: `rows that repeat an edge: <count> (first: <edge identifier>)` and `nodes created for a source or target without a node row: <count> (first: '<node identifier>')`. A file that raises `FormatError` logs no record.
   - **Input:** `nodes`, the node file; `edges`, the edge file.
   - **Output:** the `CpgGraph` over the new storage.
-  - **Errors:** `OSError` when a file cannot be read. `FormatError` ([design-formats.md](design-formats.md)), which names the file and the row, when a file is not UTF-8 text or the CSV parser refuses it; when a file has no header row, the node file names neither `id:int` nor `id`, or the edge file lacks the source, target or edge type column in both of its forms; when a row holds fewer or more cells than its header row; and when a non-empty `key:int` cell holds anything but decimal digits.
+  - **Errors:** `OSError` when a file cannot be read. `FormatError` ([design-formats.md](design-formats.md)), which names the file and the row, when a file is not UTF-8 text or the CSV parser refuses it; when a file has no header row, the node file names neither `id:int` nor `id`, or the edge file lacks the source, target or edge type column in both of its forms; when a row holds fewer or more cells than its header row; and when a non-empty `key:int` cell holds anything but ASCII decimal digits.
 - **`save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None`** (`cpg2py`) — Responsibility: writes a storage as a [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) that `load_cpg_graph` reads back.
   - **Behavior:** first checks every node and edge and collects the header of each file, then writes the node file and the edge file under [model.md](model.md) Cross-Structure Contracts "Storage → phpjoern CSV pair", with the nodes in `Storage.nodes` order and the edges in `Storage.edges` order. A cell holds a `str` value as is, the `str()` text of an `int`, `float` or `bool` value, the `json.dumps` text of any other value, and nothing for `None`. Each pass reads every node and edge once.
   - **Input:** `storage`, the graph, which `save_tsv` leaves unchanged; `nodes`, the node file; `edges`, the edge file. Existing files are replaced.
