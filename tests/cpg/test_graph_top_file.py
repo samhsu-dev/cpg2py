@@ -25,6 +25,9 @@ test_cpg_graph_top_file_node_removed_node_raises_node_not_found:
 test_cpg_graph_top_file_node_follows_storage_change:
     A call after a storage change gives the result of the changed
     storage.
+test_cpg_graph_top_file_node_of_another_storage_raises_value_error:
+    A node querier of another storage raises ValueError, also when it
+    is a file node and when both storages hold its node identifier.
 """
 
 from __future__ import annotations
@@ -183,3 +186,26 @@ def test_cpg_graph_top_file_node_follows_storage_change(
     storage.set_node_properties("new", {"type": "File"})
 
     assert graph.top_file_node(leaf).node_id == "new"
+
+
+@pytest.mark.parametrize(
+    "held_by_both",
+    [
+        False,  # only the other storage holds the node identifier
+        True,  # both storages hold the node identifier
+    ],
+)
+def test_cpg_graph_top_file_node_of_another_storage_raises_value_error(
+    graph: CpgGraph, storage: Storage, held_by_both: bool
+) -> None:
+    other = Storage()
+    other.add_node("f")
+    other.set_node_properties("f", {"type": "File"})
+    if held_by_both:
+        storage.add_node("f")
+        storage.set_node_properties("f", {"type": "File"})
+
+    with pytest.raises(ValueError) as excinfo:
+        graph.top_file_node(CpgGraph(other).node("f"))
+
+    assert excinfo.value.args[0] == "node 'f' is a node querier of another storage"

@@ -77,6 +77,7 @@ Methods:
 
 - **Responsibility**: reads and writes the properties of one node.
 - **State**: the storage; the node identifier.
+- **Storage test**: a node querier is a querier of the storage object it was created with, compared by identity; two storages with equal content are two storages. The non-public method `_reads(storage: Storage) -> bool` gives that comparison. `CpgGraph.top_file_node` and `JoernGraph.add_call_edge` raise `ValueError` for a node querier of another storage than their own. Every other method of a graph querier that takes a node querier reads only its node identifier and looks that identifier up in its own storage.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 
 Methods:

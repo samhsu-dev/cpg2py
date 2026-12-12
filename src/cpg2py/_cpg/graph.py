@@ -82,9 +82,11 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
             Top file node
 
         Raises:
+            ValueError: If node is a node querier of another storage
             NodeNotFoundError: If node is not in the storage
             TopFileNotFoundError: If the search reaches no top file node
         """
+        self._check_storage(node, "node")
         visited: set[str] = set()
         stack = [node]
         while stack:

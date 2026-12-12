@@ -68,6 +68,21 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         """
         return self.__storage
 
+    def _check_storage(self, node: NodeQuerier, name: str) -> None:
+        """Refuse a node querier of another storage.
+
+        Args:
+            node: Node querier a caller passed.
+            name: Name of the parameter, for the message.
+
+        Raises:
+            ValueError: If node was not created over this storage.
+        """
+        if not node._reads(self.__storage):
+            raise ValueError(
+                f"{name} '{node.node_id}' is a node querier of another storage"
+            )
+
     @abc.abstractmethod
     def node(self, node_id: str) -> _GenericNode:
         """Return a node by its identifier.

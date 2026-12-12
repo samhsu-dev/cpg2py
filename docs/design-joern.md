@@ -47,18 +47,18 @@ Methods:
   - **Input:** none.
   - **Output:** the nodes of label `METHOD` in storage order.
 - **`callees(call: JoernNode) -> Iterable[JoernNode]`**
-  - **Behavior:** `successors` over edges of edge type `CALL`.
+  - **Behavior:** follows the outgoing edges of `call` of edge type `CALL` and yields the target of each, lazily; a target that several parallel `CALL` edges reach is yielded once, at its first edge. The node label of a target is not tested.
   - **Input:** `call`, the call site.
-  - **Output:** the `METHOD` nodes the call site may invoke.
+  - **Output:** the nodes the call site may invoke, each once, in the storage order of the first `CALL` edge to each; in a graph Joern wrote they are `METHOD` nodes.
 - **`callers(method: JoernNode) -> Iterable[JoernNode]`**
-  - **Behavior:** `predecessors` over edges of edge type `CALL`.
+  - **Behavior:** the same over the incoming edges of `method` and their sources.
   - **Input:** `method`, the method.
-  - **Output:** the `CALL` nodes that may invoke the method.
+  - **Output:** the nodes that may invoke the method, each once, in the storage order of the first `CALL` edge from each; in a graph Joern wrote they are `CALL` nodes.
 - **`add_call_edge(call: JoernNode, method: JoernNode) -> JoernEdge`**
-  - **Behavior:** adds the edge `(call, method, "CALL", 0)` unless an edge with that source, target and edge type exists, in which case it adds nothing.
-  - **Input:** `call`, a node of label `CALL`; `method`, a node of label `METHOD`.
-  - **Output:** the `CALL` edge between them.
-  - **Errors:** `ValueError` when `call` is not labelled `CALL` or `method` is not labelled `METHOD`.
+  - **Behavior:** adds the edge `(call, method, "CALL", 0)` unless an edge with that source, target and edge type exists under any edge key, in which case it adds nothing.
+  - **Input:** `call`, a node of label `CALL`; `method`, a node of label `METHOD`; both node queriers of the storage of this graph querier.
+  - **Output:** the added edge; when nothing was added, the existing `CALL` edge from `call` to `method` with the smallest edge key.
+  - **Errors:** `ValueError` when `call` or `method` is a node querier of another storage (the storage test of [design-querier.md](design-querier.md)), tested first; `ValueError` when `call` is not labelled `CALL` or `method` is not labelled `METHOD`. The storage stays unchanged.
 - **`save(path: Path | str) -> dict[str, str]`**
   - **Behavior:** `save_flatgraph(self.storage, path, schema=self.schema)`: the file is checked and written with the schema the graph querier holds.
   - **Output:** the map of changed node identifiers.
@@ -100,7 +100,7 @@ Methods:
 ## Exception / Error Types
 
 - `NodeNotFoundError`, `EdgeNotFoundError` — a node identifier or an edge identifier names no element of the storage ([design-querier.md](design-querier.md)).
-- `ValueError` — `add_call_edge` is given a `call` not labelled `CALL` or a `method` not labelled `METHOD`.
+- `ValueError` — `add_call_edge` is given a node querier of another storage, a `call` not labelled `CALL` or a `method` not labelled `METHOD`.
 - The errors of `save_flatgraph` and `load_storage` pass through `JoernGraph.save` and `load_joern_graph` unchanged ([design-formats.md](design-formats.md) Exception / Error Types).
 
 ## Caller Examples

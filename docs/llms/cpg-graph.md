@@ -30,7 +30,7 @@ Constructors and writer:
 - **`nodes(where: Callable[[CpgNode], bool] = ...) -> Iterable[CpgNode]`** — Yields every node the condition accepts.
 - **`first_node(where: Callable[[CpgNode], bool] = ...) -> CpgNode | None`** — Returns the first node the condition accepts, or `None`.
 - **`edges(where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgEdge]`** — Yields every edge the condition accepts.
-- **`top_file_node(node: CpgNode) -> CpgNode`** — Returns the file node that contains the node, searched in the storage at each call. Raises `NodeNotFoundError` when `node` is not in the storage and `TopFileNotFoundError` when no file node is reachable.
+- **`top_file_node(node: CpgNode) -> CpgNode`** — Returns the file node that contains the node, searched in the storage at each call. Raises `ValueError` when `node` is a node of another storage than `graph.storage`, `NodeNotFoundError` when `node` is not in the storage and `TopFileNotFoundError` when no file node is reachable.
 
 `CpgGraph` traversal:
 

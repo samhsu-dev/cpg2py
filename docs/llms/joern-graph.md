@@ -35,9 +35,9 @@ Constructors and writer:
 - **`nodes_by_label(label: str) -> Iterable[JoernNode]`** — Yields the nodes of the node label in storage order.
 - **`calls() -> Iterable[JoernNode]`** — Yields the `CALL` nodes.
 - **`methods() -> Iterable[JoernNode]`** — Yields the `METHOD` nodes.
-- **`callees(call: JoernNode) -> Iterable[JoernNode]`** — Yields the `METHOD` nodes the call site may invoke, over `CALL` edges.
-- **`callers(method: JoernNode) -> Iterable[JoernNode]`** — Yields the `CALL` nodes that may invoke the method.
-- **`add_call_edge(call: JoernNode, method: JoernNode) -> JoernEdge`** — Adds the edge `(call, method, "CALL", 0)` and returns it; returns the existing `CALL` edge between them and adds nothing when one exists. Raises `ValueError` when `call` is not labelled `CALL` or `method` is not labelled `METHOD`.
+- **`callees(call: JoernNode) -> Iterable[JoernNode]`** — Yields the target of each outgoing `CALL` edge of the call site, each node once: the `METHOD` nodes it may invoke.
+- **`callers(method: JoernNode) -> Iterable[JoernNode]`** — Yields the source of each incoming `CALL` edge of the method, each node once: the `CALL` nodes that may invoke it.
+- **`add_call_edge(call: JoernNode, method: JoernNode) -> JoernEdge`** — Adds the edge `(call, method, "CALL", 0)` and returns it; when `CALL` edges between them exist, adds nothing and returns the one with the smallest edge key. Raises `ValueError` when `call` or `method` is a node of another storage than `graph.storage`, when `call` is not labelled `CALL` or when `method` is not labelled `METHOD`.
 - **`save(path: Path | str) -> dict[str, str]`** — Writes the storage with `save_flatgraph(self.storage, path, schema=self.schema)` and returns its map. Raises what `save_flatgraph` raises.
 
 `JoernNode` accessors (each `None` when the property is absent): `label` (property `label`), `name` (`NAME`), `full_name` (`FULL_NAME`), `method_full_name` (`METHOD_FULL_NAME`), `signature` (`SIGNATURE`), `code` (`CODE`), `filename` (`FILENAME`), `line_number` (`LINE_NUMBER`, `int`); plus `node_id`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(name, value)`, `set_properties(properties)`.

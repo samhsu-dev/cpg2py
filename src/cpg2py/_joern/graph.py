@@ -22,6 +22,22 @@ def _is_call_edge(edge: JoernEdge) -> bool:
     return edge.edge_type == _CALL
 
 
+def _each_once(nodes: Iterable[JoernNode]) -> Iterable[JoernNode]:
+    # Yields each node at its first occurrence, lazily.
+    seen: set[str] = set()
+    for node in nodes:
+        if node.node_id not in seen:
+            seen.add(node.node_id)
+            yield node
+
+
+def _check_label(node: JoernNode, label: str) -> None:
+    if node.label != label:
+        raise ValueError(
+            f"node '{node.node_id}' has label {node.label!r}, not '{label}'"
+        )
+
+
 class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
     """Graph querier over a CPG read from a Joern graph file format.
 
@@ -75,12 +91,14 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
         return self.nodes_by_label(_METHOD)
 
     def callees(self, call: JoernNode) -> Iterable[JoernNode]:
-        """Return the METHOD nodes the call site may invoke."""
-        return self.successors(call, _is_call_edge)
+        """Return the nodes the call site may invoke, the targets of
+        its CALL edges, each once."""
+        return _each_once(self.successors(call, _is_call_edge))
 
     def callers(self, method: JoernNode) -> Iterable[JoernNode]:
-        """Return the CALL nodes that may invoke the method."""
-        return self.predecessors(method, _is_call_edge)
+        """Return the nodes that may invoke the method, the sources of
+        its CALL edges, each once."""
+        return _each_once(self.predecessors(method, _is_call_edge))
 
     def add_call_edge(self, call: JoernNode, method: JoernNode) -> JoernEdge:
         """Add the CALL edge from a call site to a method.
@@ -89,26 +107,28 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
         method exists under any edge key; then it adds nothing.
 
         Returns:
-            The CALL edge between them.
+            The added edge, or the existing CALL edge between them with
+            the smallest edge key.
 
         Raises:
-            ValueError: If call is not labelled CALL or method is not
+            ValueError: If call or method is a node querier of another
+                storage, call is not labelled CALL or method is not
                 labelled METHOD.
         """
-        if call.label != _CALL:
-            raise ValueError(
-                f"node '{call.node_id}' has label {call.label!r}, not '{_CALL}'"
-            )
-        if method.label != _METHOD:
-            raise ValueError(
-                f"node '{method.node_id}' has label {method.label!r}, not '{_METHOD}'"
-            )
+        self._check_storage(call, "call")
+        self._check_storage(method, "method")
+        _check_label(call, _CALL)
+        _check_label(method, _METHOD)
+        source, target = call.node_id, method.node_id
         # Bounded by the outgoing edges of one call site.
-        for src, dst, etype, key in self.storage.out_edges(call.node_id):
-            if dst == method.node_id and etype == _CALL:
-                return self.edge(src, dst, etype, key)
-        added = self.storage.add_edge(call.node_id, method.node_id, _CALL, key=0)
-        return self.edge(*added)
+        keys = [
+            key
+            for _, dst, etype, key in self.storage.out_edges(source)
+            if dst == target and etype == _CALL
+        ]
+        if keys:
+            return self.edge(source, target, _CALL, min(keys))
+        return self.edge(*self.storage.add_edge(source, target, _CALL, key=0))
 
     def save(self, path: Path | str) -> dict[str, str]:
         """Write the storage as a flatgraph file that Joern 4 loads,

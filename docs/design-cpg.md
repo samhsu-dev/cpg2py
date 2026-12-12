@@ -7,7 +7,7 @@ The [graph querier](glossary-graph.md#graph-querier) for a [code property graph 
 - **Classes**: `CpgGraph`, `CpgNode`, `CpgEdge`
 - **Relationships**: `CpgGraph` extends `GraphQuerier[CpgNode, CpgEdge]`; `CpgNode` extends `NodeQuerier`; `CpgEdge` extends `EdgeQuerier`; `load_cpg_graph` creates a `Storage` and returns a `CpgGraph` over it; `save_tsv` writes a `Storage` in the layout `load_cpg_graph` reads.
 - **Abstract**: none
-- **Exceptions**: `TopFileNotFoundError` extends `CpgError`, raised by `CpgGraph.top_file_node`; `load_cpg_graph` raises `FormatError` ([design-formats.md](design-formats.md)); `CpgGraph` raises `NodeNotFoundError` and `EdgeNotFoundError` (defined in [design-querier.md](design-querier.md)).
+- **Exceptions**: `TopFileNotFoundError` extends `CpgError`, raised by `CpgGraph.top_file_node`, which also raises `ValueError`; `load_cpg_graph` raises `FormatError` ([design-formats.md](design-formats.md)); `CpgGraph` raises `NodeNotFoundError` and `EdgeNotFoundError` (defined in [design-querier.md](design-querier.md)).
 - **Dependency roles**: Orchestrator: `CpgGraph`. Data views: `CpgNode`, `CpgEdge`. Helpers: `load_cpg_graph`, `save_tsv`, `get_logger`, `set_log_level`.
 
 ## Class / Type Specifications
@@ -55,9 +55,9 @@ Methods:
   - **Output:** the nodes the value flows from.
 - **`top_file_node(node: CpgNode) -> CpgNode`**
   - **Behavior:** finds the [top file node](glossary-graph.md#top-file-node) of `node` by a depth-first search that reads the storage at each call and keeps no result between calls, so a call after a storage change gives the result of the changed storage. A node is the result when its `type` is `File` or its `flags` contain `TOPLEVEL_FILE`; otherwise the search continues with its predecessors over the edges of edge type `PARENT_OF`, `ENTRY` or `EXIT`, in the [storage order](glossary-graph.md#storage-order) of its incoming edges, and returns the first result. It visits each node once, so it ends on a cycle. It logs the failure at level `ERROR`.
-  - **Input:** `node`, the node to start from.
+  - **Input:** `node`, the node to start from, a node querier of the storage of this graph querier.
   - **Output:** the top file node.
-  - **Errors:** `NodeNotFoundError` when `node` is not in the storage; `TopFileNotFoundError` when the search reaches no top file node.
+  - **Errors:** `ValueError` when `node` is a node querier of another storage (the storage test of [design-querier.md](design-querier.md)), tested before the search; `NodeNotFoundError` when `node` is not in the storage; `TopFileNotFoundError` when the search reaches no top file node.
 
 ### CpgNode
 
