@@ -70,7 +70,7 @@ except SchemaError as error:
 ## Gotchas
 
 - A node read from a Joern graph file format has the identifier `str(kind << 32 | seq)` and its node label in the property `label`.
-- `JoernGraph` follows edges by edge type; the edges carry no `type` property, so `CpgGraph.children` and `flows_to` find none on a Joern storage.
+- `CpgGraph.children` and `flows_to` follow the edge types `PARENT_OF` and `FLOWS_TO`, which no Joern graph file format holds, so they find no node on a Joern storage; use `JoernGraph` there.
 - `save_flatgraph` gives each added node, and each node whose identifier is not a position of its node label, a new identifier; translate stored identifiers through the returned map.
 - `save_flatgraph` checks node labels, property keys, value types and edge properties against the schema; `SchemaError.problems` lists at most 20 problems.
 - An added node lacking a required property is written with the schema default.

@@ -16,6 +16,9 @@ test_load_cpg_graph_missing_file_raises_os_error:
 test_load_cpg_graph_typed_edge_columns_reads_endpoints:
     start, end and type name the edge, each by its plain header or
     else by its :str header; with both, the plain header wins.
+test_load_cpg_graph_typed_edge_columns_relations_follow_the_edge:
+    children follows the PARENT_OF edge of each such file, the one
+    whose type comes from type:str included.
 test_load_storage_phpjoern_csv_matches_load_cpg_graph:
     A folder with nodes.csv and rels.csv, detected or named
     "phpjoern-csv", loads as load_cpg_graph loads the pair.
@@ -189,6 +192,24 @@ def test_load_cpg_graph_typed_edge_columns_reads_endpoints(
     graph = _load(directory)
 
     assert _edge_ids(graph.storage) == expected_json(directory)["edges"]
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "plain_headers",  # type column: the edge also has the property
+        "str_headers",  # type:str column only: no "type" property
+    ],
+)
+def test_load_cpg_graph_typed_edge_columns_relations_follow_the_edge(
+    data_dir: Path, case_dir: _CaseDir, case: str
+) -> None:
+    graph = _load(case_dir(data_dir, "load_cpg_graph_typed_edge_columns", case))
+
+    children = [node.node_id for node in graph.children(graph.node("1"))]
+
+    assert children == ["2"]
+    assert [node.node_id for node in graph.parents(graph.node("2"))] == ["1"]
 
 
 # load_storage: CSV pair

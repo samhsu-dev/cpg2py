@@ -23,7 +23,7 @@ _TOP_FILE_FLAG = "TOPLEVEL_FILE"
 
 
 def _leads_to_top_file(edge: CpgEdge) -> bool:
-    return edge.type in _TOP_FILE_EDGE_TYPES
+    return edge.edge_type in _TOP_FILE_EDGE_TYPES
 
 
 class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
@@ -112,7 +112,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of child nodes
         """
-        return self.successors(node, lambda e: where(e) and e.type == _PARENT_OF)
+        return self.successors(node, lambda e: e.edge_type == _PARENT_OF and where(e))
 
     def parents(
         self, node: CpgNode, where: EdgeCondition = always_true
@@ -126,7 +126,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of parent nodes
         """
-        return self.predecessors(node, lambda e: where(e) and e.type == _PARENT_OF)
+        return self.predecessors(node, lambda e: e.edge_type == _PARENT_OF and where(e))
 
     def flows_to(
         self, node: CpgNode, where: EdgeCondition = always_true
@@ -140,7 +140,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of flow successor nodes
         """
-        return self.successors(node, lambda e: where(e) and e.type == _FLOWS_TO)
+        return self.successors(node, lambda e: e.edge_type == _FLOWS_TO and where(e))
 
     def flows_from(
         self, node: CpgNode, where: EdgeCondition = always_true
@@ -154,4 +154,4 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of flow predecessor nodes
         """
-        return self.predecessors(node, lambda e: where(e) and e.type == _FLOWS_TO)
+        return self.predecessors(node, lambda e: e.edge_type == _FLOWS_TO and where(e))

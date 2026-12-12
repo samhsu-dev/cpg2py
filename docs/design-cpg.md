@@ -18,7 +18,7 @@ The [graph querier](glossary-graph.md#graph-querier) for a [code property graph 
 - **State**: the storage.
 - **Class attributes**: `EdgeCondition = Callable[[CpgEdge], bool]`, the [edge condition](glossary-graph.md#edge-condition) type of its methods.
 - **Inherited**: `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors` of `GraphQuerier` ([design-querier.md](design-querier.md)), which return `CpgNode` and `CpgEdge`.
-- **Edge type test**: `children`, `parents`, `flows_to`, `flows_from` and `top_file_node` filter on `CpgEdge.type`, the edge's `type` property, not on `edge_type`. An edge without a `type` or `type:TYPE` property is never followed by them; `load_cpg_graph` sets the property from the `type` column.
+- **Edge type test**: `children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow an edge by its [edge type](glossary-graph.md#edge-type), `edge_type` of the edge identifier, whatever its properties hold; an edge added through `Storage.add_edge` alone is followed. `load_cpg_graph` takes the edge type from the `type` column, or from `type:str` when the header row lacks `type`. `CpgEdge.type` reads the `type` property and takes no part in the test. The four relation methods ask `where` only about edges of their edge type.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 
 Methods:
@@ -38,7 +38,7 @@ Methods:
   - **Output:** the `CpgEdge`.
   - **Errors:** `EdgeNotFoundError` when the edge is absent; `ValueError` when the edge key check of [design-storage.md](design-storage.md) refuses `key`.
 - **`children(node: CpgNode, where: EdgeCondition = ...) -> Iterable[CpgNode]`**
-  - **Behavior:** `successors` over edges with `CpgEdge.type == "PARENT_OF"` that `where` accepts.
+  - **Behavior:** `successors` over the edges of edge type `PARENT_OF` that `where` accepts.
   - **Input:** `node`, the parent node; `where`, an additional edge condition.
   - **Output:** the child nodes.
 - **`parents(node: CpgNode, where: EdgeCondition = ...) -> Iterable[CpgNode]`**
@@ -46,7 +46,7 @@ Methods:
   - **Input:** `node`, the child node; `where`, an additional edge condition.
   - **Output:** the parent nodes.
 - **`flows_to(node: CpgNode, where: EdgeCondition = ...) -> Iterable[CpgNode]`**
-  - **Behavior:** `successors` over edges with `CpgEdge.type == "FLOWS_TO"` that `where` accepts.
+  - **Behavior:** `successors` over the edges of edge type `FLOWS_TO` that `where` accepts.
   - **Input:** `node`, the node a value flows from; `where`, an additional edge condition.
   - **Output:** the nodes the value flows to.
 - **`flows_from(node: CpgNode, where: EdgeCondition = ...) -> Iterable[CpgNode]`**
@@ -54,7 +54,7 @@ Methods:
   - **Input:** `node`, the node a value flows to; `where`, an additional edge condition.
   - **Output:** the nodes the value flows from.
 - **`top_file_node(node: CpgNode) -> CpgNode`**
-  - **Behavior:** finds the [top file node](glossary-graph.md#top-file-node) of `node` by a depth-first search that reads the storage at each call and keeps no result between calls, so a call after a storage change gives the result of the changed storage. A node is the result when its `type` is `File` or its `flags` contain `TOPLEVEL_FILE`; otherwise the search continues with its predecessors over edges with `CpgEdge.type` in `PARENT_OF`, `ENTRY`, `EXIT`, in the [storage order](glossary-graph.md#storage-order) of its incoming edges, and returns the first result. It visits each node once, so it ends on a cycle. It logs the failure at level `ERROR`.
+  - **Behavior:** finds the [top file node](glossary-graph.md#top-file-node) of `node` by a depth-first search that reads the storage at each call and keeps no result between calls, so a call after a storage change gives the result of the changed storage. A node is the result when its `type` is `File` or its `flags` contain `TOPLEVEL_FILE`; otherwise the search continues with its predecessors over the edges of edge type `PARENT_OF`, `ENTRY` or `EXIT`, in the [storage order](glossary-graph.md#storage-order) of its incoming edges, and returns the first result. It visits each node once, so it ends on a cycle. It logs the failure at level `ERROR`.
   - **Input:** `node`, the node to start from.
   - **Output:** the top file node.
   - **Errors:** `NodeNotFoundError` when `node` is not in the storage; `TopFileNotFoundError` when the search reaches no top file node.
@@ -136,5 +136,4 @@ except NodeNotFoundError as error:
 
 ## Open Gaps
 
-- Should the traversals of `CpgGraph` and `CpgEdge.type` fall back to `edge_type` when an edge has no `type` property? Edges built through `Storage.add_edge` alone are never followed.
 - What does `save_tsv` do with an `int` property value or an edge key of more decimal digits than `sys.get_int_max_str_digits()`, 4300 by default? It takes the cell text from `str()`, which refuses such an `int`, so `save_tsv` raises `ValueError` before a file is opened, where `save_json` raises `TypeError` for the same storage; no sentence states the result.

@@ -71,7 +71,7 @@ Every row holds as many cells as the header row, and a line without any characte
 - `CpgNode.flags` returns `[]` for a missing column and `['']` for an empty cell.
 - `CpgNode.line_number` and the other `int` accessors return `None` for a text that `str.isdecimal` rejects, such as `"²"`, `"-1"` or `""`.
 - `CpgEdge.start` and `CpgEdge.end` return `None` when `str.isdecimal` rejects both the `start` or `end` property and the source or target node identifier.
-- `CpgEdge.type` reads the `type` property; `CpgEdge.edge_type` reads the edge identifier.
+- `CpgEdge.type` reads the `type` property; `CpgEdge.edge_type` reads the edge identifier, and `children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow edges by `edge_type` alone.
 - A second CSV row with an existing node identifier or edge overwrites the properties of the same keys.
 - The traversal methods return generators; wrap them in `list()` to iterate twice.
 - After `save_tsv` and `load_cpg_graph`, every property value is a `str`; a property that a node or edge lacked becomes `""` when another node or edge of its file holds it; each node gains `id:int` and each edge `start`, `end` and `type`.

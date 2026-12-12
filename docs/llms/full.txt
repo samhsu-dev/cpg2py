@@ -18,8 +18,7 @@
 - Catch `SchemaError` around `save_flatgraph` and `JoernGraph.save`; its `problems` list names each node or edge Joern would reject.
 - Use the map `save_flatgraph` returns to translate node identifiers that changed when nodes were added.
 - Catch `NodeNotFoundError` around `CpgGraph.node`, `EdgeNotFoundError` around `CpgGraph.edge` and `TopFileNotFoundError` around `CpgGraph.top_file_node`.
-- Compare `CpgEdge.type` or `CpgEdge.edge_type` with the strings `"PARENT_OF"`, `"FLOWS_TO"`, `"ENTRY"` and `"EXIT"`.
-- Set the `type` edge property to the edge type when building edges with `Storage.add_edge`; `CpgGraph.children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow only edges with that property.
+- Compare `CpgEdge.edge_type` with the strings `"PARENT_OF"`, `"FLOWS_TO"`, `"ENTRY"` and `"EXIT"`; `CpgGraph.children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow edges by that edge type.
 - Pass a node querier, such as `graph.node("3")`, to the traversal methods and to `top_file_node`.
 - Pass `where=` to a traversal method for a condition.
 - Pass `max_depth=` to `descendants` and `ancestors` for a depth limit.
@@ -109,7 +108,7 @@ Every row holds as many cells as the header row, and a line without any characte
 - `CpgNode.flags` returns `[]` for a missing column and `['']` for an empty cell.
 - `CpgNode.line_number` and the other `int` accessors return `None` for a text that `str.isdecimal` rejects, such as `"²"`, `"-1"` or `""`.
 - `CpgEdge.start` and `CpgEdge.end` return `None` when `str.isdecimal` rejects both the `start` or `end` property and the source or target node identifier.
-- `CpgEdge.type` reads the `type` property; `CpgEdge.edge_type` reads the edge identifier.
+- `CpgEdge.type` reads the `type` property; `CpgEdge.edge_type` reads the edge identifier, and `children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow edges by `edge_type` alone.
 - A second CSV row with an existing node identifier or edge overwrites the properties of the same keys.
 - The traversal methods return generators; wrap them in `list()` to iterate twice.
 - After `save_tsv` and `load_cpg_graph`, every property value is a `str`; a property that a node or edge lacked becomes `""` when another node or edge of its file holds it; each node gains `id:int` and each edge `start`, `end` and `type`.
@@ -282,7 +281,7 @@ except SchemaError as error:
 ## Gotchas
 
 - A node read from a Joern graph file format has the identifier `str(kind << 32 | seq)` and its node label in the property `label`.
-- `JoernGraph` follows edges by edge type; the edges carry no `type` property, so `CpgGraph.children` and `flows_to` find none on a Joern storage.
+- `CpgGraph.children` and `flows_to` follow the edge types `PARENT_OF` and `FLOWS_TO`, which no Joern graph file format holds, so they find no node on a Joern storage; use `JoernGraph` there.
 - `save_flatgraph` gives each added node, and each node whose identifier is not a position of its node label, a new identifier; translate stored identifiers through the returned map.
 - `save_flatgraph` checks node labels, property keys, value types and edge properties against the schema; `SchemaError.problems` lists at most 20 problems.
 - An added node lacking a required property is written with the schema default.
