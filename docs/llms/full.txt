@@ -19,7 +19,7 @@
 - Use the map `save_flatgraph` returns to translate node identifiers that changed when nodes were added.
 - Catch `NodeNotFoundError` around `CpgGraph.node`, `EdgeNotFoundError` around `CpgGraph.edge` and `TopFileNotFoundError` around `CpgGraph.top_file_node`.
 - Compare `CpgEdge.edge_type` with the strings `"PARENT_OF"`, `"FLOWS_TO"`, `"ENTRY"` and `"EXIT"`; `CpgGraph.children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow edges by that edge type.
-- Pass a node querier, such as `graph.node("3")`, to the traversal methods and to `top_file_node`.
+- Pass node queriers from the graph's own storage to traversals, `top_file_node` and `add_call_edge`.
 - Pass `where=` to a traversal method for a condition.
 - Pass `max_depth=` to `descendants` and `ancestors` for a depth limit.
 
@@ -60,7 +60,7 @@ Constructors and writer:
 - **`get_logger(name: str | None = None) -> logging.Logger`** — Returns the logger `cpg2py`, or its child logger `cpg2py.<name>`. The package attaches only a `logging.NullHandler` to it and sets no level.
 - **`set_log_level(level: int) -> None`** — Sets the level of the logger `cpg2py` and leaves its handlers unchanged.
 - **`CpgGraph(storage: Storage)`** — Wraps an existing `Storage`.
-- **`save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None`** — Writes the storage as a node file and an edge file that `load_cpg_graph` reads back with the same nodes, edges and edge keys. Raises `ValueError` when a node property `id:int` or an edge property `start`, `end`, `type` or `key:int` differs from the identifier part its column holds, `TypeError` when a property value is not JSON-serializable, both before either file is opened, and `OSError` when a file cannot be written.
+- **`save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None`** — Writes the storage as a node file and an edge file that `load_cpg_graph` reads back with the same nodes, edges and edge keys. Raises `ValueError` when a node identifier is empty or a node property `id:int` or an edge property `start`, `end`, `type` or `key:int` differs from the identifier part its column holds, `TypeError` when a property value is not JSON-serializable, both before either file is opened, and `OSError` when a file cannot be written.
 
 `CpgGraph` lookup:
 
@@ -98,18 +98,19 @@ print([e.variable for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x'
 
 | Input | Format |
 |-------|--------|
-| node file | UTF-8, tab-separated, header row; node identifier column `id:int` or `id`; every column becomes a node property |
-| edge file | UTF-8, tab-separated, header row; columns `start`, `end`, `type`, or `start:str`, `end:str`, `type:str`; optional `key:int`, the edge key (empty or absent: `0`); every other column becomes an edge property |
+| node file | UTF-8, tab-separated, header row; node identifier column `id:int`, or `id` if `id:int` is absent; every column becomes a node property |
+| edge file | UTF-8, tab-separated, header row; columns `start`, `end`, `type`, or `start:str`, `end:str`, `type:str` (each plain name takes precedence over its `:str` form); optional `key:int`, the edge key (empty or absent: `0`); every other column becomes an edge property |
 
-Every row holds as many cells as the header row, and a line without any character is no row. A file breaks the layout when it is not UTF-8 text, has no header row, lacks the node identifier column or one of the three edge columns in both forms, holds a row with fewer or more cells than its header row, or holds a non-empty `key:int` cell that is not decimal digits.
+Every row holds as many cells as the header row, and a line without any character is no row. A file breaks the layout when it is not UTF-8 text, has no header row, lacks the node identifier column or one of the three edge columns in both forms, holds a row with fewer or more cells than its header row, has an empty cell in the selected node identifier, source or target column, or holds a non-empty `key:int` cell that contains a character outside `0`–`9`.
 
 `save_tsv` writes `id:int` first in the node file and `start`, `end`, `type` first in the edge file, followed by `key:int` when an edge has an edge key other than `0` or a property `key:int`. The other property keys follow in the order the nodes or edges first hold them. A `str` value is written as is, an `int`, `float` or `bool` value as its `str()` text, any other value as JSON text, and `None` or an absent property as an empty cell.
 
 ## Gotchas
 
+- All `CpgGraph` traversals raise `ValueError` at the call, before iteration, for a node querier from a different `Storage` object.
 - `CpgNode.flags` returns `[]` for a missing column and `['']` for an empty cell.
-- `CpgNode.line_number` and the other `int` accessors return `None` for a text that `str.isdecimal` rejects, such as `"²"`, `"-1"` or `""`.
-- `CpgEdge.start` and `CpgEdge.end` return `None` when `str.isdecimal` rejects both the `start` or `end` property and the source or target node identifier.
+- `CpgNode.line_number` and the other integer accessors require one or more ASCII decimal digits. They return `None` for `"٣"`, `"²"`, `"-1"` or `""`.
+- `CpgEdge.start` and `CpgEdge.end` try the property text, then the source or target node identifier. They return `None` if neither consists of one or more ASCII decimal digits.
 - `CpgEdge.type` reads the `type` property; `CpgEdge.edge_type` reads the edge identifier, and `children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow edges by `edge_type` alone.
 - A second CSV row with an existing node identifier or edge overwrites the properties of the same keys.
 - `copy.deepcopy(graph)` and a pickle round trip of a `CpgGraph` give a `CpgGraph` over a copy of its storage; a change of the copy leaves the original as it is.
@@ -209,8 +210,10 @@ print([n.node_id for n in graph.descendants(graph.node("1"), max_depth=1)])  # [
 
 ## Gotchas
 
+- `successors`, `predecessors`, `descendants` and `ancestors` raise `ValueError` at the call, before iteration, for a node querier from a different `Storage` object.
+- A traversal method checks its node argument once at the call and reads edges directly from the storage, so overriding one traversal method does not change another.
 - `node` and `edge` overrides return a querier or raise `NodeNotFoundError` / `EdgeNotFoundError`; they never return `None`.
-- Every name of these classes that starts with one underscore belongs to the class, state and methods alike; a subclass must not assign or define one. `GraphQuerier`: the attribute `_storage` and the method `_check_storage`. `NodeQuerier`: the attributes `_storage` and `_node_id` and the method `_reads`. `EdgeQuerier`: the attributes `_storage` and `_edge_id`. `CpgNode` adds the method `_integer` and `JoernGraph` the attribute `_schema`; `CpgGraph`, `CpgEdge`, `JoernNode` and `JoernEdge` add none. The names of `Storage` are listed in [storage.md](storage.md), Gotchas.
+- Every name of these classes that starts with one underscore belongs to the class, state and methods alike; a subclass must not assign or define one. `GraphQuerier`: the attribute `_storage` and the methods `_check_storage`, `_successors` and `_predecessors`. `NodeQuerier`: the attributes `_storage` and `_node_id` and the method `_reads`. `EdgeQuerier`: the attributes `_storage` and `_edge_id`. `CpgNode` adds the method `_integer` and `JoernGraph` the attribute `_schema`; `CpgGraph`, `CpgEdge`, `JoernNode` and `JoernEdge` add none. The names of `Storage` are listed in [storage.md](storage.md), Gotchas.
 - `copy.deepcopy` and a pickle round trip of a graph querier give a graph querier of the same type over a copy of its storage; a `JoernGraph` copy holds a copy of its Joern schema. A change of the copy leaves the original as it is.
 - The inherited methods pass the node identifier, and all four parts of an edge identifier, by position.
 - An exception raised by `node`, by `edge` or by a condition passed as `where` propagates unchanged out of `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors`, at the iteration step that met it.
@@ -241,7 +244,7 @@ Constructors and writer:
 - **`load_storage(path: Path | str, graph_format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> Storage`** — Reads a graph file or folder into a new storage; detects the graph file format when `graph_format` is `None`. Raises `FormatError`, which is a `ValueError`, when no format matches or the file breaks the layout of its format, the JSON file on [Storage](storage.md) and the phpjoern CSV pair on [CPG graph](cpg-graph.md) included; `ValueError` for a format name no `GraphFormat` has; and `OSError` when the path cannot be read.
 - **`load_joern_graph(path: Path | str, graph_format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> JoernGraph`** — Reads the file with `load_storage` and returns a `JoernGraph` that keeps `schema`. Raises what `load_storage` raises.
 - **`JoernGraph(storage: Storage, *, schema: JoernSchema | None = None)`** — Wraps an existing `Storage`; the property `schema` gives the schema, `JoernSchema.bundled()` when none was passed.
-- **`save_flatgraph(storage: Storage, path: Path | str, *, schema: JoernSchema | None = None) -> dict[str, str]`** — Writes the storage as a flatgraph file that Joern 4 loads, replacing `path`, and returns the map from each changed node identifier to its new one. Raises `SchemaError` before writing when a node or edge breaks the Joern schema, and `OSError` when the file cannot be written.
+- **`save_flatgraph(storage: Storage, path: Path | str, *, schema: JoernSchema | None = None) -> dict[str, str]`** — Writes the storage as a flatgraph file that Joern 4 loads, replacing `path`, and returns the map from each changed node identifier to its new one. Raises `SchemaError` before writing when a node or edge breaks the Joern schema, `ValueError` for invalid integer text in a schema default (including non-ASCII digits), and `OSError` when the file cannot be written.
 - **`GraphFormat`** — Enum of graph file formats: `FLATGRAPH` (`"flatgraph"`), `OVERFLOWDB` (`"overflowdb"`), `NEO4J_CSV` (`"neo4jcsv"`), `GRAPHML` (`"graphml"`), `GRAPHSON` (`"graphson"`), `JSON` (`"json"`), `PHPJOERN_CSV` (`"phpjoern-csv"`).
 - **`JoernSchema.bundled() -> JoernSchema`** — The schema of Joern 4.0.655, the default of `load_storage` and `save_flatgraph`.
 - **`JoernSchema.from_json(path: Path | str) -> JoernSchema`** — Loads another Joern version's schema file. Raises `SchemaError` when the file is malformed.
@@ -288,6 +291,8 @@ except SchemaError as error:
 
 ## Gotchas
 
+- `callees`, `callers` and the inherited traversals raise `ValueError` at the call, before iteration, for a node querier from a different `Storage` object.
+- Use ASCII digits `0`–`9` in decimal text for integer fields in graph files. Other digits raise `FormatError`.
 - A node read from a Joern graph file format has the identifier `str(kind << 32 | seq)` and its node label in the property `label`.
 - `CpgGraph.children` and `flows_to` follow the edge types `PARENT_OF` and `FLOWS_TO`, which no Joern graph file format holds, so they find no node on a Joern storage; use `JoernGraph` there.
 - `copy.deepcopy(graph)` and a pickle round trip of a `JoernGraph` give a `JoernGraph` over a copy of its storage with a copy of its Joern schema; a change of the copy leaves the original as it is.
@@ -316,7 +321,7 @@ print(load_storage("graph.json"))  # Storage(nodes=2, edges=2)
 
 ## API
 
-An edge identifier `EdgeId` is the tuple `(source, target, edge type, edge key)`. The edge key tells parallel edges, the edges with the same source, target and edge type, apart. Every method with a parameter `edge_id` also accepts `(source, target, edge type)`, which names edge key `0`. Every method that returns edge identifiers returns 4-tuples. An edge key is a non-negative integer of any size; a `float` whose value is an integer, a text of decimal digits and any other object with `__index__` are taken as that integer. A boolean, a negative number, a number with a fraction or any other value as an edge key raises `ValueError`, and so does an `edge_id` that is not a tuple of three or four items.
+An edge identifier `EdgeId` is the tuple `(source, target, edge type, edge key)`. The edge key tells parallel edges, the edges with the same source, target and edge type, apart. Every method with a parameter `edge_id` also accepts `(source, target, edge type)`, which names edge key `0`. Every method that returns edge identifiers returns 4-tuples. Give an edge key as a non-negative `int`, a string of one or more ASCII decimal digits of any length, or another object whose `__index__` gives a non-negative integer. A `bool`, any `float` (including `2.0`), any other invalid key or an `edge_id` that is not a tuple of three or four items raises `ValueError`.
 
 Constructors:
 
@@ -373,13 +378,13 @@ JSON file layout read and written by `save_json` and `load_storage`:
  "edges": [{"from": "1", "to": "2", "type": "PARENT_OF", "key": 0, "props": {"type": "PARENT_OF"}}]}
 ```
 
-`load_storage` keeps an edge's `"key"` as the file states it, whatever its size; an edge without one, or with `"key": null`, gets the smallest edge key that no `"key"` of the file with the same source, target and type states and that no earlier such edge took. A JSON file that breaks this layout raises `FormatError`, which is a `ValueError` and names the file and the broken element: text that is not UTF-8 or not JSON, a missing `"nodes"` or `"edges"` key, a value of another JSON type than the layout shows (`null` or an array in place of an object, anything but a string or an integer as `"from"`, `"to"` or `"type"`), an edge without `"from"`, `"to"` or `"type"`, a `"key"` that is not an edge key, or an edge identifier named twice.
+`load_storage` keeps an edge's `"key"` as the file states it, whatever its size; an edge without one, or with `"key": null`, gets the smallest edge key that no `"key"` of the file with the same source, target and type states and that no earlier such edge took. A JSON file that breaks this layout raises `FormatError`, which is a `ValueError` and names the file and the broken element: text that is not UTF-8 or not JSON, a missing `"nodes"` or `"edges"` key, a value of another JSON type than the layout shows (`null` or an array in place of an object, anything but a string or an integer as `"from"`, `"to"` or `"type"`), an edge without `"from"`, `"to"` or `"type"`, an invalid `"key"` (including a number with a fraction or an exponent such as `2.0` or `1e2`), or an edge identifier named twice.
 
 `save_json` adds the top-level key `"incoming"` only when the incoming edges of some node are in an order that `"nodes"` and `"edges"` alone do not give back, such as after reading a flatgraph file. It maps each such node to `[edge type, source]` pairs in incoming order, for example `"incoming": {"2": [["CFG", "3"], ["AST", "1"]]}`; `load_storage` lists those edges first, then the other incoming edges of the node. An `"incoming"` value of another shape, a pair naming an unknown node and a pair naming more edges than the file holds raise `FormatError`.
 
 ## Gotchas
 
-- Every node identifier, edge identifier component and property key is converted to `str`; an edge key given as a text of decimal digits, as a `float` of integer value or as any other object with `__index__` becomes that `int`.
+- Node identifiers, edge types and property keys become `str` values. Edge keys become `int` values.
 - Adding or removing a node or edge while iterating `nodes` or `edges` raises `RuntimeError` on the next item.
 - Adding, replacing or removing a key of a dictionary that `node_properties` or `edge_properties` returns leaves the storage unchanged; use the `set_*` methods.
 - Property values are never copied: a value read from the storage is the object the storage holds, and a value passed to a `set_*` method is held as that object. Changing a list or dictionary value in place changes the storage; copy it first to keep the storage unchanged.

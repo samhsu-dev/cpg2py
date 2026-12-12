@@ -9,8 +9,7 @@ test_cpg_node_accessor_absent_column_returns_none:
 test_cpg_node_int_accessor_converts_decimal_text:
     An integer accessor converts a text of digits to int.
 test_cpg_node_int_accessor_non_decimal_text_returns_none:
-    Text that str.isdecimal rejects gives None, a superscript digit
-    included.
+    An empty text or a character outside 0-9 gives None.
 test_cpg_node_flags_splits_value_at_spaces:
     flags splits the column value at single spaces.
 test_cpg_node_flags_absent_column_returns_empty_list:
@@ -110,12 +109,11 @@ def test_cpg_node_accessor_absent_column_returns_none(
 
 
 @pytest.mark.parametrize(
-    "accessor,column,text,expected",
+    "case",
     [
         ("line_number", "lineno:int", "42", 42),  # first column
         ("line_number", "lineno", "42", 42),  # second column
         ("line_number", "lineno", "0", 0),  # lower boundary
-        ("line_number", "lineno", "١٢", 12),  # Arabic-Indic digits
         ("child_index", "childnum:int", "5", 5),  # first column
         ("child_index", "childnum", "5", 5),  # second column
         ("func_id", "funcid:int", "10", 10),  # first column
@@ -125,13 +123,14 @@ def test_cpg_node_accessor_absent_column_returns_none(
     ],
 )
 def test_cpg_node_int_accessor_converts_decimal_text(
-    make_node: Any, accessor: str, column: str, text: str, expected: int
+    make_node: Any, case: tuple[str, str, str, int]
 ) -> None:
+    accessor, column, text, expected = case
     assert getattr(make_node({column: text}), accessor) == expected
 
 
 @pytest.mark.parametrize(
-    "accessor,column",
+    "field",
     [
         ("line_number", "lineno"),
         ("child_index", "childnum"),
@@ -142,6 +141,7 @@ def test_cpg_node_int_accessor_converts_decimal_text(
 @pytest.mark.parametrize(
     "text",
     [
+        "١٢",  # Arabic-Indic digits
         "invalid",  # letters
         "",  # empty cell
         "-1",  # sign is not a digit
@@ -150,8 +150,9 @@ def test_cpg_node_int_accessor_converts_decimal_text(
     ],
 )
 def test_cpg_node_int_accessor_non_decimal_text_returns_none(
-    make_node: Any, accessor: str, column: str, text: str
+    make_node: Any, field: tuple[str, str], text: str
 ) -> None:
+    accessor, column = field
     assert getattr(make_node({column: text}), accessor) is None
 
 

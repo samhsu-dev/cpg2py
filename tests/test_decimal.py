@@ -2,11 +2,8 @@
 
 test_decimal_int_text_that_is_not_decimal_digits_raises_value_error:
     The empty text and a text with a sign, a space, an underscore, a
-    letter or a superscript digit raise ValueError, at a length below
-    and above the digit limit of Python.
-test_decimal_int_decimal_digits_of_another_script_convert:
-    Decimal digits of another script convert as int converts them,
-    also above the digit limit.
+    letter or a non-ASCII digit raise ValueError below and above the
+    digit limit of Python.
 test_shown_gives_the_repr_or_names_the_type_of_a_long_int:
     shown gives repr of a value; an int above the digit limit, alone
     or inside a list, is named by its type, and a tuple that holds
@@ -35,6 +32,9 @@ _ARABIC_TWO = "٢"
         pytest.param("-12", id="minus"),
         pytest.param(" 12 ", id="spaces"),
         pytest.param("1_2", id="underscore"),
+        pytest.param(_ARABIC_ONE + _ARABIC_TWO, id="arabic-indic"),
+        pytest.param("1３", id="mixed-scripts"),
+        pytest.param(_ARABIC_ONE * 4301, id="long-arabic-indic"),
         # texts that int refuses
         pytest.param("12x", id="letter"),
         pytest.param("²", id="superscript-two"),
@@ -53,20 +53,6 @@ def test_decimal_int_text_that_is_not_decimal_digits_raises_value_error(
         decimal_int(text)
 
     assert excinfo.value.args == (f"not decimal digits: {text[:40]!r}",)
-
-
-@pytest.mark.parametrize(
-    ("text", "ones"),
-    [
-        pytest.param(_ARABIC_ONE + _ARABIC_TWO, "12", id="below-the-limit"),
-        pytest.param(_ARABIC_ONE * 4301, "1" * 4301, id="above-the-limit"),
-    ],
-)
-def test_decimal_int_decimal_digits_of_another_script_convert(
-    text: str, ones: str
-) -> None:
-    assert decimal_int(text) == decimal_int(ones)
-    assert decimal_int(ones) % 10**9 == int(ones[-9:])
 
 
 @pytest.mark.parametrize(

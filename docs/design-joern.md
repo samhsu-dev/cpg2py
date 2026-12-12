@@ -7,7 +7,7 @@ The [Joern graph querier](glossary-formats.md#joern-graph-querier) over a storag
 - **Classes**: `JoernGraph`, `JoernNode`, `JoernEdge`
 - **Relationships**: `JoernGraph` extends `GraphQuerier[JoernNode, JoernEdge]`; `JoernNode` extends `NodeQuerier`; `JoernEdge` extends `EdgeQuerier`; `JoernGraph` holds one `JoernSchema`; `load_joern_graph` calls `load_storage` and returns a `JoernGraph`; `JoernGraph.save` calls `save_flatgraph`.
 - **Abstract**: none
-- **Exceptions**: `JoernGraph` raises `NodeNotFoundError` and `EdgeNotFoundError` ([design-querier.md](design-querier.md)), `ValueError` from `add_call_edge`, and what `save_flatgraph` raises.
+- **Exceptions**: `JoernGraph` raises `NodeNotFoundError` and `EdgeNotFoundError` ([design-querier.md](design-querier.md)), `ValueError` for a node querier of another storage or a node label that `add_call_edge` refuses, and what `save_flatgraph` raises.
 - **Dependency roles**: Orchestrator: `JoernGraph`. Data views: `JoernNode`, `JoernEdge`. Helper: `load_joern_graph`.
 
 Module layout: `src/cpg2py/_joern/` holds `graph.py`, `node.py` and `edge.py`.
@@ -20,7 +20,7 @@ Module layout: `src/cpg2py/_joern/` holds `graph.py`, `node.py` and `edge.py`.
 - **Construction**: `JoernGraph(storage: Storage, *, schema: JoernSchema | None = None)`, with `schema` passed by keyword; without `schema` the graph querier holds `JoernSchema.bundled()`.
 - **State**: the storage; the [Joern schema](glossary-formats.md#joern-schema) it was created with, read through the property `schema`. The storage is in the attribute `_storage` of `GraphQuerier` and the Joern schema in the attribute `_schema`; every name of `JoernGraph`, `JoernNode` and `JoernEdge` that starts with one underscore belongs to the class, state and methods alike, and a subclass must not assign or define it. These names are `_schema` and those of their base classes ([design-querier.md](design-querier.md), State); `JoernNode` and `JoernEdge` add none.
 - **Class attributes**: `EdgeCondition = Callable[[JoernEdge], bool]`, the [edge condition](glossary-graph.md#edge-condition) type of its methods.
-- **Errors**: a method with no Errors entry raises no exception of its own.
+- **Errors**: `callees` and `callers` apply the [storage test](design-querier.md#nodequerier) at the call and raise `ValueError` for a node querier of another storage. A method without a listed error raises no exception of its own.
 
 Methods:
 
@@ -58,7 +58,7 @@ Methods:
   - **Behavior:** adds the edge `(call, method, "CALL", 0)` unless an edge with that source, target and edge type exists under any edge key, in which case it adds nothing.
   - **Input:** `call`, a node of label `CALL`; `method`, a node of label `METHOD`; both node queriers of the storage of this graph querier.
   - **Output:** the added edge; when nothing was added, the existing `CALL` edge from `call` to `method` with the smallest edge key.
-  - **Errors:** `ValueError` when `call` or `method` is a node querier of another storage (the storage test of [design-querier.md](design-querier.md)), tested first; `ValueError` when `call` is not labelled `CALL` or `method` is not labelled `METHOD`. The storage stays unchanged.
+  - **Errors:** `ValueError` when `call` or `method` is a node querier of another storage (the storage test of [design-querier.md](design-querier.md)), tested at the call before either node label. The method also raises `ValueError` when `call` is not labelled `CALL` or `method` is not labelled `METHOD`. The storage stays unchanged.
 - **`save(path: Path | str) -> dict[str, str]`**
   - **Behavior:** `save_flatgraph(self.storage, path, schema=self.schema)`: the file is checked and written with the schema the graph querier holds.
   - **Output:** the map of changed node identifiers.
@@ -100,7 +100,7 @@ Methods:
 ## Exception / Error Types
 
 - `NodeNotFoundError`, `EdgeNotFoundError` — a node identifier or an edge identifier names no element of the storage ([design-querier.md](design-querier.md)).
-- `ValueError` — `add_call_edge` is given a node querier of another storage, a `call` not labelled `CALL` or a `method` not labelled `METHOD`.
+- `ValueError` — a graph querier method receives a node querier of another storage, or `add_call_edge` receives a `call` without the label `CALL` or a `method` without the label `METHOD`.
 - The errors of `save_flatgraph` and `load_storage` pass through `JoernGraph.save` and `load_joern_graph` unchanged ([design-formats.md](design-formats.md) Exception / Error Types).
 
 ## Caller Examples

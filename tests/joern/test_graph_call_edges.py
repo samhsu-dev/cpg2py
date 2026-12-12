@@ -2,6 +2,11 @@
 parallel edges and on node queriers of another storage
 (cpg2py._joern.graph).
 
+test_joern_graph_foreign_node_raises_at_call:
+    Each CALL traversal names the parameter of another storage.
+test_joern_graph_call_traversal_ignores_neighbor_overrides:
+    callees and callers of a subclass that overrides successors and
+    predecessors give the results of JoernGraph.
 test_callees_parallel_call_edges_give_the_method_once:
     Two CALL edges from one call site to one method give one callee.
 test_callers_parallel_call_edges_give_the_call_site_once:
@@ -29,7 +34,7 @@ from __future__ import annotations
 
 import pytest
 
-from cpg2py import JoernGraph, Storage
+from cpg2py import JoernGraph, JoernNode, Storage
 
 _NODES = {"c1": "CALL", "c2": "CALL", "m1": "METHOD", "m2": "METHOD"}
 
@@ -46,6 +51,49 @@ def _graph() -> JoernGraph:
 def calls() -> JoernGraph:
     """JoernGraph over two CALL nodes and two METHOD nodes, no edge."""
     return _graph()
+
+
+@pytest.mark.parametrize(
+    ("method", "parameter", "nid"),
+    [("callees", "call", "c1"), ("callers", "method", "m1")],
+)
+def test_joern_graph_foreign_node_raises_at_call(
+    method: str, parameter: str, nid: str
+) -> None:
+    graph = _graph()
+    other = _graph()
+
+    with pytest.raises(ValueError) as excinfo:
+        getattr(graph, method)(other.node(nid))
+
+    assert excinfo.value.args == (
+        f"{parameter} '{nid}' is a node querier of another storage",
+    )
+
+
+class _NoNeighbors(JoernGraph):
+    """JoernGraph whose public neighbor methods give no node."""
+
+    def successors(self, *_: object) -> list[JoernNode]:
+        return []
+
+    def predecessors(self, *_: object) -> list[JoernNode]:
+        return []
+
+
+@pytest.mark.parametrize(
+    ("method", "nid", "expected"),
+    [("callees", "c1", ["m1"]), ("callers", "m1", ["c1"])],
+)
+def test_joern_graph_call_traversal_ignores_neighbor_overrides(
+    method: str, nid: str, expected: list[str]
+) -> None:
+    graph = _NoNeighbors(_graph().storage)
+    graph.storage.add_edge("c1", "m1", "CALL")
+
+    found = getattr(graph, method)(graph.node(nid))
+
+    assert [node.node_id for node in found] == expected
 
 
 def test_callees_parallel_call_edges_give_the_method_once(

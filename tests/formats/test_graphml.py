@@ -171,6 +171,8 @@ def test_graphml_read_graph_selects_reader(
         '<data key="nokey">1</data></node>\n',
         '<node id="1"><data key="labelV">CALL</data>'
         '<data key="node__CALL__ORDER">x</data></node>\n',
+        '<node id="1"><data key="labelV">CALL</data>'
+        '<data key="node__CALL__ORDER">٣</data></node>\n',
         '<node id="1"><data key="node__CALL__ORDER">1</data></node>\n',
         '<node><data key="labelV">CALL</data></node>\n',
         _NODE.format(1) + _NODE.format(2) + '<edge source="1" target="2"></edge>\n',

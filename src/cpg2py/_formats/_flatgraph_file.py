@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .._decimal import decimal_int
+from .._decimal import decimal_int, file_int, is_ascii_decimal
 from .._exceptions import FormatError
 from . import _zstd
 from ._export import Malformed
@@ -56,7 +56,7 @@ def node_ref(kind: int, seq: int) -> int:
 
 def seq_of(nid: str, kind: int) -> int | None:
     """Return seq when nid is the decimal str(node_ref(kind, seq))."""
-    if not (nid.isascii() and nid.isdigit()):
+    if not is_ascii_decimal(nid):
         return None
     # The decimal text of an int has no leading zero.
     if nid.startswith("0") and nid != "0":
@@ -119,17 +119,14 @@ class FlatgraphFile:
         # time of every flatgraph read.
         try:
             code = _CODES[desc["type"]]
-            start = int(desc["startOffset"])
-            length = int(desc["compressedLength"])
-            size = int(desc["decompressedLength"])
+            start = file_int(desc["startOffset"])
+            length = file_int(desc["compressedLength"])
+            size = file_int(desc["decompressedLength"])
         except (KeyError, TypeError, ValueError) as error:
             raise FormatError(self.path, f"{what}: bad descriptor {desc}") from error
         if start < _HEADER or start + length > self.end:
             raise FormatError(self.path, f"{what}: bytes out of range {desc}")
-        try:
-            data = _zstd.decompress(self.raw[start : start + length], size)
-        except FormatError as error:
-            raise FormatError(self.path, f"{what}: {error.message}") from error
+        data = self._decompress(self.raw[start : start + length], size, what)
         values = array(code)
         if size % values.itemsize:
             raise FormatError(
@@ -139,6 +136,12 @@ class FlatgraphFile:
         if sys.byteorder == "big":  # pragma: no cover
             values.byteswap()
         return values
+
+    def _decompress(self, frame: bytes, size: int, what: str) -> bytes:
+        try:
+            return _zstd.decompress(frame, size)
+        except FormatError as error:
+            raise FormatError(self.path, f"{what}: {error.message}") from error
 
     def strings(self) -> list[str]:
         """Decode the string pool."""

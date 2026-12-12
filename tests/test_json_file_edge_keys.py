@@ -2,14 +2,14 @@
 (cpg2py._json_file), through load_storage.
 
 test_load_storage_json_key_forms_state_the_edge_key:
-    A JSON integer, a JSON number of integer value and a string of
-    decimal digits state an edge key.
+    A JSON integer and a string of ASCII decimal digits state an
+    edge key.
 test_load_storage_json_edge_without_key_takes_smallest_unused_key:
     An edge object without "key", or with null, takes the smallest
     edge key no edge object states and no earlier one took.
-test_load_storage_json_refused_key_raises_value_error:
-    A boolean, a negative number, a number with a fraction and any
-    other text or value under "key" raise ValueError.
+test_load_storage_json_refused_key_raises_format_error:
+    A boolean, a negative number, a fraction, an exponent or any
+    other invalid key raises FormatError naming the file and edge.
 test_load_storage_json_key_of_many_digits_is_read:
     A "key" of more digits than the digit limit of Python is read,
     written as a JSON number or as a string.
@@ -28,7 +28,7 @@ from typing import Any
 
 import pytest
 
-from cpg2py import Storage, load_storage, save_json
+from cpg2py import FormatError, Storage, load_storage, save_json
 
 _MANY_DIGITS = "7" * 4301
 
@@ -55,8 +55,6 @@ def _keys(storage: Storage) -> list[int]:
     ("key", "expected"),
     [
         pytest.param("3", 3, id="integer"),
-        pytest.param("3.0", 3, id="number-of-integer-value"),
-        pytest.param("3e0", 3, id="number-with-exponent"),
         pytest.param('"3"', 3, id="decimal-string"),
         pytest.param("4294967296", 2**32, id="above-32-bits"),
     ],
@@ -98,24 +96,30 @@ def test_load_storage_json_edge_without_key_takes_smallest_unused_key(
         pytest.param("true", id="true"),
         pytest.param("false", id="false"),
         pytest.param("-1", id="negative"),
+        pytest.param("3.0", id="number-of-integer-value"),
+        pytest.param("1e2", id="number-with-exponent"),
         pytest.param("1.5", id="fraction"),
         pytest.param('"-1"', id="string-with-minus"),
         pytest.param('"1.0"', id="string-with-point"),
         pytest.param('""', id="empty-string"),
+        pytest.param('"٣"', id="arabic-indic"),
         pytest.param('"x"', id="letters"),
         pytest.param("[1]", id="array"),
         pytest.param("{}", id="object"),
     ],
 )
-def test_load_storage_json_refused_key_raises_value_error(
+def test_load_storage_json_refused_key_raises_format_error(
     tmp_path: Path, key: str
 ) -> None:
     path = _write_edges(tmp_path, _edge(key))
 
-    with pytest.raises(ValueError) as excinfo:
+    with pytest.raises(FormatError) as excinfo:
         load_storage(path)
 
-    assert "non-negative integer" in str(excinfo.value)
+    assert excinfo.value.path == str(path)
+    assert excinfo.value.message.startswith(
+        "edge 0: an edge key is a non-negative integer"
+    )
 
 
 @pytest.mark.parametrize(

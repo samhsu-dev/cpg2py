@@ -75,6 +75,7 @@ def test_load_cpg_graph_key_column_keeps_large_keys(
 @pytest.mark.parametrize(
     "cell",
     [
+        pytest.param("٣", id="arabic-indic"),
         pytest.param("x", id="letter"),
         pytest.param("-1", id="minus"),
         pytest.param("+1", id="plus"),

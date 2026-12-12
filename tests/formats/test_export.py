@@ -208,6 +208,7 @@ def test_decoders_decode_text_by_type_name(name: str, text: str, expected: Any) 
 @pytest.mark.parametrize(
     ("name", "text"),
     [
+        ("int", "-٣"),  # non-ASCII digit after a sign
         ("int", "1.5"),  # no integer
         ("boolean", "True"),  # capitalized
         ("boolean", ""),  # empty

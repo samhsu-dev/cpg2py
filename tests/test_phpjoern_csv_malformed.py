@@ -4,12 +4,12 @@ and load_storage.
 
 test_load_cpg_graph_node_file_breaking_layout_raises_format_error:
     A node file without a header row, without an identifier column,
-    with a short or a long row, or that is not UTF-8 text raises
-    FormatError naming the node file.
+    with an empty identifier, a short or long row or invalid UTF-8
+    raises FormatError naming the node file.
 test_load_cpg_graph_edge_file_breaking_layout_raises_format_error:
     An edge file without a header row, without one of the three edge
-    columns in both forms, with a short or a long row, with a refused
-    key:int cell, or that is not UTF-8 text raises FormatError naming
+    columns, with an empty source or target, a short or long row, an
+    invalid key:int cell or invalid UTF-8 raises FormatError naming
     the edge file.
 test_load_cpg_graph_broken_row_is_named_by_its_line:
     The message names the line of the first broken row.
@@ -46,6 +46,15 @@ def _pair(folder: Path, nodes: str | bytes, edges: str | bytes) -> tuple[Path, P
     [
         pytest.param("", "header", id="no-header-row"),
         pytest.param("name\tflags\nx\ty\n", "id:int", id="no-identifier-column"),
+        pytest.param(
+            'id:int\n""\n', "line 2: empty node identifier", id="empty-id-int"
+        ),
+        pytest.param(
+            "id\tname\n1\ta\n\tb\n", "line 3: empty node identifier", id="empty-id"
+        ),
+        pytest.param(
+            "id:int\tid\n\t1\n", "line 2: empty node identifier", id="id-int-first"
+        ),
         pytest.param("id:int\tname\n1\n", "line 2", id="short-row"),
         pytest.param("id:int\tname\n1\ta\tb\n", "line 2", id="long-row"),
         pytest.param(b"id:int\n\xff\xfe\n", "UTF-8", id="not-utf-8"),
@@ -71,6 +80,25 @@ def test_load_cpg_graph_node_file_breaking_layout_raises_format_error(
         pytest.param("end\ttype\n2\tT\n", "start", id="no-source-column"),
         pytest.param("start\ttype:str\n1\tT\n", "end", id="no-target-column"),
         pytest.param("start:str\tend:str\n1\t2\n", "type", id="no-type-column"),
+        pytest.param(
+            "start\tend\ttype\n\t2\tT\n", "line 2: empty source", id="empty-start"
+        ),
+        pytest.param(
+            "start\tend\ttype\n1\t\tT\n", "line 2: empty target", id="empty-end"
+        ),
+        pytest.param(
+            "start:str\tend\ttype\n\t2\tT\n",
+            "line 2: empty source",
+            id="empty-start-str",
+        ),
+        pytest.param(
+            "start\tend:str\ttype\n1\t\tT\n", "line 2: empty target", id="empty-end-str"
+        ),
+        pytest.param(
+            "start\tstart:str\tend\ttype\n\t1\t2\tT\n",
+            "line 2: empty source",
+            id="start-first",
+        ),
         pytest.param("start\tend\ttype\n1\t2\n", "line 2", id="short-row"),
         pytest.param("start\tend\ttype\n1\t2\tT\tx\n", "line 2", id="long-row"),
         pytest.param(

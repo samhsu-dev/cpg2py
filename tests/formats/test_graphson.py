@@ -130,9 +130,14 @@ def test_graphson_read_reference_and_empty_list_values(
 
 
 @pytest.mark.parametrize(
-    ("vertices", "edges", "element"),
+    "case",
     [
         ([_vertex(1, "CALL"), {"label": "CALL", "properties": {}}], [], "vertex 1"),
+        (
+            [_vertex(1, "CALL", ORDER=[{"@type": "g:Int32", "@value": "٣"}])],
+            [],
+            "vertex 0",
+        ),
         ([_vertex(1, "CALL", NAME=["a", "b"])], [], "node 1: CALL.NAME"),
         (
             [_vertex(1, "CALL", ORDER=[{"@type": "g:Double", "@value": 1.5}])],
@@ -146,10 +151,9 @@ def test_graphson_read_reference_and_empty_list_values(
 def test_graphson_read_broken_file_raises_format_error(
     tmp_path: Path,
     schema: JoernSchema,
-    vertices: list[Any],
-    edges: list[Any],
-    element: str,
+    case: tuple[list[Any], list[Any], str],
 ) -> None:
+    vertices, edges, element = case
     path = _write(tmp_path, vertices, edges)
 
     with pytest.raises(FormatError) as excinfo:

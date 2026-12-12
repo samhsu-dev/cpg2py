@@ -11,17 +11,15 @@ class CpgEdge(EdgeQuerier):
     """Edge of a code property graph with accessors for its properties.
 
     An accessor that names several property keys returns the first of
-    their values that is not None.
+    their values that is not None. For start and end, use the first
+    text consisting of one or more ASCII decimal digits. Return None
+    when neither text qualifies.
 
     Attributes:
-        start: Property "start" or "start:START_ID" as an integer when
-            str.isdecimal accepts its text. Otherwise the source node
-            identifier as an integer when str.isdecimal accepts that.
-            Otherwise None.
-        end: Property "end" or "end:END_ID" as an integer when
-            str.isdecimal accepts its text. Otherwise the target node
-            identifier as an integer when str.isdecimal accepts that.
-            Otherwise None.
+        start: Property "start" or "start:START_ID" as an integer,
+            falling back to the source node identifier.
+        end: Property "end" or "end:END_ID" as an integer, falling
+            back to the target node identifier.
         type: Property "type" or "type:TYPE".
         variable: Property "var".
     """

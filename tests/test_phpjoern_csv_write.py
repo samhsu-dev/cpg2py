@@ -15,6 +15,8 @@ test_save_tsv_key_property_writes_key_column:
     property becomes the edge key only.
 test_save_tsv_empty_storage_writes_header_rows:
     An empty storage gives the identifier header rows only.
+test_save_tsv_empty_node_identifier_raises_value_error:
+    An empty node identifier raises ValueError before any file opens.
 test_save_tsv_identifier_property_conflict_raises_value_error:
     An identifier property unlike its identifier raises ValueError
     and writes no file.
@@ -159,6 +161,17 @@ def test_save_tsv_empty_storage_writes_header_rows(tmp_path: Path) -> None:
 
     assert (tmp_path / "n.csv").read_text(encoding="utf-8") == "id:int\n"
     assert (tmp_path / "e.csv").read_text(encoding="utf-8") == "start\tend\ttype\n"
+
+
+def test_save_tsv_empty_node_identifier_raises_value_error(tmp_path: Path) -> None:
+    storage = Storage()
+    storage.add_node("")
+
+    with pytest.raises(ValueError) as excinfo:
+        save_tsv(storage, tmp_path / "n.csv", tmp_path / "e.csv")
+
+    assert excinfo.value.args == ("empty node identifier",)
+    assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize(

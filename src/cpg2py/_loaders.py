@@ -49,8 +49,9 @@ def load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph:
     Raises:
         FormatError: If a file is not UTF-8 text, has no header row,
             lacks the node identifier column or an edge column, holds
-            a row of another number of cells than its header row, or
-            a cell of the column "key:int" is no edge key.
+            a row of another number of cells than its header row, an
+            empty node identifier, source or target cell, or a
+            non-empty "key:int" cell that is no edge key.
         OSError: If a file cannot be read.
     """
     return CpgGraph(_phpjoern_csv.read_storage(nodes, edges))
@@ -68,7 +69,8 @@ def save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None:
         edges: Edge file, replaced if present.
 
     Raises:
-        ValueError: If an identifier property differs from its part.
+        ValueError: If a node identifier is empty or an identifier
+            property differs from its part.
         TypeError: If a property value is not JSON-serializable.
         OSError: If a file cannot be written.
     """
@@ -127,6 +129,7 @@ def save_flatgraph(
         identifier.
 
     Raises:
+        ValueError: For invalid integer text in a schema default.
         SchemaError: If the storage fails the schema check; nothing is
             written.
         OSError: If the file cannot be written.

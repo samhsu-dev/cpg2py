@@ -10,19 +10,34 @@ from typing import Any
 _STEP = 600
 
 
+def is_ascii_decimal(text: str) -> bool:
+    """Return whether text consists of one or more ASCII digits."""
+    return text.isascii() and text.isdecimal()
+
+
+def file_int(value: int | float | str) -> int:
+    """Read an integer field that permits signed decimal text."""
+    if isinstance(value, str):
+        # Check the digits only. int checks the placement of the sign
+        # and separators in the original text.
+        digits = value.strip().lstrip("+-").replace("_", "")
+        if not is_ascii_decimal(digits):
+            raise ValueError(f"invalid literal for int() with base 10: {value!r}")
+    return int(value)
+
+
 def decimal_int(text: str) -> int:
-    """Return the int of text, one or more decimal digits.
+    """Return the int of text, one or more ASCII decimal digits.
 
     Python refuses int(text) for a text of more digits than
     sys.get_int_max_str_digits; such a text is converted in steps of
     fewer digits, in time quadratic in its length.
 
     Raises:
-        ValueError: If str.isdecimal refuses text: the empty text, or
-            a text with a sign, a space, an underscore or any other
-            character that is not a decimal digit.
+        ValueError: If text is empty or contains a character outside
+            the ASCII digits 0-9.
     """
-    if not text.isdecimal():
+    if not is_ascii_decimal(text):
         raise ValueError(f"not decimal digits: {text[:40]!r}")
     try:
         return int(text)

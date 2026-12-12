@@ -12,8 +12,8 @@ class CpgNode(NodeQuerier):
 
     An accessor that names several property keys returns the first of
     their values that is not None. An integer accessor returns None
-    when every value is None or str.isdecimal rejects the text of the
-    value.
+    unless that value's text consists of one or more ASCII decimal
+    digits.
 
     Attributes:
         code: Property "code".
