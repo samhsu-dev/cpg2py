@@ -56,7 +56,8 @@ def _read(path: str, document: Any, schema: JoernSchema) -> GraphBase:
             reading.index = index
             # The identifier names no edge here; an edge without one
             # breaks the layout.
-            _value(path, edge["id"])
+            if "id" not in edge:
+                raise KeyError("id")
             etype = str(edge["label"])
             held = [_value(path, p["@value"]) for p in edge["properties"].values()]
             props = single_edge_property(schema, etype, held)
