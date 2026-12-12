@@ -28,7 +28,7 @@ Paired designs: [design-storage.md](design-storage.md), [design-storage-base-lay
 - Clone: `git clone https://github.com/samhsu-dev/cpg2py.git && cd cpg2py`.
 - `uv sync` — creates `.venv` with the package and the development group.
 - `uv run ruff format --check` — checks the format of Python files and of Python code blocks in `README.md` and `docs/*.md`; `uv run ruff format` rewrites them.
-- `uv run ruff check` — lint rules `E`, `W`, `F`, `I`, `N`, `UP`, `B`, `C4`, `SIM`, `PLC2701`; line length 88, docstring and comment length 72.
+- `uv run ruff check` — lint rules `E`, `W`, `F`, `I`, `N`, `UP`, `B`, `C4`, `SIM`, `PLC2701`, without `UP042`, since `StrEnum` changes what `str()` returns for an enumeration member; line length 88, docstring and comment length 72.
 - `uv run mypy` — strict mode over `src`.
 - `uv run pytest --cov` — runs `tests/` with coverage; warnings fail a test, except `DeprecationWarning`.
 - `CPG2PY_JOERN=<joern-cli folder> uv run pytest tests/test_joern_roundtrip.py` — runs the write-back tests against a Joern 4 installation; without the variable they are skipped.
