@@ -5,6 +5,8 @@ test_schema_bundled_is_joern_4_0_655:
     Joern 4.0.655, and is loaded once.
 test_schema_property_returns_spec_or_none:
     property gives the type and quantity of a property of a label.
+test_schema_property_spec_field_assignment_raises_frozen_error:
+    Assigning a field of a PropertySpec raises FrozenInstanceError.
 test_schema_kind_unknown_label_raises_schema_error:
     kind of a label that the schema lacks raises SchemaError.
 test_schema_from_json_reads_layout:
@@ -27,10 +29,16 @@ test_schema_check_valid_values_pass:
     the 32-bit range included.
 test_schema_check_stops_at_limit:
     At most limit problems are collected.
+test_schema_check_default_limit_collects_at_most_20_problems:
+    Without a limit, 19, 20 and 21 problems give 19, 20 and 20.
+test_schema_check_limit_keeps_first_problems_nodes_before_edges:
+    A limit keeps the first problems, those of the nodes in storage
+    order before those of the edges.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 from typing import Any
@@ -109,6 +117,17 @@ def test_schema_property_returns_spec_or_none(
     schema: JoernSchema, label: str, name: str, expected: PropertySpec | None
 ) -> None:
     assert schema.property(label, name) == expected
+
+
+def test_schema_property_spec_field_assignment_raises_frozen_error() -> None:
+    spec = PropertySpec(PropertyType.INT, PropertyQuantity.ONE)
+
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        spec.type = PropertyType.STRING  # type: ignore[misc]
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        spec.quantity = PropertyQuantity.MULTI  # type: ignore[misc]
+
+    assert spec == PropertySpec(PropertyType.INT, PropertyQuantity.ONE)
 
 
 def test_schema_kind_unknown_label_raises_schema_error(schema: JoernSchema) -> None:
@@ -271,3 +290,43 @@ def test_schema_check_stops_at_limit(schema: JoernSchema) -> None:
         schema.check(storage, limit=3)
 
     assert len(excinfo.value.problems) == 3
+
+
+@pytest.mark.parametrize(
+    ("unlabelled", "collected"),
+    [
+        (19, 19),  # one below the default limit
+        (20, 20),  # the default limit
+        (21, 20),  # one above the default limit
+    ],
+)
+def test_schema_check_default_limit_collects_at_most_20_problems(
+    schema: JoernSchema, unlabelled: int, collected: int
+) -> None:
+    storage = Storage()
+    for i in range(unlabelled):
+        storage.add_node(str(i))
+
+    with pytest.raises(SchemaError) as excinfo:
+        schema.check(storage)
+
+    assert len(excinfo.value.problems) == collected
+
+
+@pytest.mark.parametrize("limit", [1, 2, 3])
+def test_schema_check_limit_keeps_first_problems_nodes_before_edges(
+    schema: JoernSchema, limit: int
+) -> None:
+    storage = _storage()
+    storage.add_node("bare")
+    storage.set_node_property("c2", "ORDER", "1")
+    storage.add_edge("c1", "c2", "CALLS")
+    in_order = ["c2", "bare", "CALLS"]
+
+    with pytest.raises(SchemaError) as excinfo:
+        schema.check(storage, limit=limit)
+
+    problems = excinfo.value.problems
+    assert len(problems) == limit
+    for problem, word in zip(problems, in_order):
+        assert word in problem
