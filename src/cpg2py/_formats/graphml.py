@@ -20,7 +20,7 @@ def _local(tag: str) -> str:
     return tag.rpartition("}")[2]
 
 
-class _Reader:
+class _ElementReader:
     """Turns the elements of one GraphML file into a base layer."""
 
     def __init__(self, path: Path, schema: JoernSchema) -> None:
@@ -114,4 +114,4 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
             file and the broken element.
         OSError: If the file cannot be read.
     """
-    return _Reader(path, schema).read()
+    return _ElementReader(path, schema).read()

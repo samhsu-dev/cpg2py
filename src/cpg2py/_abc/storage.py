@@ -73,18 +73,18 @@ class Storage:
 
     def __base_edge(self, eid: EdgeId) -> int | None:
         """Return the edge index of a base edge that is not removed."""
-        src = self.__base_node(eid[0])
-        dst = self.__base.index.get(eid[1])
-        typ = self.__type_index.get(eid[2])
-        if src is None or dst is None or typ is None:
+        sidx = self.__base_node(eid[0])
+        didx = self.__base.index.get(eid[1])
+        tidx = self.__type_index.get(eid[2])
+        if sidx is None or didx is None or tidx is None:
             return None
         base = self.__base
         # Linear in the out-degree of the source
         # (design-storage.md Open Gaps).
-        for e in range(base.out_off[src], base.out_off[src + 1]):
+        for e in range(base.out_off[sidx], base.out_off[sidx + 1]):
             if (
-                base.out_dst[e] == dst
-                and base.out_typ[e] == typ
+                base.out_dst[e] == didx
+                and base.out_typ[e] == tidx
                 and base.out_key[e] == eid[3]
                 and e not in self.__removed_edges
             ):

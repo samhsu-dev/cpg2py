@@ -66,27 +66,27 @@ def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _fits(kind: int, value: Any) -> bool:
-    """Whether value is a value of the single-value type kind, as
+def _fits(vtype: int, value: Any) -> bool:
+    """Whether value is a value of the single-value type id vtype, as
     NodeSerializer packs it."""
-    if kind == _BOOLEAN:
+    if vtype == _BOOLEAN:
         return isinstance(value, bool)
-    if kind == _STRING:
+    if vtype == _STRING:
         return isinstance(value, str)
-    if kind in _INTEGRAL or kind == _NODE_REF:
+    if vtype in _INTEGRAL or vtype == _NODE_REF:
         return _is_int(value)
-    if kind in _FLOATING:
+    if vtype in _FLOATING:
         return isinstance(value, float)
     return _is_int(value) and 0 <= value <= _CHAR_MAX  # _CHARACTER
 
 
-def _single(kind: int, value: Any, nid: Any) -> Any:
-    """Decode the value of the single-value type kind."""
-    if not _fits(kind, value):
-        raise DecodeError(f"node {nid}: {value!r} does not fit value type {kind}")
-    if kind == _NODE_REF:
+def _single(vtype: int, value: Any, nid: Any) -> Any:
+    """Decode the value of the single-value type id vtype."""
+    if not _fits(vtype, value):
+        raise DecodeError(f"node {nid}: {value!r} does not fit value type {vtype}")
+    if vtype == _NODE_REF:
         return str(value)
-    if kind == _CHARACTER:
+    if vtype == _CHARACTER:
         return chr(value)
     return value
 
@@ -96,17 +96,17 @@ def _value(pair: Any, nid: Any) -> Any:
     ``[value type id, value]``."""
     if not isinstance(pair, list) or len(pair) != 2:
         raise DecodeError(f"node {nid}: {pair!r} is not a [value type id, value] pair")
-    kind, value = pair
-    if not _is_int(kind) or not (
-        kind in _SINGLE or kind in _ARRAY_ITEMS or kind in (_LIST, _ARRAY_OBJECT)
+    vtype, value = pair
+    if not _is_int(vtype) or not (
+        vtype in _SINGLE or vtype in _ARRAY_ITEMS or vtype in (_LIST, _ARRAY_OBJECT)
     ):
-        raise DecodeError(f"node {nid}: value type {kind!r}")
-    if kind in _SINGLE:
-        return _single(kind, value, nid)
+        raise DecodeError(f"node {nid}: value type {vtype!r}")
+    if vtype in _SINGLE:
+        return _single(vtype, value, nid)
     if not isinstance(value, list):
-        raise DecodeError(f"node {nid}: {value!r} does not fit value type {kind}")
-    if kind in _ARRAY_ITEMS:
-        return [_single(_ARRAY_ITEMS[kind], item, nid) for item in value]
+        raise DecodeError(f"node {nid}: {value!r} does not fit value type {vtype}")
+    if vtype in _ARRAY_ITEMS:
+        return [_single(_ARRAY_ITEMS[vtype], item, nid) for item in value]
     return [_value(item, nid) for item in value]
 
 

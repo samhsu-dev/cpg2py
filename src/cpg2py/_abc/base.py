@@ -185,12 +185,14 @@ class GraphBuilder:
                 type than the target has.
         """
         nodes, edges = len(self.__ids), len(self.__src)
-        src, dst, typ = self.__src, self.__dst, self.__typ
+        # Source node index, target node index and edge type index of
+        # each edge in addition order.
+        added_src, added_dst, added_typ = self.__src, self.__dst, self.__typ
         out_counts = [0] * nodes
         in_counts = [0] * nodes
-        for s in src:
+        for s in added_src:
             out_counts[s] += 1
-        for d in dst:
+        for d in added_dst:
             in_counts[d] += 1
         out_off = _prefix_sums(out_counts)
         in_off = _prefix_sums(in_counts)
@@ -198,15 +200,15 @@ class GraphBuilder:
         # Stable counting sort by source: new edge index of each edge.
         new_of = array("q", [0]) * edges
         fill = list(out_off[:nodes])
-        for old, s in enumerate(src):
+        for old, s in enumerate(added_src):
             new_of[old] = fill[s]
             fill[s] += 1
         old_of = array("q", [0]) * edges
         for old, new in enumerate(new_of):
             old_of[new] = old
 
-        out_dst = array("q", map(dst.__getitem__, old_of))
-        out_typ = array("H", map(typ.__getitem__, old_of))
+        out_dst = array("q", map(added_dst.__getitem__, old_of))
+        out_typ = array("H", map(added_typ.__getitem__, old_of))
         out_key = array("I", [0]) * edges
         if self.__has_keys:
             for node in range(nodes):
@@ -215,7 +217,7 @@ class GraphBuilder:
                 )
         order: Iterable[int] = range(edges)
         if self.__in or not self.__has_keys:
-            out_src = array("q", map(src.__getitem__, old_of))
+            out_src = array("q", map(added_src.__getitem__, old_of))
             order = self.__match(out_src, out_dst, out_typ, out_key)
             del out_src
 
@@ -355,9 +357,9 @@ class GraphBuilder:
                 while key in used:
                     key += 1
             elif key in used:
-                src = self.__ids[self.__src[old_of[e]]]
+                source = self.__ids[self.__src[old_of[e]]]
                 raise ValueError(
-                    f"duplicate edge key {key} from '{src}'"
+                    f"duplicate edge key {key} from '{source}'"
                     f" to '{self.__ids[out_dst[e]]}' of type"
                     f" '{self.__types[out_typ[e]]}'"
                 )

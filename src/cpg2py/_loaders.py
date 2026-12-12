@@ -199,7 +199,7 @@ def _cells(props: Mapping[str, Any], names: list[str]) -> list[str]:
     return [_cell(props.get(name)) for name in names]
 
 
-def _check_ids(props: Mapping[str, Any], ids: Mapping[str, str], owner: str) -> None:
+def _check_values(props: Mapping[str, Any], ids: Mapping[str, str], owner: str) -> None:
     # ValueError for an identifier property that differs from its part
     # of the identifier; TypeError for a value that is not
     # JSON-serializable.
@@ -209,7 +209,7 @@ def _check_ids(props: Mapping[str, Any], ids: Mapping[str, str], owner: str) -> 
             raise ValueError(f"{owner} property '{key}' is '{text}', not '{ids[key]}'")
 
 
-def _edge_ids(eid: EdgeId) -> dict[str, str]:
+def _edge_id_texts(eid: EdgeId) -> dict[str, str]:
     """Return the identifier column texts of an edge."""
     return {"start": eid[0], "end": eid[1], "type": eid[2], _KEY_COLUMN: str(eid[3])}
 
@@ -243,7 +243,7 @@ def save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None:
     node_cols: dict[str, None] = {}
     for nid in storage.nodes():
         props = storage.node_properties(nid)
-        _check_ids(props, {_NODE_ID_COLUMN: nid}, f"node '{nid}'")
+        _check_values(props, {_NODE_ID_COLUMN: nid}, f"node '{nid}'")
         node_cols.update(dict.fromkeys(props))
     node_cols.pop(_NODE_ID_COLUMN, None)
 
@@ -251,7 +251,7 @@ def save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None:
     keyed = False
     for eid in storage.edges():
         props = storage.edge_properties(eid)
-        _check_ids(props, _edge_ids(eid), f"edge {eid}")
+        _check_values(props, _edge_id_texts(eid), f"edge {eid}")
         edge_cols.update(dict.fromkeys(props))
         keyed = keyed or eid[3] != 0
     keyed = keyed or _KEY_COLUMN in edge_cols

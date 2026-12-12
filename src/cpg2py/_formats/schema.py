@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 
-from .._abc.storage import Storage
+from .._abc.storage import EdgeId, Storage
 from .._exceptions import SchemaError
 
 _BUNDLED = "schema-4.0.655.json"
@@ -182,9 +182,7 @@ class JoernSchema:
                 problems.append(f"node '{nid}': property '{name}' {wrong}")
         return problems
 
-    def __edge_problems(
-        self, storage: Storage, eid: tuple[str, str, str, int]
-    ) -> list[str]:
+    def __edge_problems(self, storage: Storage, eid: EdgeId) -> list[str]:
         etype = eid[2]
         if etype not in self.__edges:
             return [f"edge {eid}: unknown edge type '{etype}'"]

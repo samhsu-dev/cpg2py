@@ -36,7 +36,7 @@ class _Column:
         return [self.decode(c) for c in cells]
 
 
-class _File:
+class _HeaderFile:
     """A header file and its data file."""
 
     def __init__(self, header: Path) -> None:
@@ -76,7 +76,7 @@ class _File:
 
 
 def _read_nodes(header: Path, table: NodeTable) -> None:
-    file = _File(header)
+    file = _HeaderFile(header)
     special = (":ID", ":LABEL")
     at_id, at_label = (file.position(c) for c in special)
     columns = file.properties(special)
@@ -99,7 +99,7 @@ def _read_nodes(header: Path, table: NodeTable) -> None:
 
 
 def _read_edges(header: Path, builder: GraphBuilder, schema: JoernSchema) -> None:
-    file = _File(header)
+    file = _HeaderFile(header)
     special = (":START_ID", ":END_ID", ":TYPE")
     at_src, at_dst, at_type = (file.position(c) for c in special)
     columns = file.properties(special)

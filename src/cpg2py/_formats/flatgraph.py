@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping
 
 from .._abc.base import GraphBase, GraphBuilder
-from .._abc.storage import Storage
+from .._abc.storage import EdgeId, Storage
 from .._exceptions import FormatError
 from . import zstd
 from ._export import UNKNOWN_EDGE_PROPERTY, FileEdges, malformed
@@ -558,7 +558,7 @@ class FlatgraphWriter:
         # property value)] in storage order.
         lists: dict[tuple[int, str, int], dict[int, list[tuple[int, Any]]]] = {}
 
-        def value_of(eid: tuple[str, str, str, int]) -> Any:
+        def value_of(eid: EdgeId) -> Any:
             pname = schema.edge_property(eid[2])
             if pname is None:
                 return None
@@ -606,20 +606,18 @@ class FlatgraphWriter:
         return entries
 
 
-def _parallel_edges_by_key(
-    out_edges: Iterable[tuple[str, str, str, int]],
-) -> list[tuple[str, str, str, int]]:
+def _parallel_edges_by_key(edges: Iterable[EdgeId]) -> list[EdgeId]:
     """Return edges in their order, except that the parallel edges of
     each (source, target, edge type) take their places in edge key
     order, since the reader numbers them in neighbor order."""
-    edges = list(out_edges)
+    given = list(edges)
     places: dict[tuple[str, str, str], list[int]] = {}
-    for i, eid in enumerate(edges):
+    for i, eid in enumerate(given):
         places.setdefault(eid[:3], []).append(i)
-    ordered = list(edges)
+    ordered = list(given)
     for group in places.values():
         if len(group) > 1:
-            by_key = sorted((edges[i] for i in group), key=lambda e: e[3])
+            by_key = sorted((given[i] for i in group), key=lambda e: e[3])
             for i, eid in zip(group, by_key):
                 ordered[i] = eid
     return ordered

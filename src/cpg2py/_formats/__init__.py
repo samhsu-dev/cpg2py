@@ -28,9 +28,9 @@ class GraphFormat(str, enum.Enum):
     PHPJOERN_CSV = "phpjoern-csv"
 
 
-_Reader = Callable[[Path, JoernSchema], GraphBase]
+_ReadFunction = Callable[[Path, JoernSchema], GraphBase]
 
-_READERS: dict[GraphFormat, _Reader] = {
+_READERS: dict[GraphFormat, _ReadFunction] = {
     GraphFormat.FLATGRAPH: flatgraph.read,
     GraphFormat.OVERFLOWDB: overflowdb.read,
     GraphFormat.NEO4J_CSV: neo4jcsv.read,
