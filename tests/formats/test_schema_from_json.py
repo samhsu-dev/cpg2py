@@ -1,7 +1,8 @@
 """Tests of loading a Joern schema from JSON (cpg2py._formats.schema).
 
 test_schema_from_json_reads_layout:
-    from_json reads a schema file of the dump script layout.
+    from_json reads a schema file of the dump script layout, named by
+    a Path or by its text.
 test_schema_from_json_malformed_raises_schema_error:
     A missing key, an unknown type or quantity or an entry that is no
     object raises SchemaError naming the broken element.
@@ -16,6 +17,7 @@ test_schema_from_json_value_of_other_type_raises_schema_error:
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -48,8 +50,17 @@ def _write(path: Path, data: Any) -> Path:
     return path
 
 
-def test_schema_from_json_reads_layout(tmp_path: Path) -> None:
-    schema = JoernSchema.from_json(_write(tmp_path / "s.json", _SMALL))
+@pytest.mark.parametrize(
+    "as_type",
+    [
+        Path,  # path object
+        str,  # path text
+    ],
+)
+def test_schema_from_json_reads_layout(
+    tmp_path: Path, as_type: Callable[[Path], Path | str]
+) -> None:
+    schema = JoernSchema.from_json(as_type(_write(tmp_path / "s.json", _SMALL)))
 
     assert schema.version == "test"
     assert schema.node_labels == ("CALL", "METHOD")

@@ -36,8 +36,8 @@ Module layout: `src/cpg2py/_loaders.py` holds `load_storage`, `save_json`, `save
 - **`bundled() -> JoernSchema`** (class method)
   - **Behavior:** loads the schema file shipped in the package, read with `importlib.resources`; the result is cached.
   - **Output:** the schema of Joern 4.0.655.
-- **`from_json(path: Path) -> JoernSchema`** (class method)
-  - **Behavior:** loads a schema file written by the schema dump script in the layout `{"version": str, "nodes": {LABEL: {PROP: {"type", "quantity"}}}, "edges": {LABEL: {"property": name | null}}, "defaults": {PROP: value}}`.
+- **`from_json(path: Path | str) -> JoernSchema`** (class method)
+  - **Behavior:** loads a schema file, named by a `Path` or by its text, written by the schema dump script in the layout `{"version": str, "nodes": {LABEL: {PROP: {"type", "quantity"}}}, "edges": {LABEL: {"property": name | null}}, "defaults": {PROP: value}}`.
   - **Errors:** `SchemaError` when the file is not JSON, a key is missing, the name of a property type or property quantity is unknown or a value has another type than the layout states; `OSError` when the file cannot be read.
 - **`kind(label: str) -> int`**
   - **Output:** the node kind of `label`, its position in `node_labels`.

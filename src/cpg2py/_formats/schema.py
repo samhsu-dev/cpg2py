@@ -100,8 +100,11 @@ class JoernSchema:
         return _bundled()
 
     @classmethod
-    def from_json(cls, path: Path) -> JoernSchema:
+    def from_json(cls, path: Path | str) -> JoernSchema:
         """Load a schema file written by tools/dump_schema.sc.
+
+        Args:
+            path: The schema file, as a Path or as its text.
 
         Raises:
             SchemaError: If the file is not JSON, a key is missing, a
