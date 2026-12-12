@@ -59,24 +59,24 @@ class _Indexed:
 
 
 _REFUSED = [
-    pytest.param(True, id="true"),
-    pytest.param(False, id="false"),
-    pytest.param(-1, id="negative-int"),
-    pytest.param(2.0, id="float-of-integer-value"),
-    pytest.param(-1.0, id="negative-float"),
-    pytest.param(1.7, id="float-with-fraction"),
-    pytest.param(float("inf"), id="infinity"),
-    pytest.param(float("nan"), id="nan"),
-    pytest.param("٣", id="arabic-indic"),
-    pytest.param("", id="empty-text"),
-    pytest.param("-1", id="text-with-minus"),
-    pytest.param("+1", id="text-with-plus"),
-    pytest.param(" 1", id="text-with-space"),
-    pytest.param("1.0", id="text-with-point"),
-    pytest.param("bad", id="letters"),
-    pytest.param(None, id="none"),
-    pytest.param((1,), id="tuple"),
-    pytest.param(_Indexed(-2), id="negative-index"),
+    pytest.param(True, "a boolean", id="true"),
+    pytest.param(False, "a boolean", id="false"),
+    pytest.param(-1, "a negative number", id="negative-int"),
+    pytest.param(2.0, "2.0", id="float-of-integer-value"),
+    pytest.param(-1.0, "-1.0", id="negative-float"),
+    pytest.param(1.7, "1.7", id="float-with-fraction"),
+    pytest.param(float("inf"), "inf", id="infinity"),
+    pytest.param(float("nan"), "nan", id="nan"),
+    pytest.param("٣", "the text '٣'", id="arabic-indic"),
+    pytest.param("", "the text ''", id="empty-text"),
+    pytest.param("-1", "the text '-1'", id="text-with-minus"),
+    pytest.param("+1", "the text '+1'", id="text-with-plus"),
+    pytest.param(" 1", "the text ' 1'", id="text-with-space"),
+    pytest.param("1.0", "the text '1.0'", id="text-with-point"),
+    pytest.param("bad", "the text 'bad'", id="letters"),
+    pytest.param(None, "a value of type NoneType", id="none"),
+    pytest.param((1,), "a value of type tuple", id="tuple"),
+    pytest.param(_Indexed(-2), "a negative number", id="negative-index"),
 ]
 
 
@@ -124,20 +124,20 @@ def test_edge_key_str_subclass_of_decimal_digits_gives_its_integer(
     assert key == edge_key(digits)
 
 
-@pytest.mark.parametrize("value", _REFUSED)
-def test_edge_key_refused_value_raises_value_error(value: Any) -> None:
+@pytest.mark.parametrize(("value", "reason"), _REFUSED)
+def test_edge_key_refused_value_raises_value_error(value: Any, reason: str) -> None:
     with pytest.raises(ValueError) as excinfo:
         edge_key(value)
 
-    if isinstance(value, float):
-        assert excinfo.value.args == (
-            f"an edge key is a non-negative integer, not {value!r}",
-        )
-    else:
-        assert "non-negative integer" in excinfo.value.args[0]
+    assert excinfo.value.args == (
+        f"an edge key is a non-negative integer, not {reason}",
+    )
 
 
-@pytest.mark.parametrize("value", _REFUSED[:8])
+_REFUSED_NUMBERS = [pytest.param(row.values[0], id=row.id) for row in _REFUSED[:8]]
+
+
+@pytest.mark.parametrize("value", _REFUSED_NUMBERS)
 @pytest.mark.parametrize(
     "nodes",
     [
@@ -192,7 +192,7 @@ def test_storage_add_edge_key_above_array_range_is_kept(
     assert not storage.contains_edge(("1", "2", "T", key + 1))
 
 
-@pytest.mark.parametrize("value", _REFUSED[:8])
+@pytest.mark.parametrize("value", _REFUSED_NUMBERS)
 def test_edge_querier_refused_key_raises_value_error(
     storage_with_single_edge: Storage, value: Any
 ) -> None:

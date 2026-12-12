@@ -23,6 +23,8 @@ test_flatgraph_write_empty_storage_reads_back_empty:
 test_flatgraph_write_node_identifier_of_4301_digits_takes_position:
     A node whose identifier is a decimal text of 4301 digits is written
     and takes a position of its node kind.
+test_flatgraph_write_non_ascii_digits_get_new_identifier:
+    Non-ASCII digits do not specify a position of the node kind.
 test_flatgraph_write_identifier_with_leading_zero_takes_free_position:
     A node whose identifier is kind << 32 | seq of its label behind a
     leading zero does not keep that seq and appears in the returned
@@ -37,6 +39,7 @@ from typing import Any
 
 from cpg2py._abc import Storage
 from cpg2py._formats._flatgraph_file import read_file
+from cpg2py._formats._flatgraph_writer import FlatgraphWriter
 from cpg2py._formats.schema import JoernSchema
 
 _Read = Callable[[Path, JoernSchema], Storage]
@@ -212,3 +215,17 @@ def test_flatgraph_write_identifier_with_leading_zero_takes_free_position(
     renamed = write_flatgraph(storage, tmp_path / "cpg.bin", schema)
 
     assert renamed == {padded: flatgraph_id(schema, "CALL", 0)}
+
+
+def test_flatgraph_write_non_ascii_digits_get_new_identifier(
+    tmp_path: Path, schema: JoernSchema, flatgraph_id: _NodeId
+) -> None:
+    digits = str.maketrans("0123456789", "０１２３４５６７８９")
+    node_id = flatgraph_id(schema, "CALL", 5).translate(digits)
+    storage = Storage()
+    storage.add_node(node_id)
+    storage.set_node_property(node_id, "label", "CALL")
+
+    renamed = FlatgraphWriter(storage, schema).write(tmp_path / "cpg.bin")
+
+    assert renamed == {node_id: flatgraph_id(schema, "CALL", 0)}

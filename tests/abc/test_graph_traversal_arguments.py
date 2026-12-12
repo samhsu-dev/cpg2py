@@ -43,7 +43,8 @@ _TRAVERSALS = ["successors", "predecessors", "descendants", "ancestors"]
     [
         *((method, {}) for method in _TRAVERSALS),
         ("descendants", {"max_depth": 0}),  # no traversal step
-        ("ancestors", {"max_depth": -1}),  # storage checked first
+        pytest.param("descendants", {"max_depth": -1}, id="descendants-before-depth"),
+        pytest.param("ancestors", {"max_depth": -1}, id="ancestors-before-depth"),
     ],
 )
 def test_graph_querier_foreign_node_raises_at_call(

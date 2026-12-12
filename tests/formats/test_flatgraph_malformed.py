@@ -34,16 +34,22 @@ from cpg2py._formats import flatgraph
 from cpg2py._formats.schema import JoernSchema
 
 
-def _non_ascii_offset(desc: dict[str, Any]) -> None:
+def _non_ascii_field(desc: dict[str, Any], field: str) -> None:
     digits = str.maketrans("0123456789", "０１２３４５６７８９")
-    desc["startOffset"] = str(desc["startOffset"]).translate(digits)
+    desc[field] = str(desc[field]).translate(digits)
 
 
 @pytest.fixture(
     params=[
         lambda raw, broken: broken(raw, lambda m: m["nodes"][0].update(nnodes="٠")),
-        lambda raw, broken: broken(
-            raw, lambda m: _non_ascii_offset(m["stringPoolLength"])
+        *(
+            pytest.param(
+                lambda raw, broken, field=field: broken(
+                    raw, lambda m: _non_ascii_field(m["stringPoolLength"], field)
+                ),
+                id=f"non-ascii-{field}",
+            )
+            for field in ("startOffset", "compressedLength", "decompressedLength")
         ),
         lambda raw, _: b"FLT GRPX" + raw[8:],  # wrong magic bytes
         lambda raw, _: raw[:12],  # header cut off
