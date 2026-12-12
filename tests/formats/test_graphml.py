@@ -22,6 +22,9 @@ test_graphml_read_broken_file_raises_format_error:
 test_graphml_read_unknown_attr_type_raises_format_error:
     A key whose attr.type is not string, int or boolean raises
     FormatError naming the file.
+test_graphml_read_document_of_other_root_raises_format_error:
+    Disabled reproduction: an XML document whose root element is not
+    graphml raises FormatError naming the file.
 """
 
 from __future__ import annotations
@@ -199,6 +202,23 @@ def test_graphml_read_unknown_attr_type_raises_format_error(
     path.write_text(
         _HEAD.replace('attr.type="int"', 'attr.type="date"') + _TAIL, encoding="utf-8"
     )
+
+    with pytest.raises(FormatError) as excinfo:
+        graphml.read(path, schema)
+
+    assert excinfo.value.path == str(path)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="the GraphML reader does not check the root element and reads "
+    "an XML document of another kind as an empty graph",
+)
+def test_graphml_read_document_of_other_root_raises_format_error(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    path = tmp_path / "export.xml"
+    path.write_text("<html/>", encoding="utf-8")
 
     with pytest.raises(FormatError) as excinfo:
         graphml.read(path, schema)
