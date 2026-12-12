@@ -11,7 +11,7 @@ from typing import Any
 from ._abc import Storage
 from ._abc.storage import EdgeId
 from ._csv_cells import LongCells
-from ._json_file import Serializing
+from ._json_values import Serializing
 from ._logger import get_logger
 
 logger = get_logger()
