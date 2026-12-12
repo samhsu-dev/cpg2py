@@ -7,6 +7,7 @@ import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Iterator, Mapping
 
 from .._abc.storage import EdgeId, Storage
@@ -62,6 +63,9 @@ class _Reading:
             raise SchemaError([f"{self.element}: malformed entry: {error}"]) from error
 
 
+_NO_PROPERTIES: Mapping[str, PropertySpec] = MappingProxyType({})
+
+
 class JoernSchema:
     """The node labels, properties, edge types, edge properties and
     property defaults of one Joern version."""
@@ -76,15 +80,34 @@ class JoernSchema:
         """Initialize from node labels in node kind order, with the
         PropertySpec of each of their properties, from edge types
         with their edge property key, and from property defaults."""
-        self.version = version
-        self.node_labels: tuple[str, ...] = tuple(nodes)
-        self.edge_types: tuple[str, ...] = tuple(edges)
-        self.__kinds = {label: i for i, label in enumerate(self.node_labels)}
+        self.__version = version
+        self.__node_labels = tuple(nodes)
+        self.__edge_types = tuple(edges)
+        self.__kinds = {label: i for i, label in enumerate(nodes)}
         self.__nodes: dict[str, dict[str, PropertySpec]] = {
             label: dict(props) for label, props in nodes.items()
         }
+        # Read-only views of __nodes, which properties hands out.
+        self.__views = {
+            label: MappingProxyType(props) for label, props in self.__nodes.items()
+        }
         self.__edges = dict(edges)
         self.__defaults = dict(defaults)
+
+    @property
+    def version(self) -> str:
+        """The Joern version of the schema."""
+        return self.__version
+
+    @property
+    def node_labels(self) -> tuple[str, ...]:
+        """The node labels in node kind order."""
+        return self.__node_labels
+
+    @property
+    def edge_types(self) -> tuple[str, ...]:
+        """The edge types."""
+        return self.__edge_types
 
     @classmethod
     def bundled(cls) -> JoernSchema:
@@ -143,8 +166,9 @@ class JoernSchema:
         return self.__nodes.get(label, {}).get(name)
 
     def properties(self, label: str) -> Mapping[str, PropertySpec]:
-        """Return the specs of every property of label."""
-        return self.__nodes.get(label, {})
+        """Return a read-only view of the specs of every property of
+        label."""
+        return self.__views.get(label, _NO_PROPERTIES)
 
     def edge_property(self, edge_type: str) -> str | None:
         """Return the edge property key of edge_type, or None."""

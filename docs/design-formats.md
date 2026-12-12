@@ -32,7 +32,7 @@ Module layout: `src/cpg2py/_loaders.py` holds `load_storage`, `save_json`, `save
 ### JoernSchema
 
 - **Responsibility**: answers which node labels, properties, edge types and edge properties one Joern version accepts, and checks a storage against them.
-- **State**: `version: str`; `node_labels: tuple[str, ...]` in [node kind](glossary-formats.md#node-kind) order; the `PropertySpec` per node label and property; `edge_types: tuple[str, ...]`; the edge property key per edge type; the default value per property.
+- **State**: `version: str`; `node_labels: tuple[str, ...]` in [node kind](glossary-formats.md#node-kind) order; the `PropertySpec` per node label and property; `edge_types: tuple[str, ...]`; the edge property key per edge type; the default value per property. A schema is read-only: `version`, `node_labels` and `edge_types` refuse assignment, and every mapping the schema returns is a read-only view.
 - **`bundled() -> JoernSchema`** (class method)
   - **Behavior:** loads the schema file shipped in the package, read with `importlib.resources`; the result is cached.
   - **Output:** the schema of Joern 4.0.655.
@@ -134,7 +134,6 @@ except FormatError as error:
 - How does the OverflowDB reader read a list element stored as value type 10 with a nil value (a null element)? The reader raises `FormatError` for value type 10, and neither OverflowDB sample holds one.
 - Where do the incoming edges go of an OverflowDB record whose incoming lists name fewer edges than the node has? `GraphBuilder` places the unnamed ones after the named ones in edge index order; no sentence of [model.md](model.md) decides it, and neither OverflowDB sample holds such a record.
 - Is a folder without a file named `nodes_<label>_header.csv` a neo4jcsv folder of a graph without nodes, or a broken layout? The neo4jcsv reader, given such a folder under the format `neo4jcsv`, returns an empty graph; `detect_format` does not name such a folder `NEO4J_CSV`, and no sentence of [model.md](model.md) states how many header files a neo4jcsv folder holds at least.
-- A caller can change the cached schema of `JoernSchema.bundled()`, which [model.md](model.md) states as fixed for the life of the process: `properties` returns the dictionary the schema holds, so a write to it changes every later answer of the schema, and the attributes `version`, `node_labels` and `edge_types` accept assignment.
 - `JoernSchema.check`, and `save_flatgraph` through it, raise `TypeError` in place of `SchemaError` for a node whose `label` is a list or a dictionary, since the check looks the label up before it tests its type, and `ValueError` for an `INT` property value of more than 4300 decimal digits, since the problem text holds the decimal text of the value and Python refuses that conversion.
 - `JoernSchema.from_json` loads a schema file whose `"version"` is no string, whose edge `"property"` is neither a string nor `null`, or whose `"defaults"` is no object, and raises no `SchemaError`: it converts the version with `str()` and keeps the other two values as they are.
 - `FlatgraphWriter.write`, and `save_flatgraph` through it, raise `ValueError` for a node whose identifier is a decimal text of more than 4300 digits, since Python's limit on the conversion of decimal text to `int` refuses the parse of the identifier; such a node gets no position.
