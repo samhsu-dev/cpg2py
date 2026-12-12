@@ -25,6 +25,9 @@ test_graphml_read_unknown_attr_type_raises_format_error:
 test_graphml_read_document_of_other_root_raises_format_error:
     Disabled reproduction: an XML document whose root element is not
     graphml raises FormatError naming the file.
+test_graphml_read_edge_with_two_properties_raises_format_error:
+    Disabled reproduction: an edge that holds two property data
+    elements raises FormatError naming the file.
 """
 
 from __future__ import annotations
@@ -219,6 +222,35 @@ def test_graphml_read_document_of_other_root_raises_format_error(
 ) -> None:
     path = tmp_path / "export.xml"
     path.write_text("<html/>", encoding="utf-8")
+
+    with pytest.raises(FormatError) as excinfo:
+        graphml.read(path, schema)
+
+    assert excinfo.value.path == str(path)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="the GraphML reader stores every property data element of an "
+    "edge under one property key, so the last of two values replaces the "
+    "first",
+)
+def test_graphml_read_edge_with_two_properties_raises_format_error(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    other_key = (
+        '<key id="edge__FLOW__other" for="edge" attr.name="other"'
+        ' attr.type="string"/>\n'
+    )
+    path = tmp_path / "export.xml"
+    path.write_text(
+        _HEAD.replace("<graph id", other_key + "<graph id")
+        + _NODE.format(1)
+        + '<edge source="1" target="1"><data key="labelE">FLOW</data>'
+        '<data key="edge__FLOW__property">a</data>'
+        '<data key="edge__FLOW__other">b</data></edge>\n' + _TAIL,
+        encoding="utf-8",
+    )
 
     with pytest.raises(FormatError) as excinfo:
         graphml.read(path, schema)
