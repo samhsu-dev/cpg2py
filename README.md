@@ -12,7 +12,7 @@ Load [Joern](https://joern.io/) CPG files into Python, query and change them, an
 
 ## Install
 
-Prerequisites: Python 3.8 or later, and either [uv](https://docs.astral.sh/uv/) or pip.
+Prerequisites: Python 3.11 or later, and either [uv](https://docs.astral.sh/uv/) or pip.
 
 Install with uv:
 

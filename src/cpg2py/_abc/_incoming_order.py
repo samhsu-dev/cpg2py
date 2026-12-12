@@ -30,7 +30,7 @@ def incoming_order(recorded: Recorded, out: Outgoing) -> list[int]:
         appends[t](e)
     matching = _Matching(recorded, out)
     # One edge type at a time, so the tables hold one edge type.
-    for etype, group in zip(recorded.types, by_type):
+    for etype, group in zip(recorded.types, by_type, strict=True):
         matching.match(etype, group)
     return matching.order()
 
@@ -61,7 +61,7 @@ class _Matching:
         keys = [out_src[e] * nodes + out_dst[e] for e in group]
         # Edges of one key share their source, so the counting sort
         # by source keeps their addition order.
-        first = dict(zip(reversed(keys), reversed(group)))
+        first = dict(zip(reversed(keys), reversed(group), strict=True))
         later: dict[int, deque[int]] = {}
         if len(first) < len(keys):
             later = self._parallel(keys, group, first)
@@ -79,7 +79,7 @@ class _Matching:
         """Return, per key of parallel edges, its edges other than the
         first in edge index order."""
         later: dict[int, deque[int]] = {}
-        for key, e in zip(keys, group):
+        for key, e in zip(keys, group, strict=True):
             if first[key] != e:
                 queue = later.get(key)
                 if queue is None:
@@ -103,7 +103,7 @@ class _Matching:
         index, taking the index out of first or later."""
         nodes = self._nodes
         in_src, in_dst, in_pos = named_edges
-        keys = [s * nodes + d for s, d in zip(in_src, in_dst)]
+        keys = [s * nodes + d for s, d in zip(in_src, in_dst, strict=True)]
         found = list(map(first.pop, keys, repeat(_NO_EDGE, len(keys))))
         if _NO_EDGE in found:
             for i, e in enumerate(found):
@@ -115,7 +115,7 @@ class _Matching:
                 elif in_pos[i] < self._missing[0]:
                     self._missing = (in_pos[i], in_src[i], in_dst[i])
         named = self._named
-        for pos, e in zip(in_pos, found):
+        for pos, e in zip(in_pos, found, strict=True):
             named[pos] = e
 
     def order(self) -> list[int]:

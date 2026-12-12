@@ -35,7 +35,7 @@ from cpg2py._abc import Storage
 from cpg2py._cpg import CpgEdge, CpgGraph
 
 AddEdge = Callable[[str, str, str], None]
-NodeIds = Callable[[Any], "list[str]"]
+NodeIds = Callable[[Any], list[str]]
 
 
 # Typed relations

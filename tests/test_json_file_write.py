@@ -45,7 +45,7 @@ import pytest
 from cpg2py import Storage, load_storage, save_json
 from cpg2py._abc.base import GraphBuilder
 
-Snapshot = Callable[[Storage], "dict[str, Any]"]
+Snapshot = Callable[[Storage], dict[str, Any]]
 
 
 def _reordered() -> Storage:

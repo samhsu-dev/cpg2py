@@ -8,7 +8,7 @@ from array import array
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from .._abc.storage import EdgeId, Storage
 from ._flatgraph_body import FlatgraphBody
@@ -24,9 +24,8 @@ _WRITE_TYPES = {
 }
 
 # The node at each position of each kind; None at a position no node
-# takes. Evaluated at import, where Python before 3.10 has no `X | Y`
-# of types.
-_Positions = list[list[Optional[str]]]
+# takes.
+_Positions = list[list[str | None]]
 
 # (kind, edge type, direction) of one edge array of the file.
 _EdgeGroup = tuple[int, str, int]
@@ -288,6 +287,6 @@ def _parallel_edges_by_key(edges: Iterable[EdgeId]) -> list[EdgeId]:
     for group in places.values():
         if len(group) > 1:
             by_key = sorted((given[i] for i in group), key=lambda e: e[3])
-            for i, eid in zip(group, by_key):
+            for i, eid in zip(group, by_key, strict=True):
                 ordered[i] = eid
     return ordered

@@ -13,13 +13,13 @@ Paired designs: [design-storage.md](design-storage.md), [design-storage-base-lay
 - **[struct]** `struct.unpack_from("<q", raw, 8)` reads the flatgraph manifest offset.
 - **[zstandard]** `ZstdDecompressor().decompress(data, max_output_size=n)` — needs `max_output_size` when the frame omits its content size; `ZstdCompressor().compress(data)` writes the content size into the frame.
 - **[compression.zstd]** (Python 3.14 and later) `compression.zstd.decompress(data)` and `compress(data)` — decompress and compress one zstd frame with the standard library.
-- **[importlib.resources]** `files("cpg2py._formats").joinpath("schema-4.0.655.json").read_text("utf-8")` reads the bundled schema; `importlib.resources.files` exists from Python 3.9, so Python 3.8 uses `importlib.resources.read_text(package, name)`.
+- **[importlib.resources]** `files("cpg2py._formats").joinpath("schema-4.0.655.json").read_text("utf-8")` reads the bundled schema.
 - **[xml.etree.ElementTree]** `iterparse(path, events=("end",))` reads a GraphML file element by element; `elem.clear()` after each `<node>` and `<edge>` keeps memory bounded.
 - **[os]** `os.replace(tmp, path)` renames atomically within one file system, so the temporary file is created in the target directory.
 
 ## Libraries
 
-- Runtime: Python standard library, plus `zstandard>=0.22` on Python before 3.14 (`zstandard>=0.22; python_version < "3.14"`) for flatgraph files; `requires-python = ">=3.8"`.
+- cpg2py requires Python 3.11 or later (`requires-python = ">=3.11"`). On Python 3.11–3.13, flatgraph files require `zstandard>=0.22 ; python_full_version < '3.14'`.
 - Build backend: `uv_build` `>=0.9.0,<0.14`; the wheel ships `py.typed` and `cpg2py/_formats/schema-4.0.655.json`.
 - Development group: `mypy>=1.14`, `pytest>=8.3`, `pytest-cov>=5.0`, `ruff>=0.15`.
 
@@ -36,7 +36,7 @@ Paired designs: [design-storage.md](design-storage.md), [design-storage-base-lay
 - `tests/data/tiny-odb.bin` is the OverflowDB file that `joern-parse --language php` of Joern 2.0.448 writes for the whole program.
 - `tests/data/tiny-odb-partial.bin` is the OverflowDB file Joern 2.0.448 writes for that program when its PHP AST pass fails: it holds only the `META_DATA`, `FILE`, `NAMESPACE` and two `NAMESPACE_BLOCK` nodes and their `REF` and `SOURCE_FILE` edges.
 - Regenerate the bundled schema with `joern --script tools/dump_schema.sc --param out=src/cpg2py/_formats/schema-<version>.json`.
-- Every module starts with `from __future__ import annotations`: annotations use `X | None` and built-in generics, which Python 3.8 accepts only as strings.
+- Use `from __future__ import annotations` in every module to postpone evaluation of forward references and `array` type annotations.
 - Public names are re-exported from `cpg2py/__init__.py` and listed in its `__all__`; modules and packages with a leading underscore are private.
 
 ## Design-specific

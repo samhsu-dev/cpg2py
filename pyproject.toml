@@ -16,14 +16,11 @@ keywords = ["Joern", "CPG", "Graph", "CSV"]
 dependencies = [
     "zstandard>=0.22 ; python_full_version < '3.14'",
 ]
-requires-python = ">=3.8"
+requires-python = ">=3.11"
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -57,6 +54,7 @@ show_missing = true
 fail_under = 90
 
 [tool.mypy]
+python_version = "3.11"
 strict = true
 files = ["src"]
 
@@ -65,6 +63,9 @@ line-length = 88
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "N", "UP", "B", "C4", "SIM", "PLC2701"]
+# StrEnum would make str(GraphFormat.FLATGRAPH) return "flatgraph"
+# instead of "GraphFormat.FLATGRAPH".
+ignore = ["UP042"]
 preview = true
 explicit-preview-rules = true
 
