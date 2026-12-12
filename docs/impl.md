@@ -31,6 +31,7 @@ Paired designs: [design-storage.md](design-storage.md), [design-storage-base-lay
 - `uv run ruff check` — lint rules `E`, `W`, `F`, `I`, `N`, `UP`, `B`, `C4`, `SIM`, `PLC2701`, without `UP042`, since `StrEnum` changes what `str()` returns for an enumeration member; line length 88, docstring and comment length 72.
 - `uv run mypy` — strict mode over `src`.
 - `uv run pytest --cov` — runs `tests/` with coverage; warnings fail a test, except `DeprecationWarning`.
+- `uv build` — writes the source distribution and the wheel of the version in `pyproject.toml` to `dist/`; `uv publish` uploads them to PyPI.
 - `CPG2PY_JOERN=<joern-cli folder> uv run pytest tests/test_joern_roundtrip.py` — runs the write-back tests against a Joern 4 installation; without the variable they are skipped.
 - `tests/data/` holds small graph files of one PHP program in every graph file format, produced by Joern 4.0.655 (flatgraph and exports) and Joern 2.0.448 (OverflowDB).
 - `tests/data/tiny-odb.bin` is the OverflowDB file that `joern-parse --language php` of Joern 2.0.448 writes for the whole program.
