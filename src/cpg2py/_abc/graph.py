@@ -220,8 +220,13 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
     ) -> Iterable[_GenericNode]:
         """Return descendants in BFS order, excluding node.
 
-        Follow edges accepted by where up to max_depth edges from
-        node, or without a limit for None.
+        Args:
+            node: Starting node
+            where: Condition on outgoing edges
+            max_depth: Maximum number of edges, or None for no limit
+
+        Returns:
+            Descendants in breadth-first order, each at most once
 
         Raises:
             ValueError: If node belongs to another storage or
@@ -230,7 +235,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         """
         self._check_storage(node, "node")
         _check_max_depth(max_depth)
-        return _bfs(node, lambda n: self.successors(n, where), max_depth)
+        return _bfs(node, lambda n: self._successors(n.node_id, where), max_depth)
 
     def ancestors(
         self,
@@ -240,8 +245,13 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
     ) -> Iterable[_GenericNode]:
         """Return ancestors in BFS order, excluding node.
 
-        Follow edges accepted by where up to max_depth edges from
-        node, or without a limit for None.
+        Args:
+            node: Starting node
+            where: Condition on incoming edges
+            max_depth: Maximum number of edges, or None for no limit
+
+        Returns:
+            Ancestors in breadth-first order, each at most once
 
         Raises:
             ValueError: If node belongs to another storage or
@@ -250,7 +260,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         """
         self._check_storage(node, "node")
         _check_max_depth(max_depth)
-        return _bfs(node, lambda n: self.predecessors(n, where), max_depth)
+        return _bfs(node, lambda n: self._predecessors(n.node_id, where), max_depth)
 
 
 def _bfs(

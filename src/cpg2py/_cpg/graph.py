@@ -94,7 +94,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
             visited.add(current.node_id)
             if current.type == _FILE_TYPE or _TOP_FILE_FLAG in current.flags:
                 return current
-            above = list(self.predecessors(current, _leads_to_top_file))
+            above = list(self._predecessors(current.node_id, _leads_to_top_file))
             # Reversed, so the first predecessor is searched first.
             stack.extend(reversed(above))
         raise TopFileNotFoundError(node.node_id)
@@ -114,7 +114,9 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Raises:
             ValueError: If node belongs to another storage.
         """
-        return self.successors(node, lambda e: e.edge_type == _PARENT_OF and where(e))
+        return super().successors(
+            node, lambda e: e.edge_type == _PARENT_OF and where(e)
+        )
 
     def parents(
         self, node: CpgNode, where: EdgeCondition = always_true
@@ -131,7 +133,9 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Raises:
             ValueError: If node belongs to another storage.
         """
-        return self.predecessors(node, lambda e: e.edge_type == _PARENT_OF and where(e))
+        return super().predecessors(
+            node, lambda e: e.edge_type == _PARENT_OF and where(e)
+        )
 
     def flows_to(
         self, node: CpgNode, where: EdgeCondition = always_true
@@ -148,7 +152,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Raises:
             ValueError: If node belongs to another storage.
         """
-        return self.successors(node, lambda e: e.edge_type == _FLOWS_TO and where(e))
+        return super().successors(node, lambda e: e.edge_type == _FLOWS_TO and where(e))
 
     def flows_from(
         self, node: CpgNode, where: EdgeCondition = always_true
@@ -165,4 +169,6 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Raises:
             ValueError: If node belongs to another storage.
         """
-        return self.predecessors(node, lambda e: e.edge_type == _FLOWS_TO and where(e))
+        return super().predecessors(
+            node, lambda e: e.edge_type == _FLOWS_TO and where(e)
+        )

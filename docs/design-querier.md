@@ -82,7 +82,7 @@ Methods:
 
 - **Responsibility**: reads and writes the properties of one node.
 - **State**: the storage, in the attribute `_storage`; the node identifier, in the attribute `_node_id`. A subclass must not assign or define the names `NodeQuerier` keeps for itself: these two attributes and the method `_reads`.
-- **Storage test**: `NodeQuerier._reads(storage: Storage) -> bool` compares storage objects by identity. Every graph querier method that takes a node querier uses `GraphQuerier._check_storage` at the call, before any iteration or depth check. A different storage raises `ValueError` with the message `<parameter> '<node_id>' is a node querier of another storage`, even when both storages have equal contents. Two graph queriers over the same storage may use each other's node queriers.
+- **Storage test**: `NodeQuerier._reads(storage: Storage) -> bool` compares storage objects by identity. Every graph querier method that takes a node querier uses `GraphQuerier._check_storage` at the call, before any iteration or depth check. A traversal method checks its node argument once at the call and reads edges directly from the storage, so overriding one traversal method does not change another. A different storage raises `ValueError` with the message `<parameter> '<node_id>' is a node querier of another storage`, even when both storages have equal contents. Two graph queriers over the same storage may use each other's node queriers.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 
 Methods:

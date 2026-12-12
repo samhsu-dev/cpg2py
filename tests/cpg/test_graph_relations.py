@@ -1,5 +1,8 @@
 """Tests of the typed relations of CpgGraph (cpg2py._cpg.graph).
 
+test_cpg_graph_traversal_ignores_neighbor_overrides:
+    Overriding successors and predecessors leaves other traversals
+    unchanged.
 test_cpg_graph_relation_foreign_node_raises_at_call:
     Each relation refuses a node querier of another storage.
 test_cpg_graph_relation_follows_edges_of_its_type_and_direction:
@@ -34,10 +37,44 @@ from typing import Any
 import pytest
 
 from cpg2py._abc import Storage
-from cpg2py._cpg import CpgEdge, CpgGraph
+from cpg2py._cpg import CpgEdge, CpgGraph, CpgNode
 
 AddEdge = Callable[[str, str, str], None]
 NodeIds = Callable[[Any], list[str]]
+
+
+class _NoNeighbors(CpgGraph):
+    """Hide all neighbors in the two public one-step traversals."""
+
+    def successors(self, node: CpgNode, where: Any = None) -> list[CpgNode]:
+        return []
+
+    def predecessors(self, node: CpgNode, where: Any = None) -> list[CpgNode]:
+        return []
+
+
+@pytest.mark.parametrize(
+    "visit",
+    [
+        pytest.param(lambda g: g.descendants(g.node("1")), id="descendants"),
+        pytest.param(lambda g: g.ancestors(g.node("2")), id="ancestors"),
+        pytest.param(lambda g: g.children(g.node("1")), id="children"),
+        pytest.param(lambda g: g.parents(g.node("2")), id="parents"),
+        pytest.param(lambda g: g.flows_to(g.node("2")), id="flows-to"),
+        pytest.param(lambda g: g.flows_from(g.node("3")), id="flows-from"),
+        pytest.param(lambda g: [g.top_file_node(g.node("2"))], id="top-file"),
+    ],
+)
+def test_cpg_graph_traversal_ignores_neighbor_overrides(
+    storage: Storage, add_edge: AddEdge, visit: Callable[[CpgGraph], Any]
+) -> None:
+    add_edge("1", "2", "PARENT_OF")
+    add_edge("2", "3", "FLOWS_TO")
+    storage.set_node_property("1", "type", "File")
+
+    expected = [node.node_id for node in visit(CpgGraph(storage))]
+
+    assert [node.node_id for node in visit(_NoNeighbors(storage))] == expected
 
 
 # Typed relations

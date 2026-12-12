@@ -14,15 +14,17 @@ def _refused(what: str) -> ValueError:
 
 def edge_key(value: Any) -> int:
     """Return the non-negative integer stated by an edge key."""
-    if isinstance(value, bool):
-        raise _refused("a boolean")
-    if isinstance(value, float):
-        raise _refused(repr(value))
+    if type(value) is int and value >= 0:
+        return value
     if isinstance(value, str):
         try:
             return decimal_int(value)
         except ValueError:
             raise _refused(f"the text {value[:40]!r}") from None
+    if isinstance(value, bool):
+        raise _refused("a boolean")
+    if isinstance(value, float):
+        raise _refused(repr(value))
     try:
         key = index(value)
     except TypeError:
