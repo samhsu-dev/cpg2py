@@ -1,12 +1,14 @@
 """What the neo4jcsv, GraphML, GraphSON and OverflowDB readers share:
-NodeTable with the node property rule, the edge property name and the
-edge check; and the value decoders of the first three."""
+NodeTable with the node property rule, the edge property name and
+FileEdges, which raises the errors of a GraphBuilder as FormatError;
+and the value decoders of the first three."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from typing import Any, Callable
 
-from .._abc.base import GraphBuilder
+from .._abc.base import GraphBase, GraphBuilder
 from .._exceptions import FormatError
 from .schema import JoernSchema, PropertyQuantity, PropertyType
 
@@ -75,21 +77,54 @@ class NodeTable:
         return builder
 
 
-def add_edge(
-    builder: GraphBuilder,
-    path: str,
-    src: str,
-    dst: str,
-    etype: str,
-    props: dict[str, Any],
-) -> None:
-    """Add an edge, raising FormatError when an end names no node."""
-    try:
-        builder.add_edge(src, dst, etype, props)
-    except KeyError as error:
-        raise FormatError(
-            path, f"{etype} edge {src} -> {dst}: no node {error}"
-        ) from None
+class FileEdges:
+    """Records the edges of one graph file in a GraphBuilder, raising
+    each error of the builder as a FormatError that names the file."""
+
+    def __init__(self, builder: GraphBuilder, path: str) -> None:
+        self.__builder = builder
+        self.__path = path
+
+    def add_edge(
+        self, src: str, dst: str, etype: str, props: Mapping[str, Any]
+    ) -> None:
+        """Record an edge.
+
+        Raises:
+            FormatError: If src or dst names no node.
+        """
+        try:
+            self.__builder.add_edge(src, dst, etype, props)
+        except KeyError as error:
+            raise FormatError(
+                self.__path, f"{etype} edge {src} -> {dst}: no node {error}"
+            ) from error
+
+    def add_in_edges(self, dst: str, etype: str, srcs: Iterable[str]) -> None:
+        """Record that the next incoming edges of dst are edges of
+        etype from srcs, in that order.
+
+        Raises:
+            FormatError: If dst or a source names no node.
+        """
+        try:
+            self.__builder.add_in_edges(dst, etype, srcs)
+        except KeyError as error:
+            raise FormatError(
+                self.__path, f"incoming {etype} edge {error.args[0]} -> {dst}: no node"
+            ) from error
+
+    def freeze(self) -> GraphBase:
+        """Create the GraphBase of the builder.
+
+        Raises:
+            FormatError: If add_in_edges named more edges from a source
+                of an edge type than its target has.
+        """
+        try:
+            return self.__builder.freeze()
+        except ValueError as error:
+            raise FormatError(self.__path, str(error)) from error
 
 
 def edge_property_name(schema: JoernSchema, etype: str) -> str:

@@ -26,7 +26,7 @@ from .._abc.base import GraphBase
 from .._exceptions import FormatError
 from . import _msgpack, _mvstore
 from ._decode import DecodeError
-from ._export import NodeTable, add_edge, edge_property_name
+from ._export import FileEdges, NodeTable, edge_property_name
 from .schema import JoernSchema
 
 # OverflowDB ValueTypes ids (overflowdb-core 1.193).
@@ -206,17 +206,9 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
             incoming.extend((nid, etype, srcs) for etype, srcs in into)
     except DecodeError as error:
         raise FormatError(name, str(error)) from error
-    builder = table.builder()
+    file_edges = FileEdges(table.builder(), name)
     for src, dst, etype, props in edges:
-        add_edge(builder, name, src, dst, etype, props)
+        file_edges.add_edge(src, dst, etype, props)
     for dst, etype, srcs in incoming:
-        try:
-            builder.add_in_edges(dst, etype, srcs)
-        except KeyError as error:
-            raise FormatError(
-                name, f"incoming {etype} edge {error.args[0]} -> {dst}: no node"
-            ) from None
-    try:
-        return builder.freeze()
-    except ValueError as error:
-        raise FormatError(name, str(error)) from None
+        file_edges.add_in_edges(dst, etype, srcs)
+    return file_edges.freeze()

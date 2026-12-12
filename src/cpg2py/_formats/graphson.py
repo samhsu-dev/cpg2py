@@ -8,7 +8,7 @@ from typing import Any
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
-from ._export import NodeTable, add_edge, edge_property_name
+from ._export import FileEdges, NodeTable, edge_property_name
 from .schema import JoernSchema
 
 _GRAPH = "tinker:graph"
@@ -45,7 +45,7 @@ def _read(path: str, document: Any, schema: JoernSchema) -> GraphBase:
             name: _values(path, prop) for name, prop in vertex["properties"].items()
         }
         table.add(str(_value(path, vertex["id"])), str(vertex["label"]), values)
-    builder = table.builder()
+    file_edges = FileEdges(table.builder(), path)
     for edge in graph["edges"]:
         etype = str(edge["label"])
         props = {
@@ -54,8 +54,8 @@ def _read(path: str, document: Any, schema: JoernSchema) -> GraphBase:
         }
         src = str(_value(path, edge["outV"]))
         dst = str(_value(path, edge["inV"]))
-        add_edge(builder, path, src, dst, etype, props)
-    return builder.freeze()
+        file_edges.add_edge(src, dst, etype, props)
+    return file_edges.freeze()
 
 
 def read(path: Path, schema: JoernSchema) -> GraphBase:

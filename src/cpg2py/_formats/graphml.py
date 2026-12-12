@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
-from ._export import DECODERS, NodeTable, add_edge, edge_property_name
+from ._export import DECODERS, FileEdges, NodeTable, edge_property_name
 from .schema import JoernSchema
 
 _NODE_LABEL = "labelV"
@@ -96,10 +96,10 @@ class _Reader:
                         elem.clear()
         except ET.ParseError as error:
             raise self.fail(f"malformed XML: {error}") from None
-        builder = self.table.builder()
+        file_edges = FileEdges(self.table.builder(), self.path)
         for src, dst, etype, props in self.edges:
-            add_edge(builder, self.path, src, dst, etype, props)
-        return builder.freeze()
+            file_edges.add_edge(src, dst, etype, props)
+        return file_edges.freeze()
 
 
 def read(path: Path, schema: JoernSchema) -> GraphBase:

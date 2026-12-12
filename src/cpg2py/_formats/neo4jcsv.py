@@ -8,7 +8,7 @@ from typing import Any
 
 from .._abc.base import GraphBase, GraphBuilder
 from .._exceptions import FormatError
-from ._export import DECODERS, NodeTable, add_edge, edge_property_name
+from ._export import DECODERS, FileEdges, NodeTable, edge_property_name
 from .schema import JoernSchema
 
 _LIST_SEPARATOR = ";"
@@ -106,6 +106,7 @@ def _read_edges(header: Path, builder: GraphBuilder, schema: JoernSchema) -> Non
     if len(columns) > 1:
         raise FormatError(file.header, f"{len(columns)} edge property columns")
     path = str(file.data)
+    file_edges = FileEdges(builder, path)
     for line, row in file.rows():
         etype = row[at_type]
         props: dict[str, Any] = {}
@@ -118,7 +119,7 @@ def _read_edges(header: Path, builder: GraphBuilder, schema: JoernSchema) -> Non
                 props[edge_property_name(schema, etype)] = column.decode(row[i])
             except ValueError as error:
                 raise FormatError(path, f"row {line}: {error}") from None
-        add_edge(builder, path, row[at_src], row[at_dst], etype, props)
+        file_edges.add_edge(row[at_src], row[at_dst], etype, props)
 
 
 def read(path: Path, schema: JoernSchema) -> GraphBase:
@@ -139,4 +140,6 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
     builder = table.builder()
     for header in sorted(folder.glob("edges_*" + _HEADER_SUFFIX)):
         _read_edges(header, builder, schema)
+    # No edge key and no incoming order is recorded, so freeze raises
+    # nothing.
     return builder.freeze()
