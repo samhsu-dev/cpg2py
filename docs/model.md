@@ -30,9 +30,10 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 
 ## Invariants
 
-- Every node identifier, every source, target and edge type of an edge identifier, and every property key is a string; every edge key is a non-negative integer.
+- Every node identifier, every source, target and edge type of an edge identifier, and every property key is a string; every edge key is a non-negative integer, with no upper bound.
+- An edge key is given as an integer, as a floating-point number whose value is an integer, or as a text of one or more decimal digits; a boolean, a negative number, a number whose value is not an integer and any other value are refused. An edge identifier is given as a tuple of three or four items. A refused edge key or edge identifier is an error and changes nothing.
 - A storage holds at most one node per node identifier.
-- A storage holds at most one edge per edge identifier. The edges with the same source, target and edge type have the edge keys `0`, `1`, … without a gap at the time a reader creates them, ordered as the graph file lists them. An edge identifier given without an edge key names edge key `0`.
+- A storage holds at most one edge per edge identifier. A reader of a graph file format that states no edge keys gives the edges with the same source, target and edge type the edge keys `0`, `1`, … without a gap, ordered as the graph file lists them. A reader of a format that states edge keys, the JSON file and the phpjoern edge CSV file, keeps each stated edge key as stated. An edge identifier given without an edge key names edge key `0`.
 - An edge added without an edge key holds the smallest edge key that no edge with the same source, target and edge type held when it was added, so such an addition always adds an edge. An edge added under an edge key holds that key; when the storage already holds an edge with that edge identifier, the storage stays unchanged and the addition names the held edge.
 - Removing an edge leaves the edge keys of the other edges unchanged.
 - The source and the target of every edge are nodes of the storage; adding an edge whose source or target is not a node fails and leaves the storage unchanged.
@@ -102,7 +103,7 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 - The file is UTF-8, tab-separated, with a header row.
 - Each row names the source, target and edge type from the columns `start`, `end` and `type`. A row with no cell under one of these headers takes that part from `start:str`, `end:str` or `type:str` instead.
 - A source or target that no node row created becomes a node with no properties.
-- A row with a non-empty cell under `key:int` takes that integer as its edge key; every other row takes edge key `0`. A `key:int` cell that is not an integer is an error.
+- A row with a non-empty cell under `key:int` takes that integer as its edge key; every other row takes edge key `0`. The cell holds decimal digits only, of any count; any other non-empty `key:int` cell is an error.
 - Every column of the row except `key:int` becomes a property of the edge; a second row with the same source, target, edge type and edge key adds no edge and overwrites the properties of the same keys.
 
 **Storage → phpjoern CSV pair**
@@ -118,7 +119,8 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 
 - The file is UTF-8 JSON with the two top-level keys `"nodes"` and `"edges"` and the optional top-level key `"incoming"`.
 - `"nodes"` maps each node identifier to an object of its properties.
-- `"edges"` is an array of objects with keys `"from"`, `"to"`, `"type"`, an optional `"key"` (the edge key, default `0`) and an optional `"props"` object of edge properties.
+- `"edges"` is an array of objects with keys `"from"`, `"to"`, `"type"`, an optional `"key"` (the edge key) and an optional `"props"` object of edge properties. A `"key"` is a non-negative JSON integer of any size, a JSON number whose value is such an integer, or a string of decimal digits; any other `"key"` except `null` is an error. An edge object without `"key"`, or with `"key": null`, states no edge key.
+- Reading keeps every stated edge key. The edge objects that state no edge key take their edge keys in `"edges"` order: each takes the smallest edge key that no edge object of the file with the same source, target and edge type states and that no earlier edge object took.
 - `"incoming"` maps a node identifier to an array of `[edge type, source node identifier]` pairs, one per incoming edge it names, in the order of the incoming edges of that node.
 - Property values are JSON-serializable.
 - Example: `{"nodes": {"1": {"name": "a"}, "2": {}}, "edges": [{"from": "1", "to": "2", "type": "CONNECTS", "key": 0, "props": {}}]}`.

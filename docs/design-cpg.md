@@ -36,7 +36,7 @@ Methods:
   - **Behavior:** creates the `CpgEdge`.
   - **Input:** `source`, `target`, the source and target node identifiers; `edge_type`, the edge type; `key`, the [edge key](glossary-graph.md#edge-key).
   - **Output:** the `CpgEdge`.
-  - **Errors:** `EdgeNotFoundError` when the edge is absent.
+  - **Errors:** `EdgeNotFoundError` when the edge is absent; `ValueError` when the edge key check of [design-storage.md](design-storage.md) refuses `key`.
 - **`children(node: CpgNode, where: EdgeCondition = ...) -> Iterable[CpgNode]`**
   - **Behavior:** `successors` over edges with `CpgEdge.type == "PARENT_OF"` that `where` accepts.
   - **Input:** `node`, the parent node; `where`, an additional edge condition.
@@ -97,7 +97,7 @@ Methods:
   - **Behavior:** runs the phpjoern CSV reader of `src/cpg2py/_phpjoern_csv.py`, which `load_storage` also runs for a folder of format `PHPJOERN_CSV`, and wraps its storage. `load_cpg_graph` and `save_tsv` take the node file and the edge file as two paths, under any file names; `load_storage` takes one folder and reads its files `nodes.csv` and `rels.csv`. The reader reads the node CSV file, then the edge CSV file, into a new `Storage` under [model.md](model.md) Cross-Structure Contracts. The source, target and edge type columns, `start`, `end` and `type` or their `:str` forms, and the edge key column `key:int` follow that contract. It logs a warning to the `cpg2py` logger for a duplicate node, a duplicate edge and each node it creates for a source or target; the level of that logger decides whether the warning is shown.
   - **Input:** `nodes`, the node file; `edges`, the edge file.
   - **Output:** the `CpgGraph` over the new storage.
-  - **Errors:** `OSError` when a file cannot be read; `ValueError` for a `key:int` cell that is not an integer.
+  - **Errors:** `OSError` when a file cannot be read; `ValueError` for a non-empty `key:int` cell that holds anything but decimal digits.
 - **`save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None`** (`cpg2py`) — Responsibility: writes a storage as a [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) that `load_cpg_graph` reads back.
   - **Behavior:** first checks every node and edge and collects the header of each file, then writes the node file and the edge file under [model.md](model.md) Cross-Structure Contracts "Storage → phpjoern CSV pair", with the nodes in `Storage.nodes` order and the edges in `Storage.edges` order. A cell holds a `str` value as is, the `str()` text of an `int`, `float` or `bool` value, the `json.dumps` text of any other value, and nothing for `None`. Each pass reads every node and edge once.
   - **Input:** `storage`, the graph, which `save_tsv` leaves unchanged; `nodes`, the node file; `edges`, the edge file. Existing files are replaced.
@@ -138,4 +138,3 @@ except NodeNotFoundError as error:
 
 - Should the traversals of `CpgGraph` and `CpgEdge.type` fall back to `edge_type` when an edge has no `type` property? Edges built through `Storage.add_edge` alone are never followed.
 - What does `save_tsv` do with an `int` property value or an edge key of more decimal digits than `sys.get_int_max_str_digits()`, 4300 by default? It takes the cell text from `str()`, which refuses such an `int`, so `save_tsv` raises `ValueError` before a file is opened, where `save_json` raises `TypeError` for the same storage; no sentence states the result.
-- What does the phpjoern CSV reader do with a `key:int` cell of more decimal digits than `sys.get_int_max_str_digits()`? It converts the cell with `int()`, which refuses such a text, so `load_cpg_graph` and `load_storage` raise `ValueError`, the error stated for a cell that is not an integer, although the cell is one.

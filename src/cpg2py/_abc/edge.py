@@ -6,6 +6,7 @@ import abc
 from typing import Any
 
 from .._exceptions import EdgeNotFoundError
+from . import _edge_key
 from ._values import first_not_none
 from .storage import EdgeId, Storage
 
@@ -38,10 +39,13 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
             key: Edge key.
 
         Raises:
+            ValueError: If the edge key check refuses key.
             EdgeNotFoundError: If the storage holds no such edge.
         """
         self.__storage: Storage = storage
-        self.__edge_id: EdgeId = (str(source), str(target), str(edge_type), int(key))
+        if type(key) is not int or key < 0:
+            key = _edge_key.edge_key(key)
+        self.__edge_id: EdgeId = (str(source), str(target), str(edge_type), key)
         if not storage.contains_edge(self.__edge_id):
             raise EdgeNotFoundError(*self.__edge_id)
 

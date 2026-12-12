@@ -7,14 +7,36 @@ from pathlib import Path
 from typing import Any
 
 from ._abc import Storage
+from ._abc._edge_key import edge_key
 from ._abc.base import GraphBuilder
 from ._abc.storage import EdgeId
+from ._decimal import decimal_int
 from ._json_values import Serializing
 
 
-def read_storage(path: Path | str) -> Storage:
+def _long_int(text: str) -> int:
+    """Return the int of a JSON integer of any number of digits."""
+    if text.startswith("-"):
+        return -decimal_int(text[1:])
+    return decimal_int(text)
+
+
+def _load(path: Path | str) -> Any:
+    """Parse the JSON text of a file."""
     with open(path, encoding="utf-8") as f:
-        data: dict[str, Any] = json.load(f)
+        try:
+            return json.load(f)
+        except json.JSONDecodeError:
+            raise
+        except ValueError:
+            # int() refused an integer of very many digits; the second
+            # pass converts every integer without that limit.
+            f.seek(0)
+            return json.load(f, parse_int=_long_int)
+
+
+def read_storage(path: Path | str) -> Storage:
+    data: dict[str, Any] = _load(path)
     if "nodes" not in data or "edges" not in data:
         raise ValueError("JSON must contain top-level 'nodes' and 'edges'")
     builder = GraphBuilder()
@@ -41,7 +63,7 @@ def _add_edge(builder: GraphBuilder, obj: dict[str, Any]) -> None:
     builder.add_node(dst, {})
     key = obj.get("key")
     props = _text_keys(obj.get("props"))
-    builder.add_edge(src, dst, etype, props, None if key is None else int(key))
+    builder.add_edge(src, dst, etype, props, None if key is None else edge_key(key))
 
 
 def _add_in_edges(builder: GraphBuilder, dst: str, pairs: list[list[str]]) -> None:

@@ -7,10 +7,10 @@ Rules the [storage](glossary-graph.md#storage) obeys: [model.md](model.md). `Gra
 - **Classes**: `Storage`
 - **Relationships**: `Storage` contains one `GraphBase` (its [base layer](glossary-graph.md#base-layer)) and its own [delta layer](glossary-graph.md#delta-layer); `GraphQuerier`, `NodeQuerier` and `EdgeQuerier` each hold one `Storage`; `load_storage` creates a `Storage`.
 - **Abstract**: none
-- **Exceptions**: `Storage.nodes` and `Storage.edges` raise `RuntimeError`; `Storage.add_edge` and the node property methods raise `NodeNotFoundError`, and the edge property methods raise `EdgeNotFoundError` (both defined in [design-querier.md](design-querier.md)).
+- **Exceptions**: `Storage.nodes` and `Storage.edges` raise `RuntimeError`; `Storage.add_edge` and the node property methods raise `NodeNotFoundError`, and the edge property methods raise `EdgeNotFoundError` (both defined in [design-querier.md](design-querier.md)); `Storage.add_edge` and every method with a parameter `edge_id` raise `ValueError`.
 - **Dependency roles**: Facade over both layers: `Storage`.
 
-Module layout: `src/cpg2py/_abc/storage.py` holds `Storage` and `EdgeId`.
+Module layout: `src/cpg2py/_abc/storage.py` holds `Storage` and `EdgeId`; `src/cpg2py/_abc/_edge_key.py` holds the edge key check.
 
 The type alias `EdgeId = tuple[str, str, str, int]` names an [edge identifier](glossary-graph.md#edge-identifier) ([source](glossary-graph.md#source), [target](glossary-graph.md#target), [edge type](glossary-graph.md#edge-type), [edge key](glossary-graph.md#edge-key)). Every `Storage` method with a parameter `edge_id` also accepts the 3-tuple `(source, target, edge type)`, which names edge key `0`; every method that returns edge identifiers returns 4-tuples. `add_edge` takes the source, target, edge type and edge key as separate arguments, because the edge key may be left for the storage to choose; every other method takes the edge identifier that `add_edge` returned. A parameter `name` of a property method is the property key; `key` names only the edge key.
 
@@ -25,8 +25,10 @@ The type alias `EdgeId = tuple[str, str, str, int]` names an [edge identifier](g
   - delta of nodes: the set of removed base node indices; for each base node index changed by a property write, its complete property dictionary; for each added node identifier, its property dictionary, in addition order.
   - delta of edges: the set of removed base edge indices; for each base edge index changed by a property write, its complete property dictionary; for each added edge identifier, its property dictionary, in addition order; for each node identifier, of a base node or an added node, that is the source or the target of an added edge, the list of its added outgoing and the list of its added incoming edge identifiers, in addition order.
   - a change counter that every structure change increments.
-- **Input conversion**: every method converts a node identifier, the source, target and edge type of an edge identifier, and each property key with `str()`, and the edge key with `int()`, before use.
-- **Errors**: a method with no Errors entry raises no exception of its own. `add_node`, `remove_node` and `remove_edge` report by their return value whether they changed the storage; every property method raises when its node or edge is absent.
+- **Input conversion**: every method converts a node identifier, the source, target and edge type of an edge identifier, and each property key with `str()` before use.
+- **Edge key check**: `add_edge` and every method with a parameter `edge_id` take the edge key through the function `edge_key` of `src/cpg2py/_abc/_edge_key.py`. It returns an `int` that is not a `bool` and not negative as it is, the integer of a `float` whose value is an integer, the integer of a `str` of one or more decimal digits (the text `str.isdecimal` accepts, of any length), and the integer of any other object with `__index__`; it raises `ValueError` for a `bool`, a negative number, a `float` with a fraction, an infinity or a NaN, any other text and any other value. `EdgeQuerier` and the readers of the JSON file and of the phpjoern edge CSV file call the same function.
+- **Edge identifier check**: a parameter `edge_id` is a `tuple` of three or four items; a tuple of another length and a value that is not a tuple, a list or a string included, raise `ValueError`.
+- **Errors**: a method with no Errors entry raises no exception of its own, apart from the `ValueError` of the two checks above, which `add_edge` and every method with a parameter `edge_id` raise before they read or change the storage. `add_node`, `remove_node` and `remove_edge` report by their return value whether they changed the storage; every property method raises when its node or edge is absent.
 - **Node lookup**: a node identifier names a base node when `index` holds it and its index is not removed, and an added node when the delta holds it; never both.
 - **Edge lookup**: an edge identifier names a base edge when its source is a base node and the outgoing slice of that node holds an edge index with the same target, edge type and edge key that is not removed; it names an added edge when the delta holds it.
 
@@ -44,7 +46,7 @@ Structure methods:
   - **Behavior:** with `key = None`, adds an edge under the smallest edge key not held by an edge with the same source, target and edge type. With an edge key, adds the edge under that key, or changes nothing when the storage holds an edge with that edge identifier. An added edge has no properties; it goes to the delta layer and is appended to the added outgoing edges of its source and the added incoming edges of its target.
   - **Input:** `source` and `target`, the node identifiers; `edge_type`, the edge type; `key`, the edge key or `None`.
   - **Output:** the edge identifier of the added edge, or of the held edge when nothing was added.
-  - **Errors:** `NodeNotFoundError` when `source` or `target` is not a node, naming `source` when both are absent; the storage stays unchanged.
+  - **Errors:** `ValueError` when the edge key check refuses `key`, tested before the nodes; `NodeNotFoundError` when `source` or `target` is not a node, naming `source` when both are absent; the storage stays unchanged.
 - **`contains_edge(edge_id: EdgeId | tuple[str, str, str]) -> bool`**
   - **Behavior:** tests whether the edge exists.
   - **Input:** `edge_id`, the edge identifier.
@@ -127,6 +129,7 @@ Text form:
 
 - `RuntimeError` — the storage changed while `nodes` or `edges` was iterated.
 - `NodeNotFoundError`, `EdgeNotFoundError` — a property method or `add_edge` names a node or an edge the storage does not hold.
+- `ValueError` — the edge key check refuses an edge key, or the edge identifier check refuses a parameter `edge_id`.
 
 ## Caller Examples
 
@@ -150,4 +153,3 @@ print([n.node_id for n in graph.children(graph.node("1"))])  # ['2']
 ## Open Gaps
 
 - Performance risk: `contains_edge`, the edge property methods and `remove_edge` on a base edge scan the outgoing slice of the source; a node with many outgoing edges makes each call linear in that count.
-- Which edge identifier tuples and edge key values does `Storage` reject? It checks neither: a method with a parameter `edge_id` raises `IndexError` for a tuple of fewer than three components and ignores every component after the fourth; `add_edge` stores `int(key)`, so `-1` gives the edge key `-1`, and `True` and `1.7` give the edge key `1`; a `key` that `int()` rejects raises the `ValueError` or `TypeError` of `int()`. [model.md](model.md) Invariants states that every edge key is a non-negative integer.

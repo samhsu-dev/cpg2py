@@ -19,7 +19,7 @@ print(load_storage("graph.json"))  # MultiDiGraph(nodes=2, edges=2)
 
 ## API
 
-An edge identifier `EdgeId` is the tuple `(source, target, edge type, edge key)`. The edge key tells parallel edges, the edges with the same source, target and edge type, apart. Every method with a parameter `edge_id` also accepts `(source, target, edge type)`, which names edge key `0`. Every method that returns edge identifiers returns 4-tuples.
+An edge identifier `EdgeId` is the tuple `(source, target, edge type, edge key)`. The edge key tells parallel edges, the edges with the same source, target and edge type, apart. Every method with a parameter `edge_id` also accepts `(source, target, edge type)`, which names edge key `0`. Every method that returns edge identifiers returns 4-tuples. An edge key is a non-negative integer of any size; a `float` whose value is an integer and a text of decimal digits are taken as that integer. A boolean, a negative number, a number with a fraction or any other value as an edge key raises `ValueError`, and so does an `edge_id` that is not a tuple of three or four items.
 
 Constructors:
 
@@ -29,7 +29,7 @@ Constructors:
 Structure:
 
 - **`add_node(node_id: str) -> bool`** — Adds a node; `False` when it exists.
-- **`add_edge(source: str, target: str, edge_type: str, key: int | None = None) -> EdgeId`** — Without `key`, adds an edge under the smallest edge key that no edge with the same source, target and type holds. With `key`, adds the edge under that key, or changes nothing when that edge exists. Returns the edge identifier. Raises `NodeNotFoundError` when the source or the target is missing.
+- **`add_edge(source: str, target: str, edge_type: str, key: int | None = None) -> EdgeId`** — Without `key`, adds an edge under the smallest edge key that no edge with the same source, target and type holds. With `key`, adds the edge under that key, or changes nothing when that edge exists. Returns the edge identifier. Raises `ValueError` when `key` is not an edge key, tested first, and `NodeNotFoundError` when the source or the target is missing.
 - **`contains_node(node_id: str) -> bool`** — Tests whether the storage holds the node.
 - **`contains_edge(edge_id: EdgeId) -> bool`** — Tests whether the storage holds the edge.
 - **`remove_node(node_id: str) -> bool`** — Removes the node and every edge of the node; `False` when the node is absent.
@@ -76,13 +76,13 @@ JSON file layout read and written by `save_json` and `load_storage`:
  "edges": [{"from": "1", "to": "2", "type": "PARENT_OF", "key": 0, "props": {"type": "PARENT_OF"}}]}
 ```
 
-`load_storage` keeps an edge's `"key"`; an edge without one gets the smallest edge key that no earlier edge with the same source, target and type holds. For a JSON file it raises `ValueError` on invalid JSON, a missing `"nodes"` or `"edges"` key or an edge identifier named twice, and `KeyError` when an edge lacks `"from"`, `"to"` or `"type"`.
+`load_storage` keeps an edge's `"key"` as the file states it, whatever its size; an edge without one, or with `"key": null`, gets the smallest edge key that no `"key"` of the file with the same source, target and type states and that no earlier such edge took. For a JSON file it raises `ValueError` on invalid JSON, a missing `"nodes"` or `"edges"` key, a `"key"` that is not an edge key or an edge identifier named twice, and `KeyError` when an edge lacks `"from"`, `"to"` or `"type"`.
 
 `save_json` adds the top-level key `"incoming"` only when the incoming edges of some node are in an order that `"nodes"` and `"edges"` alone do not give back, such as after reading a flatgraph file. It maps each such node to `[edge type, source]` pairs in incoming order, for example `"incoming": {"2": [["CFG", "3"], ["AST", "1"]]}`; `load_storage` lists those edges first, then the other incoming edges of the node. A pair naming an unknown node raises `KeyError`, and a pair naming more edges than the file holds raises `ValueError`.
 
 ## Gotchas
 
-- Every node identifier, edge identifier component and property key is converted to `str`, and the edge key to `int`.
+- Every node identifier, edge identifier component and property key is converted to `str`; an edge key given as a text of decimal digits or as a `float` of integer value becomes that `int`.
 - Adding or removing a node or edge while iterating `nodes` or `edges` raises `RuntimeError` on the next item.
 - Changing a dictionary that `node_properties` or `edge_properties` returns leaves the storage unchanged; use the `set_*` methods.
 - A self-loop edge appears once in `out_edges` and once in `in_edges`.

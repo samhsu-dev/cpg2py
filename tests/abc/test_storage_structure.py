@@ -26,8 +26,8 @@ test_storage_add_edge_missing_endpoint_raises_node_not_found:
 test_storage_add_edge_different_types_adds_parallel_edges:
     Two edge types between one node pair give two edges.
 test_storage_add_edge_non_string_components_stores_strings:
-    Each component of an edge identifier goes through str(), and the
-    edge key through int().
+    Each component of an edge identifier goes through str(), and a
+    decimal text gives the edge key.
 test_storage_contains_edge_returns_membership:
     contains_edge tells present edges from missing ones.
 test_storage_nodes_returns_insertion_order:

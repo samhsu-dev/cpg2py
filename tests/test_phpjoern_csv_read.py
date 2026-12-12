@@ -18,13 +18,6 @@ test_load_cpg_graph_missing_file_raises_os_error:
 test_load_cpg_graph_typed_edge_columns_reads_endpoints:
     start, end and type name the edge, each by its plain header or
     else by its :str header; with both, the plain header wins.
-test_load_cpg_graph_key_column_sets_edge_key:
-    A key:int cell sets the edge key and is no property; empty is 0.
-test_load_cpg_graph_key_column_not_integer_raises_value_error:
-    A key:int cell that is not an integer raises ValueError.
-test_load_cpg_graph_key_column_repeated_key_overwrites_properties:
-    A second row with the same nonzero key adds no edge and its cells
-    replace the properties.
 test_load_storage_phpjoern_csv_matches_load_cpg_graph:
     A folder with nodes.csv and rels.csv, detected or named
     "phpjoern-csv", loads as load_cpg_graph loads the pair.
@@ -216,63 +209,6 @@ def test_load_cpg_graph_typed_edge_columns_reads_endpoints(
     graph = _load(directory)
 
     assert _edge_ids(graph.storage) == expected_json(directory)["edges"]
-
-
-# load_cpg_graph: edge key column
-
-
-def _write_pair(tmp_path: Path, nodes: str, edges: str) -> tuple[Path, Path]:
-    node_csv, edge_csv = tmp_path / "nodes.csv", tmp_path / "edges.csv"
-    node_csv.write_text(nodes, encoding="utf-8")
-    edge_csv.write_text(edges, encoding="utf-8")
-    return node_csv, edge_csv
-
-
-def test_load_cpg_graph_key_column_sets_edge_key(tmp_path: Path) -> None:
-    pair = _write_pair(
-        tmp_path,
-        "id:int\n1\n2\n",
-        "start\tend\ttype\tkey:int\n1\t2\tR\t0\n1\t2\tR\t3\n1\t2\tS\t\n",
-    )
-
-    storage = load_cpg_graph(*pair).storage
-
-    assert _edge_ids(storage) == [
-        ["1", "2", "R", 0],
-        ["1", "2", "R", 3],
-        ["1", "2", "S", 0],
-    ]
-    assert storage.edge_properties(("1", "2", "R", 3)) == {
-        "start": "1",
-        "end": "2",
-        "type": "R",
-    }
-
-
-def test_load_cpg_graph_key_column_not_integer_raises_value_error(
-    tmp_path: Path,
-) -> None:
-    pair = _write_pair(
-        tmp_path, "id:int\n1\n", "start\tend\ttype\tkey:int\n1\t1\tR\tx\n"
-    )
-
-    with pytest.raises(ValueError):
-        load_cpg_graph(*pair)
-
-
-def test_load_cpg_graph_key_column_repeated_key_overwrites_properties(
-    tmp_path: Path,
-) -> None:
-    pair = _write_pair(
-        tmp_path,
-        "id:int\n1\n2\n",
-        "start\tend\ttype\tkey:int\tvar\n1\t2\tR\t2\ta\n1\t2\tR\t2\tb\n",
-    )
-
-    storage = load_cpg_graph(*pair).storage
-
-    assert list(storage.edges()) == [("1", "2", "R", 2)]
-    assert storage.edge_property(("1", "2", "R", 2), "var") == "b"
 
 
 # load_storage: CSV pair

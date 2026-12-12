@@ -36,7 +36,7 @@ Constructors:
 Abstract methods of `GraphQuerier` (implement both):
 
 - **`node(node_id: str) -> _GenericNode`** — Returns the node querier for an identifier. Raises `NodeNotFoundError` when the node is absent.
-- **`edge(source: str, target: str, edge_type: str, key: int = 0) -> _GenericEdge`** — Returns the edge querier for an edge identifier; `key` is the edge key that tells parallel edges apart. Raises `EdgeNotFoundError` when the edge is absent.
+- **`edge(source: str, target: str, edge_type: str, key: int = 0) -> _GenericEdge`** — Returns the edge querier for an edge identifier; `key` is the edge key that tells parallel edges apart. Raises `EdgeNotFoundError` when the edge is absent and `ValueError` when `key` is not an edge key.
 
 Inherited members of `GraphQuerier` (`NodeCondition` is `Callable[[_GenericNode], bool]`, `EdgeCondition` is `Callable[[_GenericEdge], bool]`):
 

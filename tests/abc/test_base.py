@@ -14,7 +14,7 @@ test_graph_builder_freeze_assigns_edge_keys_per_triple:
 test_graph_builder_freeze_keeps_recorded_keys:
     A recorded edge key is kept; the others take the smallest free key.
 test_graph_builder_freeze_repeated_key_raises_value_error:
-    A recorded key held by an earlier edge of the triple raises.
+    Two edges of a triple with the same recorded key raise.
 test_graph_builder_freeze_builds_in_edges_by_target:
     The incoming slice of a node lists its in-edges in edge index
     order.
@@ -137,7 +137,7 @@ def test_graph_builder_freeze_repeated_key_raises_value_error() -> None:
     builder = GraphBuilder()
     for nid in ("0", "1"):
         builder.add_node(nid, {})
-    builder.add_edge("0", "1", "R", {})
+    builder.add_edge("0", "1", "R", {}, key=0)
     builder.add_edge("0", "1", "R", {}, key=0)
 
     with pytest.raises(ValueError, match="duplicate"):

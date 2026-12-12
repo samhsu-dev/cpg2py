@@ -41,7 +41,7 @@ Methods:
   - **Behavior:** creates the edge querier for an [edge identifier](glossary-graph.md#edge-identifier). The base methods pass all four components by position.
   - **Input:** `source`, `target`, the source and target node identifiers; `edge_type`, the edge type; `key`, the [edge key](glossary-graph.md#edge-key).
   - **Output:** the edge querier.
-  - **Errors:** `EdgeNotFoundError` when the storage has no such edge.
+  - **Errors:** `EdgeNotFoundError` when the storage has no such edge; `ValueError` when the edge key check of [design-storage.md](design-storage.md) refuses `key`.
 - **`nodes(where: NodeCondition = ...) -> Iterable[_GenericNode]`**
   - **Behavior:** iterates the node identifiers of the storage, calls `node` on each and keeps the node queriers the condition accepts.
   - **Input:** `where`, the node condition.
@@ -125,10 +125,10 @@ Methods:
 Methods:
 
 - **`__init__(storage: Storage, source: str, target: str, edge_type: str, key: int = 0) -> None`**
-  - **Behavior:** stores `(str(source), str(target), str(edge_type), int(key))` and the storage after checking that the storage holds the edge.
+  - **Behavior:** stores `(str(source), str(target), str(edge_type), edge key)` and the storage after checking that the storage holds the edge; the edge key is `key` taken through the edge key check of [design-storage.md](design-storage.md).
   - **Input:** `storage`, the storage; `source`, `target`, the source and target node identifiers; `edge_type`, the edge type; `key`, the edge key.
   - **Output:** none.
-  - **Errors:** `EdgeNotFoundError` when the storage has no such edge.
+  - **Errors:** `ValueError` when the edge key check refuses `key`; `EdgeNotFoundError` when the storage has no such edge.
 - **`edge_id -> EdgeId`**, **`source_id -> str`**, **`target_id -> str`**, **`edge_type -> str`**, **`edge_key -> int`** (properties)
   - **Behavior:** return the [edge identifier](glossary-graph.md#edge-identifier) and its four components.
   - **Input:** none.

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ._abc import Storage
+from ._abc._edge_key import edge_key
 from ._abc.storage import EdgeId
 from ._csv_cells import LongCells
 from ._json_values import Serializing
@@ -62,7 +63,7 @@ def _add_edge_row(storage: Storage, row: dict[str, Any]) -> None:
         source,
         target,
         _edge_column(row, "type"),
-        int(key_cell) if key_cell else 0,
+        edge_key(key_cell) if key_cell else 0,
     )
     for node_id in (source, target):
         if storage.add_node(node_id):

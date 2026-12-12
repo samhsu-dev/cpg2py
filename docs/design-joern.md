@@ -33,7 +33,7 @@ Methods:
   - **Behavior:** creates the edge querier.
   - **Input:** `source`, `target`, the source and target node identifiers; `edge_type`, the edge type; `key`, the edge key.
   - **Output:** the edge querier.
-  - **Errors:** `EdgeNotFoundError` when the storage has no such edge.
+  - **Errors:** `EdgeNotFoundError` when the storage has no such edge; `ValueError` when the edge key check of [design-storage.md](design-storage.md) refuses `key`.
 - **`nodes_by_label(label: str) -> Iterable[JoernNode]`**
   - **Behavior:** `nodes` with the condition `node.label == label`.
   - **Input:** `label`, the node label.

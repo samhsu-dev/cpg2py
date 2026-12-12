@@ -31,7 +31,7 @@ Constructors and writer:
 `JoernGraph` methods (also `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants`, `ancestors` of `GraphQuerier`):
 
 - **`node(node_id: str) -> JoernNode`** — Returns the node. Raises `NodeNotFoundError` when it is absent.
-- **`edge(source: str, target: str, edge_type: str, key: int = 0) -> JoernEdge`** — Returns the edge. Raises `EdgeNotFoundError` when it is absent.
+- **`edge(source: str, target: str, edge_type: str, key: int = 0) -> JoernEdge`** — Returns the edge. Raises `EdgeNotFoundError` when it is absent and `ValueError` when `key` is not an edge key.
 - **`nodes_by_label(label: str) -> Iterable[JoernNode]`** — Yields the nodes of the node label in storage order.
 - **`calls() -> Iterable[JoernNode]`** — Yields the `CALL` nodes.
 - **`methods() -> Iterable[JoernNode]`** — Yields the `METHOD` nodes.
