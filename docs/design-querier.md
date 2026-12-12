@@ -145,8 +145,8 @@ Methods:
 ## Exception / Error Types
 
 - **`CpgError(Exception)`** — base class of every cpg2py error.
-- **`NodeNotFoundError(node_id: str, message: str | None = None)`** — a node identifier names no node; attribute `node_id`; default message `Node with id '<node_id>' not found in graph`.
-- **`EdgeNotFoundError(source: str, target: str, edge_type: str, key: int = 0, message: str | None = None)`** — an edge identifier names no edge; attributes `source`, `target`, `edge_type`, `key`, the four components of that identifier; default message `Edge from '<source>' to '<target>' with type '<edge_type>' and key <key> not found in graph`.
+- **`NodeNotFoundError(node_id: str)`** — a node identifier names no node; attribute `node_id`; message `Node with id '<node_id>' not found in graph`.
+- **`EdgeNotFoundError(source: str, target: str, edge_type: str, key: int = 0)`** — an edge identifier names no edge; attributes `source`, `target`, `edge_type`, `key`, the four components of that identifier; message `Edge from '<source>' to '<target>' with type '<edge_type>' and key <key> not found in graph`.
 
 ## Caller Examples
 

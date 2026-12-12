@@ -114,7 +114,7 @@ Methods:
 
 ## Exception / Error Types
 
-- **`TopFileNotFoundError(node_id: str, message: str | None = None)`** — `top_file_node` reaches no top file node from `node_id`; attribute `node_id`; default message `Cannot find top file node from node '<node_id>'`.
+- **`TopFileNotFoundError(node_id: str)`** — `top_file_node` reaches no top file node from `node_id`; attribute `node_id`; message `Cannot find top file node from node '<node_id>'`.
 - `NodeNotFoundError`, `EdgeNotFoundError`: [design-querier.md](design-querier.md).
 
 ## Caller Examples

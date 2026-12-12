@@ -14,11 +14,9 @@ class NodeNotFoundError(CpgError):
         node_id: The missing node identifier.
     """
 
-    def __init__(self, node_id: str, message: str | None = None) -> None:
+    def __init__(self, node_id: str) -> None:
         self.node_id = node_id
-        if message is None:
-            message = f"Node with id '{node_id}' not found in graph"
-        super().__init__(message)
+        super().__init__(f"Node with id '{node_id}' not found in graph")
 
 
 class EdgeNotFoundError(CpgError):
@@ -37,18 +35,15 @@ class EdgeNotFoundError(CpgError):
         target: str,
         edge_type: str,
         key: int = 0,
-        message: str | None = None,
     ) -> None:
         self.source = source
         self.target = target
         self.edge_type = edge_type
         self.key = key
-        if message is None:
-            message = (
-                f"Edge from '{source}' to '{target}' with type '{edge_type}' "
-                f"and key {key} not found in graph"
-            )
-        super().__init__(message)
+        super().__init__(
+            f"Edge from '{source}' to '{target}' with type '{edge_type}' "
+            f"and key {key} not found in graph"
+        )
 
 
 class FormatError(CpgError, ValueError):
@@ -86,8 +81,6 @@ class TopFileNotFoundError(CpgError):
         node_id: Identifier of the node whose top file node is missing.
     """
 
-    def __init__(self, node_id: str, message: str | None = None) -> None:
+    def __init__(self, node_id: str) -> None:
         self.node_id = node_id
-        if message is None:
-            message = f"Cannot find top file node from node '{node_id}'"
-        super().__init__(message)
+        super().__init__(f"Cannot find top file node from node '{node_id}'")
