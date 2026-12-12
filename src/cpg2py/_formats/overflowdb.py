@@ -130,43 +130,92 @@ def _int(found: Any, nid: Any, what: str) -> int:
     return int(found)
 
 
+class _RecordReader:
+    """The values of one node record in file order."""
+
+    def __init__(self, data: bytes, names: _Names, schema: JoernSchema) -> None:
+        self.__unpacker = _msgpack.Unpacker(data)
+        self.__names = names
+        self.__schema = schema
+        self.nid: Any = None
+
+    def identifier(self, key: Any) -> int:
+        """Return the node identifier, which is the map key."""
+        nid = _int(self.__unpacker.value(), key, "identifier")
+        if nid != key:
+            raise DecodeError(f"node {key}: the record names node {nid}")
+        self.nid = nid
+        return nid
+
+    def name(self) -> str:
+        """Return the string whose index is the next value."""
+        return self.__names(self.__unpacker.value(), self.nid)
+
+    def count(self, what: str) -> int:
+        return _int(self.__unpacker.value(), self.nid, what)
+
+    def typed_map(self) -> dict[Any, Any]:
+        return _typed_map(self.__unpacker.value(), self.nid)
+
+    def values(self) -> dict[str, list[Any]]:
+        """Return the values each node property holds."""
+        nid = self.nid
+        return {
+            self.__names(index, nid): _held(typed, nid)
+            for index, typed in self.typed_map().items()
+        }
+
+    def out_edges(self) -> list[tuple[str, str, dict[str, Any]]]:
+        """Return the outgoing edges as (target, edge type, edge
+        properties)."""
+        edges: list[tuple[str, str, dict[str, Any]]] = []
+        for _ in range(self.count("edge group count")):
+            etype = self.name()
+            for _ in range(self.count("edge count")):
+                target = str(self.count("adjacent node"))
+                edges.append((target, etype, self.__edge_properties(etype)))
+        return edges
+
+    def __edge_properties(self, etype: str) -> dict[str, Any]:
+        nid = self.nid
+        found = list(self.typed_map().values())
+        if len(found) > 1:
+            raise DecodeError(f"node {nid}: {etype} edge with {found!r}")
+        if not found:
+            return {}
+        return {edge_property_name(self.__schema, etype): _value(found[0], nid)}
+
+    def in_edges(self) -> list[tuple[str, list[str]]]:
+        """Return the incoming edges as (edge type, sources) per group.
+
+        The incoming edges repeat outgoing edges of other nodes; only
+        their order is read, so their properties are checked and
+        dropped.
+        """
+        incoming: list[tuple[str, list[str]]] = []
+        for _ in range(self.count("edge group count")):
+            etype = self.name()
+            sources = [self.__source() for _ in range(self.count("edge count"))]
+            incoming.append((etype, sources))
+        return incoming
+
+    def __source(self) -> str:
+        source = str(self.count("adjacent node"))
+        self.typed_map()
+        return source
+
+
 def _record(key: Any, data: Any, names: _Names, schema: JoernSchema) -> Any:
     """Decode one node record into (node identifier, node label,
     property values, outgoing edges as (target, edge type, edge
     properties), incoming edges as (edge type, sources) per group)."""
     if not isinstance(data, bytes):
         raise DecodeError(f"node {key}: the record is not a byte array")
-    unpacker = _msgpack.Unpacker(data)
-    nid = _int(unpacker.value(), key, "identifier")
-    if nid != key:
-        raise DecodeError(f"node {key}: the record names node {nid}")
-    label = names(unpacker.value(), nid)
-    values: dict[str, list[Any]] = {}
-    for index, typed in _typed_map(unpacker.value(), nid).items():
-        values[names(index, nid)] = _held(typed, nid)
-    edges: list[tuple[str, str, dict[str, Any]]] = []
-    for _ in range(_int(unpacker.value(), nid, "edge group count")):
-        etype = names(unpacker.value(), nid)
-        for _ in range(_int(unpacker.value(), nid, "edge count")):
-            target = str(_int(unpacker.value(), nid, "adjacent node"))
-            found = list(_typed_map(unpacker.value(), nid).values())
-            if len(found) > 1:
-                raise DecodeError(f"node {nid}: {etype} edge with {found!r}")
-            props = {}
-            if found:
-                props[edge_property_name(schema, etype)] = _value(found[0], nid)
-            edges.append((target, etype, props))
-    # The incoming edges repeat outgoing edges of other nodes; only
-    # their order is read, so their properties are checked and dropped.
-    incoming: list[tuple[str, list[str]]] = []
-    for _ in range(_int(unpacker.value(), nid, "edge group count")):
-        etype = names(unpacker.value(), nid)
-        sources = []
-        for _ in range(_int(unpacker.value(), nid, "edge count")):
-            sources.append(str(_int(unpacker.value(), nid, "adjacent node")))
-            _typed_map(unpacker.value(), nid)
-        incoming.append((etype, sources))
-    return str(nid), label, values, edges, incoming
+    reader = _RecordReader(data, names, schema)
+    nid = reader.identifier(key)
+    label = reader.name()
+    values = reader.values()
+    return str(nid), label, values, reader.out_edges(), reader.in_edges()
 
 
 def read(path: Path, schema: JoernSchema) -> GraphBase:
