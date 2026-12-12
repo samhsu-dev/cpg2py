@@ -33,10 +33,19 @@ test_exceptions_format_error_is_value_error:
     exceptions do not.
 test_exceptions_schema_error_lists_problems:
     SchemaError keeps the problem list and its message names each one.
+test_exceptions_error_copy_keeps_type_message_and_attributes:
+    A deep copy and a pickle round trip of each concrete exception, an
+    EdgeNotFoundError with a key above the digit limit and a subclass
+    with an attribute of its own included, give an error of the same
+    type with the same message, args and attributes.
+test_exceptions_error_copy_holds_own_attribute_values:
+    The problem list of a copied SchemaError is a list of its own.
 """
 
 from __future__ import annotations
 
+import copy
+import pickle
 from collections.abc import Callable
 from enum import IntEnum
 from typing import Any
@@ -209,3 +218,54 @@ def test_exceptions_schema_error_lists_problems() -> None:
     assert error.problems == ["node 1: no label", "edge (1, 2, X, 0): unknown"]
     assert "node 1: no label" in str(error)
     assert "edge (1, 2, X, 0): unknown" in str(error)
+
+
+class _RowError(FormatError):
+    """A FormatError subclass with an attribute of its own."""
+
+    def __init__(self, path: str, row: int) -> None:
+        super().__init__(path, f"row {row}")
+        self.row = row
+
+
+def _pickled(error: CpgError) -> CpgError:
+    copied: CpgError = pickle.loads(pickle.dumps(error))
+    return copied
+
+
+@pytest.mark.parametrize(
+    "copied",
+    [pytest.param(copy.deepcopy, id="deepcopy"), pytest.param(_pickled, id="pickle")],
+)
+@pytest.mark.parametrize(
+    "error",
+    [
+        NodeNotFoundError("node1"),
+        EdgeNotFoundError("node1", "node2", "TYPE", 2),
+        EdgeNotFoundError("node1", "node2", "TYPE", 10**4300),
+        TopFileNotFoundError("node1"),
+        FormatError("out/cpg.bin", "bad magic bytes"),
+        SchemaError(["node 1: no label", "edge (1, 2, X, 0): unknown"]),
+        _RowError("nodes.csv", 3),
+        CpgError("plain", 2),
+    ],
+    ids=lambda error: type(error).__name__,
+)
+def test_exceptions_error_copy_keeps_type_message_and_attributes(
+    error: CpgError, copied: Callable[[CpgError], CpgError]
+) -> None:
+    back = copied(error)
+
+    assert back is not error
+    assert type(back) is type(error)
+    assert (str(back), back.args) == (str(error), error.args)
+    assert vars(back) == vars(error)
+
+
+def test_exceptions_error_copy_holds_own_attribute_values() -> None:
+    error = SchemaError(["node 1: no label"])
+
+    back = copy.deepcopy(error)
+    back.problems.append("added")
+
+    assert error.problems == ["node 1: no label"]
