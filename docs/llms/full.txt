@@ -317,7 +317,7 @@ print(load_storage("graph.json"))  # Storage(nodes=2, edges=2)
 
 ## API
 
-An edge identifier `EdgeId` is the tuple `(source, target, edge type, edge key)`. The edge key tells parallel edges, the edges with the same source, target and edge type, apart. Every method with a parameter `edge_id` also accepts `(source, target, edge type)`, which names edge key `0`. Every method that returns edge identifiers returns 4-tuples. An edge key is a non-negative integer of any size; a `float` whose value is an integer, a text of one or more ASCII decimal digits and any other object with `__index__` are taken as that integer. A boolean, a negative number, a number with a fraction or any other value as an edge key raises `ValueError`, and so does an `edge_id` that is not a tuple of three or four items.
+An edge identifier `EdgeId` is the tuple `(source, target, edge type, edge key)`. The edge key tells parallel edges, the edges with the same source, target and edge type, apart. Every method with a parameter `edge_id` also accepts `(source, target, edge type)`, which names edge key `0`. Every method that returns edge identifiers returns 4-tuples. Give an edge key as a non-negative `int`, a string of one or more ASCII decimal digits of any length, or another object whose `__index__` gives a non-negative integer. A `bool`, any `float` (including `2.0`), any other invalid key or an `edge_id` that is not a tuple of three or four items raises `ValueError`.
 
 Constructors:
 
@@ -374,13 +374,13 @@ JSON file layout read and written by `save_json` and `load_storage`:
  "edges": [{"from": "1", "to": "2", "type": "PARENT_OF", "key": 0, "props": {"type": "PARENT_OF"}}]}
 ```
 
-`load_storage` keeps an edge's `"key"` as the file states it, whatever its size; an edge without one, or with `"key": null`, gets the smallest edge key that no `"key"` of the file with the same source, target and type states and that no earlier such edge took. A JSON file that breaks this layout raises `FormatError`, which is a `ValueError` and names the file and the broken element: text that is not UTF-8 or not JSON, a missing `"nodes"` or `"edges"` key, a value of another JSON type than the layout shows (`null` or an array in place of an object, anything but a string or an integer as `"from"`, `"to"` or `"type"`), an edge without `"from"`, `"to"` or `"type"`, a `"key"` that is not an edge key, or an edge identifier named twice.
+`load_storage` keeps an edge's `"key"` as the file states it, whatever its size; an edge without one, or with `"key": null`, gets the smallest edge key that no `"key"` of the file with the same source, target and type states and that no earlier such edge took. A JSON file that breaks this layout raises `FormatError`, which is a `ValueError` and names the file and the broken element: text that is not UTF-8 or not JSON, a missing `"nodes"` or `"edges"` key, a value of another JSON type than the layout shows (`null` or an array in place of an object, anything but a string or an integer as `"from"`, `"to"` or `"type"`), an edge without `"from"`, `"to"` or `"type"`, an invalid `"key"` (including a number with a fraction or an exponent such as `2.0` or `1e2`), or an edge identifier named twice.
 
 `save_json` adds the top-level key `"incoming"` only when the incoming edges of some node are in an order that `"nodes"` and `"edges"` alone do not give back, such as after reading a flatgraph file. It maps each such node to `[edge type, source]` pairs in incoming order, for example `"incoming": {"2": [["CFG", "3"], ["AST", "1"]]}`; `load_storage` lists those edges first, then the other incoming edges of the node. An `"incoming"` value of another shape, a pair naming an unknown node and a pair naming more edges than the file holds raise `FormatError`.
 
 ## Gotchas
 
-- Every node identifier, edge identifier component and property key is converted to `str`; an edge key given as a text of one or more ASCII decimal digits, as a `float` of integer value or as any other object with `__index__` becomes that `int`.
+- Node identifiers, edge types and property keys become `str` values. Edge keys become `int` values.
 - Adding or removing a node or edge while iterating `nodes` or `edges` raises `RuntimeError` on the next item.
 - Adding, replacing or removing a key of a dictionary that `node_properties` or `edge_properties` returns leaves the storage unchanged; use the `set_*` methods.
 - Property values are never copied: a value read from the storage is the object the storage holds, and a value passed to a `set_*` method is held as that object. Changing a list or dictionary value in place changes the storage; copy it first to keep the storage unchanged.

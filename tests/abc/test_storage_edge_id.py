@@ -12,7 +12,7 @@ test_storage_remove_edge_five_items_keeps_the_edge:
 test_storage_edge_id_three_items_names_key_zero:
     A tuple of three items names the edge with edge key 0.
 test_storage_edge_id_accepted_key_forms_name_the_edge:
-    A float of integer value and a decimal text name the edge key.
+    An int and ASCII decimal text name the edge key.
 """
 
 from __future__ import annotations
@@ -67,6 +67,7 @@ def test_storage_edge_id_malformed_value_raises_value_error(
     [
         pytest.param(False, id="boolean"),
         pytest.param(-1, id="negative"),
+        pytest.param(1.0, id="float-of-integer-value"),
         pytest.param(0.5, id="float-with-fraction"),
         pytest.param("x", id="letters"),
     ],
@@ -110,7 +111,7 @@ def test_storage_edge_id_three_items_names_key_zero(
 @pytest.mark.parametrize(
     "key",
     [
-        pytest.param(1.0, id="float-of-integer-value"),
+        pytest.param(1, id="integer"),
         pytest.param("1", id="decimal-text"),
     ],
 )

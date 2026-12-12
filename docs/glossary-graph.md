@@ -64,7 +64,7 @@ Routing file: [glossary.md](glossary.md).
 ### Edge key
 - **Definition:** The non-negative integer that tells apart the edges with the same source, target and edge type in one storage; an edge added without an edge key takes the smallest one that none of them holds.
 - **Example:** two `REACHING_DEF` edges from node `"5"` to node `"9"` with variables `$a` and `$b` → edge keys `0` and `1`.
-- **Source:** `src/cpg2py/_abc/storage.py` `add_edge`; `src/cpg2py/_abc/edge.py` `edge_key`
+- **Source:** `src/cpg2py/_abc/storage.py` `add_edge`; `src/cpg2py/_abc/edge.py` `edge_key`; `src/cpg2py/_abc/_edge_key.py` `edge_key`
 
 ### Edge identifier
 - **Definition:** The 4-tuple of source node identifier, target node identifier, edge type and edge key that names one edge of a storage; a triple names the edge with edge key `0`.
