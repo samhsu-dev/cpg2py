@@ -14,6 +14,10 @@ test_error_conversion_keeps_error_when_converted_returns_none:
 test_error_conversion_block_without_error_returns_the_manager:
     The with statement gives the manager, and a block that raises
     nothing ends without an error.
+test_error_conversion_base_class_converts_no_error:
+    converted of ErrorConversion itself raises NotImplementedError,
+    which a block that meets a bad value leaves with that value as its
+    context.
 """
 
 from __future__ import annotations
@@ -84,3 +88,15 @@ def test_error_conversion_block_without_error_returns_the_manager() -> None:
 
     assert given is wrapping
     assert wrapping.asked == []
+
+
+def test_error_conversion_base_class_converts_no_error() -> None:
+    error = ValueError("bad")
+
+    with pytest.raises(NotImplementedError) as direct:
+        ErrorConversion().converted(error)
+    with pytest.raises(NotImplementedError) as in_block, ErrorConversion():
+        raise error
+
+    assert direct.value.args == ()
+    assert in_block.value.__context__ is error
