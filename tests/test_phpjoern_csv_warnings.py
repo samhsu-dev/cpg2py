@@ -30,6 +30,7 @@ from cpg2py import CpgGraph, FormatError, load_cpg_graph
 
 _CaseDir = Callable[..., Path]
 _ExpectedJson = Callable[[Path], Any]
+_LoadPair = Callable[[Path], CpgGraph]
 
 _CASES = [
     "duplicate_node",  # node identifier repeated
@@ -37,10 +38,6 @@ _CASES = [
     "missing_start_node",  # edge start has no node row
     "missing_end_node",  # edge end has no node row
 ]
-
-
-def _load(directory: Path) -> CpgGraph:
-    return load_cpg_graph(directory / "nodes.csv", directory / "edges.csv")
 
 
 def _write(path: Path, rows: list[list[str]]) -> None:
@@ -53,13 +50,14 @@ def test_load_cpg_graph_warns_logs_one_record_for_the_file(
     case_dir: _CaseDir,
     expected_json: _ExpectedJson,
     caplog: pytest.LogCaptureFixture,
+    load_csv_pair: _LoadPair,
     case: str,
 ) -> None:
     directory = case_dir(data_dir, "load_cpg_graph_warns", case)
     expected = expected_json(directory)
 
     with caplog.at_level(logging.DEBUG, logger="cpg2py"):
-        graph = _load(directory)
+        graph = load_csv_pair(directory)
 
     assert sorted(graph.storage.nodes()) == expected["nodes"]
     assert [list(eid) for eid in graph.storage.edges()] == expected["edges"]
@@ -75,13 +73,14 @@ def test_load_cpg_graph_warns_logger_above_warning_shows_nothing(
     case_dir: _CaseDir,
     expected_json: _ExpectedJson,
     caplog: pytest.LogCaptureFixture,
+    load_csv_pair: _LoadPair,
     case: str,
 ) -> None:
     directory = case_dir(data_dir, "load_cpg_graph_warns", case)
     expected = expected_json(directory)
 
     with caplog.at_level(logging.ERROR, logger="cpg2py"):
-        graph = _load(directory)
+        graph = load_csv_pair(directory)
 
     assert caplog.records == []
     assert sorted(graph.storage.nodes()) == expected["nodes"]

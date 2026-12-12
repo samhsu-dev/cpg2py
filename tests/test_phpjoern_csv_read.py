@@ -31,10 +31,7 @@ from cpg2py._abc import Storage
 
 _CaseDir = Callable[..., Path]
 _ExpectedJson = Callable[[Path], Any]
-
-
-def _load(directory: Path) -> CpgGraph:
-    return load_cpg_graph(directory / "nodes.csv", directory / "edges.csv")
+_LoadPair = Callable[[Path], CpgGraph]
 
 
 def _edge_ids(storage: Storage) -> list[list[str | int]]:
@@ -61,21 +58,22 @@ def test_load_cpg_graph_loads_csv_builds_nodes_and_edges(
     case_dir: _CaseDir,
     expected_json: _ExpectedJson,
     graph_snapshot: Callable[[Storage], dict[str, Any]],
+    load_csv_pair: _LoadPair,
     case: str,
 ) -> None:
     directory = case_dir(data_dir, "load_cpg_graph_loads_csv", case)
 
-    graph = _load(directory)
+    graph = load_csv_pair(directory)
 
     assert graph_snapshot(graph.storage) == expected_json(directory)
 
 
 def test_load_cpg_graph_loads_csv_returns_cpg_graph(
-    data_dir: Path, case_dir: _CaseDir
+    data_dir: Path, case_dir: _CaseDir, load_csv_pair: _LoadPair
 ) -> None:
     directory = case_dir(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
 
-    graph = _load(directory)
+    graph = load_csv_pair(directory)
 
     assert isinstance(graph, CpgGraph)
     assert graph.node("1").name == "node1"
@@ -116,11 +114,15 @@ def test_load_cpg_graph_missing_file_raises_os_error(
     ],
 )
 def test_load_cpg_graph_typed_edge_columns_reads_endpoints(
-    data_dir: Path, case_dir: _CaseDir, expected_json: _ExpectedJson, case: str
+    data_dir: Path,
+    case_dir: _CaseDir,
+    expected_json: _ExpectedJson,
+    load_csv_pair: _LoadPair,
+    case: str,
 ) -> None:
     directory = case_dir(data_dir, "load_cpg_graph_typed_edge_columns", case)
 
-    graph = _load(directory)
+    graph = load_csv_pair(directory)
 
     assert _edge_ids(graph.storage) == expected_json(directory)["edges"]
 
@@ -133,9 +135,10 @@ def test_load_cpg_graph_typed_edge_columns_reads_endpoints(
     ],
 )
 def test_load_cpg_graph_typed_edge_columns_relations_follow_the_edge(
-    data_dir: Path, case_dir: _CaseDir, case: str
+    data_dir: Path, case_dir: _CaseDir, load_csv_pair: _LoadPair, case: str
 ) -> None:
-    graph = _load(case_dir(data_dir, "load_cpg_graph_typed_edge_columns", case))
+    directory = case_dir(data_dir, "load_cpg_graph_typed_edge_columns", case)
+    graph = load_csv_pair(directory)
 
     children = [node.node_id for node in graph.children(graph.node("1"))]
 
@@ -152,6 +155,7 @@ def test_load_storage_phpjoern_csv_matches_load_cpg_graph(
     tmp_path: Path,
     case_dir: _CaseDir,
     storage_copy: Callable[[Storage], Any],
+    load_csv_pair: _LoadPair,
     fmt: GraphFormat | str | None,
 ) -> None:
     source = case_dir(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
@@ -161,4 +165,4 @@ def test_load_storage_phpjoern_csv_matches_load_cpg_graph(
     loaded = load_storage(tmp_path, fmt)
 
     assert loaded.node_count() > 0
-    assert storage_copy(loaded) == storage_copy(_load(source).storage)
+    assert storage_copy(loaded) == storage_copy(load_csv_pair(source).storage)

@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from csv import DictReader, writer
 from csv import Error as CsvError
 from functools import partial
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from ._abc import Storage
 from ._abc._edge_key import edge_key
