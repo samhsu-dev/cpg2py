@@ -49,8 +49,9 @@ Module layout: `src/cpg2py/_loaders.py` holds `load_storage`, `save_json`, `save
 - **`default(name: str) -> Any`**
   - **Output:** the default of the property, or `None` when Joern defines none.
 - **`check(storage: Storage, limit: int = 20) -> None`**
-  - **Behavior:** checks every node and edge under the Joern schema check rule of [model.md](model.md) Invariants, collecting at most `limit` problems. That rule requires a string value of every edge property, since the only edge property of Joern 4.0.655, `VARIABLE`, is a string.
-  - **Errors:** `SchemaError` whose `problems` list names each problem with its node identifier or edge identifier.
+  - **Behavior:** checks every node and edge under the Joern schema check rule of [model.md](model.md) Invariants, collecting at most `limit` problems: those of each node in storage order, the properties it holds before the properties it lacks, then those of each edge. That rule requires a string value of every edge property, since the only edge property of Joern 4.0.655, `VARIABLE`, is a string. A property of property quantity `ONE` without a schema default, which a node must hold, is one whose `default(name)` is `None`; in Joern 4.0.655 these are `node` and `tag` of `TAG_NODE_PAIR`.
+  - **Input:** `storage`, left unchanged; `limit`, a positive `int` that is no `bool`.
+  - **Errors:** `ValueError` for any other `limit`, raised before anything is checked, for an empty storage too; `SchemaError` whose `problems` list names each problem with its node identifier or edge identifier.
 
 ### FlatgraphWriter
 
@@ -59,7 +60,7 @@ Module layout: `src/cpg2py/_loaders.py` holds `load_storage`, `save_json`, `save
 - **`write(path: Path) -> dict[str, str]`**
   - **Behavior:**
     1. Assigns positions: groups nodes by the node kind of their `label`; a node whose identifier parses as `kind << 32 | seq` with that node kind keeps `seq`; the other nodes of the node kind take the positions after the largest kept one, in [storage order](glossary-graph.md#storage-order). The node count of a node kind is its largest position plus one; positions without a node are its deleted positions.
-    2. Writes one property entry per (node label, property) that at least one node holds with at least one value, and per `PropertyQuantity.ONE` property with a schema default of each node label that has a node: a count array of node count + 1 entries (the last `0`), and a value array of exactly the counted values in position order. A string value goes through the string pool, a reference value becomes the 64-bit identifier of its target. A `PropertyQuantity.ONE` property a node lacks is written as the schema default.
+    2. Writes one property entry per (node label, property) that at least one node holds with at least one value, and per `PropertyQuantity.ONE` property with a schema default of each node label that has a node: a count array of node count + 1 entries (the last `0`), and a value array of exactly the counted values in position order. A string value goes through the string pool, a reference value becomes the 64-bit identifier of its target. A `PropertyQuantity.ONE` property a node lacks is written as the schema default; the Joern schema check leaves no node that lacks one without a schema default.
     3. Writes, per (node label, edge type, direction) that at least one edge uses, a count array and a neighbor array: the outgoing entry of each source lists its edges in storage order, except that the edges with the same source, target and edge type take their places in edge key order; the incoming entry of each target lists its edges of that edge type in the order of `Storage.in_edges`, with the same exception for edges with the same source, target and edge type. An edge type with an edge property writes its value array in the same order, with the schema default of the edge property (`"<empty>"` for `VARIABLE`) for an edge without the property, and the string index `-1` when the schema has no default.
     4. Writes the string pool, then the manifest with `version` `0`, the 8-byte offset of the manifest after `FLT GRPH`, into a temporary file in the target directory, and renames it onto `path`.
   - **Input:** `path`, the target file. The writer relies on the storage passing `JoernSchema.check` and does not check it again.
@@ -100,7 +101,7 @@ Module layout: `src/cpg2py/_loaders.py` holds `load_storage`, `save_json`, `save
 ## Exception / Error Types
 
 - **`FormatError(path: str, message: str)`** — a path matches no graph file format, or a file breaks the layout of its format; it extends `CpgError` and `ValueError`; attributes `path`, the file or folder, and `message`, which names the broken element.
-- **`SchemaError(problems: list[str])`** — a storage fails the Joern schema check, or a schema file is malformed; attribute `problems`.
+- **`SchemaError(problems: list[str])`** — one exception type with two uses: a storage breaks the Joern schema (it fails the Joern schema check, or `kind` is asked for a node label the schema lacks), or a schema file is malformed; attribute `problems`, one text per problem.
 - `ValueError` — `load_storage` or `read_graph` is given a format name that no `GraphFormat` has.
 - `TypeError` — `save_json` meets a property value that is not JSON-serializable.
 - `OSError` — a file cannot be read or written.

@@ -68,6 +68,16 @@ class JoernSchema:
         }
         self.__edges = dict(edges)
         self.__defaults = dict(defaults)
+        # Per node label, the properties every node of it must hold.
+        self.__required = {
+            label: tuple(
+                name
+                for name, spec in props.items()
+                if spec.quantity is PropertyQuantity.ONE
+                and self.__defaults.get(name) is None
+            )
+            for label, props in self.__nodes.items()
+        }
 
     @property
     def version(self) -> str:
@@ -161,9 +171,13 @@ class JoernSchema:
         """Check every node and edge of storage against the schema.
 
         Raises:
+            ValueError: If limit is not a positive int, or is a bool;
+                nothing is checked then.
             SchemaError: Whose problems name at most limit problems,
                 each with its node identifier or edge identifier.
         """
+        if type(limit) is not int or limit < 1:
+            raise ValueError(f"limit must be a positive int, not {limit!r}")
         problems: list[str] = []
         for found in self.__problems(storage):
             problems.extend(found)
@@ -186,6 +200,19 @@ class JoernSchema:
             return [f"node '{nid}': no label property"]
         if not isinstance(label, str) or label not in self.__kinds:
             return [f"node '{nid}': unknown node label {_shown(label)}"]
+        problems = self.__held_problems(storage, nid, props)
+        for name in self.__required[label]:
+            if name not in props:
+                problems.append(
+                    f"node '{nid}': property '{name}' of {label} is absent"
+                    " and has no schema default"
+                )
+        return problems
+
+    def __held_problems(
+        self, storage: Storage, nid: str, props: Mapping[str, Any]
+    ) -> list[str]:
+        label = props["label"]
         problems = []
         for name, value in props.items():
             if name == "label":
