@@ -28,6 +28,9 @@ test_cpg_graph_flows_to_follows_flows_to_edges:
     flows_to follows the FLOWS_TO edges away from the node.
 test_cpg_graph_flows_from_follows_flows_to_edges:
     flows_from follows the FLOWS_TO edges toward the node.
+test_cpg_graph_relation_parallel_edges_yield_node_per_edge:
+    Two edges of one source, target and type give the related node
+    twice.
 test_cpg_graph_relation_where_condition_filters_edges:
     The where condition narrows the edges a relation follows.
 test_cpg_graph_relation_filters_on_type_property_not_edge_type:
@@ -97,8 +100,8 @@ def add_edge(storage: Storage) -> AddEdge:
         for nid in (source, target):
             if not storage.contains_node(nid):
                 storage.add_node(nid)
-        storage.add_edge(source, target, edge_type)
-        storage.set_edge_properties((source, target, edge_type), {"type": edge_type})
+        edge_id = storage.add_edge(source, target, edge_type)
+        storage.set_edge_properties(edge_id, {"type": edge_type})
 
     return add
 
@@ -274,6 +277,16 @@ def test_cpg_graph_flows_from_follows_flows_to_edges(
     graph: CpgGraph, relations: None
 ) -> None:
     assert _ids(graph.flows_from(graph.node("5"))) == ["2"]
+
+
+def test_cpg_graph_relation_parallel_edges_yield_node_per_edge(
+    graph: CpgGraph, add_edge: AddEdge
+) -> None:
+    add_edge("1", "2", "PARENT_OF")
+    add_edge("1", "2", "PARENT_OF")
+
+    assert _ids(graph.children(graph.node("1"))) == ["2", "2"]
+    assert _ids(graph.parents(graph.node("2"))) == ["1", "1"]
 
 
 @pytest.mark.parametrize(
