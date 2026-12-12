@@ -77,8 +77,8 @@ Constructors and writer:
 - **`parents(node: CpgNode, where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgNode]`** — Yields the predecessors over `PARENT_OF` edges.
 - **`flows_to(node: CpgNode, where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgNode]`** — Yields the successors over `FLOWS_TO` edges.
 - **`flows_from(node: CpgNode, where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgNode]`** — Yields the predecessors over `FLOWS_TO` edges.
-- **`descendants(node: CpgNode, where: Callable[[CpgEdge], bool] = ..., max_depth: int | None = None) -> Iterable[CpgNode]`** — Yields every node reachable over outgoing edges the condition accepts, nearest first, excluding `node`; `max_depth=k` keeps the nodes at most `k` edges away. Raises `ValueError` when `max_depth` is negative.
-- **`ancestors(node: CpgNode, where: Callable[[CpgEdge], bool] = ..., max_depth: int | None = None) -> Iterable[CpgNode]`** — Yields the same over incoming edges. Raises `ValueError` when `max_depth` is negative.
+- **`descendants(node: CpgNode, where: Callable[[CpgEdge], bool] = ..., max_depth: int | None = None) -> Iterable[CpgNode]`** — Yields every node reachable over outgoing edges the condition accepts, nearest first, excluding `node`; `max_depth=k` keeps the nodes at most `k` edges away. Raises `ValueError` when `max_depth` is neither `None` nor an `int` of at least 0; a `bool` and a `float` are refused.
+- **`ancestors(node: CpgNode, where: Callable[[CpgEdge], bool] = ..., max_depth: int | None = None) -> Iterable[CpgNode]`** — Yields the same over incoming edges. Raises `ValueError` when `max_depth` is neither `None` nor an `int` of at least 0; a `bool` and a `float` are refused.
 
 `CpgNode` accessors: `code`, `label`, `flags` (`list[str]`), `line_number`, `child_index`, `func_id`, `end_line_number` (`int | None`), `class_name`, `namespace`, `name`, `comment`, `type`; plus `node_id`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(name, value)`, `set_properties(properties)`.
 
@@ -110,7 +110,8 @@ Every row holds as many cells as the header row, and a line without any characte
 - `CpgEdge.start` and `CpgEdge.end` return `None` when `str.isdecimal` rejects both the `start` or `end` property and the source or target node identifier.
 - `CpgEdge.type` reads the `type` property; `CpgEdge.edge_type` reads the edge identifier, and `children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow edges by `edge_type` alone.
 - A second CSV row with an existing node identifier or edge overwrites the properties of the same keys.
-- The traversal methods return generators; wrap them in `list()` to iterate twice.
+- The traversal methods return generators; wrap them in `list()` to iterate twice, and before adding or removing a node or an edge: a change of the storage while a traversal generator is not exhausted leaves its further items undefined, and a later step may raise.
+- An exception a `where` condition raises propagates unchanged out of the iteration step that called it.
 - After `save_tsv` and `load_cpg_graph`, every property value is a `str`; a property that a node or edge lacked becomes `""` when another node or edge of its file holds it; each node gains `id:int` and each edge `start`, `end` and `type`.
 # Extending
 
@@ -160,8 +161,8 @@ Inherited members of `GraphQuerier` (`NodeCondition` is `Callable[[_GenericNode]
 - **`edges(where: EdgeCondition = ...) -> Iterable[_GenericEdge]`** — Yields every edge the condition accepts.
 - **`successors(node: _GenericNode, where: EdgeCondition = ...) -> Iterable[_GenericNode]`** — Yields the target of each outgoing edge the condition accepts.
 - **`predecessors(node: _GenericNode, where: EdgeCondition = ...) -> Iterable[_GenericNode]`** — Yields the source of each incoming edge the condition accepts.
-- **`descendants(node: _GenericNode, where: EdgeCondition = ..., max_depth: int | None = None) -> Iterable[_GenericNode]`** — Yields every node reachable over outgoing edges the condition accepts, nearest first, excluding `node`. Raises `ValueError` when `max_depth` is negative.
-- **`ancestors(node: _GenericNode, where: EdgeCondition = ..., max_depth: int | None = None) -> Iterable[_GenericNode]`** — Yields the same over incoming edges. Raises `ValueError` when `max_depth` is negative.
+- **`descendants(node: _GenericNode, where: EdgeCondition = ..., max_depth: int | None = None) -> Iterable[_GenericNode]`** — Yields every node reachable over outgoing edges the condition accepts, nearest first, excluding `node`. Raises `ValueError` when `max_depth` is neither `None` nor an `int` of at least 0; a `bool` and a `float` are refused.
+- **`ancestors(node: _GenericNode, where: EdgeCondition = ..., max_depth: int | None = None) -> Iterable[_GenericNode]`** — Yields the same over incoming edges. Raises `ValueError` when `max_depth` is neither `None` nor an `int` of at least 0; a `bool` and a `float` are refused.
 
 Members of `NodeQuerier` (each but `node_id` raises `NodeNotFoundError` once the node is removed; `first_property()` with no name returns `None` instead):
 
@@ -200,13 +201,14 @@ print([n.node_id for n in graph.descendants(graph.node("1"), max_depth=1)])  # [
 
 | Parameter | Values |
 |-----------|--------|
-| `max_depth` of `descendants` and `ancestors` | `None`: no limit; `k ≥ 0`: nodes at distance 1 to `k`; negative: `ValueError` |
+| `max_depth` of `descendants` and `ancestors` | `None`: no limit; an `int` `k ≥ 0`: nodes at distance 1 to `k`; a negative `int`, a `bool`, a `float` or any other value: `ValueError` |
 
 ## Gotchas
 
 - `node` and `edge` overrides return a querier or raise `NodeNotFoundError` / `EdgeNotFoundError`; they never return `None`.
 - The inherited methods pass the node identifier, and all four parts of an edge identifier, by position.
-- An exception raised by `node` or `edge` propagates out of `nodes`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors`.
+- An exception raised by `node`, by `edge` or by a condition passed as `where` propagates unchanged out of `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors`, at the iteration step that met it.
+- Adding or removing a node or an edge while a generator of `successors`, `predecessors`, `descendants` or `ancestors` is not exhausted leaves its further items undefined, and a later step may raise; collect it with `list()` before changing the storage. `nodes` and `edges` raise `RuntimeError` at the next item instead.
 - `get_property(name)` reads one property key; `first_property(*names)` returns the first value that is not `None`, so list schema variants such as `"lineno:int", "lineno"` in priority order.
 - `NodeQuerier` and `EdgeQuerier` declare no abstract methods; subclass them only to add accessors.
 # Joern graph

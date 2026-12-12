@@ -40,8 +40,8 @@ Constructors and writer:
 - **`parents(node: CpgNode, where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgNode]`** — Yields the predecessors over `PARENT_OF` edges.
 - **`flows_to(node: CpgNode, where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgNode]`** — Yields the successors over `FLOWS_TO` edges.
 - **`flows_from(node: CpgNode, where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgNode]`** — Yields the predecessors over `FLOWS_TO` edges.
-- **`descendants(node: CpgNode, where: Callable[[CpgEdge], bool] = ..., max_depth: int | None = None) -> Iterable[CpgNode]`** — Yields every node reachable over outgoing edges the condition accepts, nearest first, excluding `node`; `max_depth=k` keeps the nodes at most `k` edges away. Raises `ValueError` when `max_depth` is negative.
-- **`ancestors(node: CpgNode, where: Callable[[CpgEdge], bool] = ..., max_depth: int | None = None) -> Iterable[CpgNode]`** — Yields the same over incoming edges. Raises `ValueError` when `max_depth` is negative.
+- **`descendants(node: CpgNode, where: Callable[[CpgEdge], bool] = ..., max_depth: int | None = None) -> Iterable[CpgNode]`** — Yields every node reachable over outgoing edges the condition accepts, nearest first, excluding `node`; `max_depth=k` keeps the nodes at most `k` edges away. Raises `ValueError` when `max_depth` is neither `None` nor an `int` of at least 0; a `bool` and a `float` are refused.
+- **`ancestors(node: CpgNode, where: Callable[[CpgEdge], bool] = ..., max_depth: int | None = None) -> Iterable[CpgNode]`** — Yields the same over incoming edges. Raises `ValueError` when `max_depth` is neither `None` nor an `int` of at least 0; a `bool` and a `float` are refused.
 
 `CpgNode` accessors: `code`, `label`, `flags` (`list[str]`), `line_number`, `child_index`, `func_id`, `end_line_number` (`int | None`), `class_name`, `namespace`, `name`, `comment`, `type`; plus `node_id`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(name, value)`, `set_properties(properties)`.
 
@@ -73,5 +73,6 @@ Every row holds as many cells as the header row, and a line without any characte
 - `CpgEdge.start` and `CpgEdge.end` return `None` when `str.isdecimal` rejects both the `start` or `end` property and the source or target node identifier.
 - `CpgEdge.type` reads the `type` property; `CpgEdge.edge_type` reads the edge identifier, and `children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow edges by `edge_type` alone.
 - A second CSV row with an existing node identifier or edge overwrites the properties of the same keys.
-- The traversal methods return generators; wrap them in `list()` to iterate twice.
+- The traversal methods return generators; wrap them in `list()` to iterate twice, and before adding or removing a node or an edge: a change of the storage while a traversal generator is not exhausted leaves its further items undefined, and a later step may raise.
+- An exception a `where` condition raises propagates unchanged out of the iteration step that called it.
 - After `save_tsv` and `load_cpg_graph`, every property value is a `str`; a property that a node or edge lacked becomes `""` when another node or edge of its file holds it; each node gains `id:int` and each edge `start`, `end` and `type`.

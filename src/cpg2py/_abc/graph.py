@@ -220,7 +220,8 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
             Descendant nodes in BFS order
 
         Raises:
-            ValueError: If max_depth is negative
+            ValueError: If max_depth is neither None nor an int of at
+                least 0; a bool and a float are refused
         """
         _check_max_depth(max_depth)
         return _bfs(node, lambda n: self.successors(n, where), max_depth)
@@ -243,7 +244,8 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
             Ancestor nodes in BFS order
 
         Raises:
-            ValueError: If max_depth is negative
+            ValueError: If max_depth is neither None nor an int of at
+                least 0; a bool and a float are refused
         """
         _check_max_depth(max_depth)
         return _bfs(node, lambda n: self.predecessors(n, where), max_depth)
@@ -270,5 +272,8 @@ def _bfs(
 
 
 def _check_max_depth(max_depth: int | None) -> None:
-    if max_depth is not None and max_depth < 0:
-        raise ValueError(f"max_depth must be None or at least 0, not {max_depth}")
+    # A bool and a float are refused, whatever their value.
+    if max_depth is not None and (type(max_depth) is not int or max_depth < 0):
+        raise ValueError(
+            f"max_depth must be None or an int of at least 0, not {max_depth!r}"
+        )

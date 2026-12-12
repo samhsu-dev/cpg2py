@@ -19,7 +19,9 @@ The generic [graph querier](glossary-graph.md#graph-querier), [node querier](glo
 - **Class attributes**: `NodeCondition = Callable[[_GenericNode], bool]` and `EdgeCondition = Callable[[_GenericEdge], bool]`, the types of a [node condition](glossary-graph.md#node-condition) and an [edge condition](glossary-graph.md#edge-condition). Every `where` parameter defaults to a predicate that accepts everything.
 - **Absent elements**: `node` and `edge` return a querier or raise; they never return `None`. An exception from `node` or `edge` propagates out of every method that calls them.
 - **Laziness**: `nodes`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors` are generators; they read the storage while the caller iterates.
-- **Depth limit**: with `max_depth = None` the search of `descendants` and `ancestors` is unbounded; with `max_depth = k ≥ 0` it yields the nodes at distance 1 to `k` from `node`, where the distance is the number of edges on the shortest accepted path; a negative `max_depth` raises `ValueError` at the call.
+- **Conditions**: a method calls its condition once per node querier or edge querier it reaches, in the order it yields, and only while the caller iterates. An exception a condition raises propagates unchanged out of the iteration step that called it, a `LookupError` or a `StopIteration` subclass included, except that Python turns a `StopIteration` leaving a generator into `RuntimeError`; the generator is finished after it.
+- **Storage changes during an iteration**: `nodes` and `edges` raise the `RuntimeError` of `Storage.nodes` and `Storage.edges` at the next item after a node or an edge was added or removed. For `successors`, `predecessors`, `descendants`, `ancestors` and every method built on them, the result is undefined once a node or an edge is added or removed, by the caller or by a condition, while their generator is not exhausted: a later item may be missing or repeated, and a later step may raise. A caller that changes the storage collects the generator into a list first. A change of property values alone leaves every iteration defined.
+- **Depth limit**: with `max_depth = None` the search of `descendants` and `ancestors` is unbounded; with `max_depth = k`, an `int` of at least 0, it yields the nodes at distance 1 to `k` from `node`, where the distance is the number of edges on the shortest accepted path. Any other `max_depth` raises `ValueError` at the call, before any iteration: a negative `int`, a `bool`, a `float` whatever its value, and a value of any other type.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 
 Methods:
@@ -66,12 +68,12 @@ Methods:
   - **Behavior:** breadth-first search over `successors` with `where`, limited by `max_depth` (Depth limit above).
   - **Input:** `node`, the node querier to start from; `where`, the edge condition; `max_depth`, the depth limit.
   - **Output:** each reachable node querier once, level by level, never `node` itself.
-  - **Errors:** `ValueError` when `max_depth` is negative.
+  - **Errors:** `ValueError` when `max_depth` is neither `None` nor an `int` of at least 0 that is no `bool`.
 - **`ancestors(node: _GenericNode, where: EdgeCondition = ..., max_depth: int | None = None) -> Iterable[_GenericNode]`**
   - **Behavior:** the same search over `predecessors`.
   - **Input:** as in `descendants`.
   - **Output:** each reachable node querier once, level by level, never `node` itself.
-  - **Errors:** `ValueError` when `max_depth` is negative.
+  - **Errors:** `ValueError` when `max_depth` is neither `None` nor an `int` of at least 0 that is no `bool`.
 
 ### NodeQuerier
 
