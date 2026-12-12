@@ -154,7 +154,7 @@ def tiny(tiny_fg: Path, schema: JoernSchema) -> Storage:
 def test_flatgraph_read_counts_match_manifest(
     tiny: Storage, tiny_manifest: dict[str, Any], tiny_fg: Path
 ) -> None:
-    file = FlatgraphFile(tiny_fg)
+    file = FlatgraphFile.read(tiny_fg)
     nodes = sum(n["nnodes"] - len(n["deletions"] or []) for n in tiny_manifest["nodes"])
     out_edges = sum(
         sum(file.array(e["qty"]))
@@ -247,7 +247,7 @@ def test_flatgraph_read_property_unknown_to_schema(
 def _file_in_order(path: Path) -> dict[str, list[tuple[str, str]]]:
     """(edge type, source) of each incoming edge of each node, entry
     after entry in manifest order."""
-    file = FlatgraphFile(path)
+    file = FlatgraphFile.read(path)
     kinds = {n["nodeLabel"]: k for k, n in enumerate(file.manifest["nodes"])}
     order: dict[str, list[tuple[str, str]]] = {}
     for entry in file.manifest["edges"]:
@@ -356,7 +356,7 @@ def test_flatgraph_write_then_read_keeps_storage(
 def _file_edges(path: Path, inout: int) -> Counter[tuple[str, str, str, Any]]:
     """Edges of the entries of one direction as (src, dst, type,
     edge property value)."""
-    file = FlatgraphFile(path)
+    file = FlatgraphFile.read(path)
     pool = file.strings()
     kinds = {n["nodeLabel"]: k for k, n in enumerate(file.manifest["nodes"])}
     edges: Counter[tuple[str, str, str, Any]] = Counter()
@@ -398,7 +398,7 @@ def test_flatgraph_write_removed_nodes_become_deleted_positions(
     renamed = _write(tiny, tmp_path / "cpg.bin", schema)
 
     assert renamed == {}
-    manifest = FlatgraphFile(tmp_path / "cpg.bin").manifest
+    manifest = FlatgraphFile.read(tmp_path / "cpg.bin").manifest
     literal = manifest["nodes"][schema.kind("LITERAL")]
     assert (literal["nnodes"], literal["deletions"]) == (4, [1])
     assert _snapshot(_read(tmp_path / "cpg.bin", schema)) == _snapshot(tiny)
@@ -442,7 +442,7 @@ def test_flatgraph_write_kept_identifier_beyond_count_leaves_gap(
 
     assert _write(tiny, tmp_path / "cpg.bin", schema) == {}
 
-    manifest = FlatgraphFile(tmp_path / "cpg.bin").manifest
+    manifest = FlatgraphFile.read(tmp_path / "cpg.bin").manifest
     ret = manifest["nodes"][schema.kind("RETURN")]
     assert (ret["nnodes"], ret["deletions"]) == (8, [3, 4, 5, 6])
     back = _read(tmp_path / "cpg.bin", schema)
@@ -539,7 +539,7 @@ def test_flatgraph_write_identifier_of_other_kind_moves_node(
     renamed = _write(storage, tmp_path / "cpg.bin", schema)
 
     assert renamed == {call0: _nid(schema, "LOCAL", 0)}
-    manifest = FlatgraphFile(tmp_path / "cpg.bin").manifest
+    manifest = FlatgraphFile.read(tmp_path / "cpg.bin").manifest
     call = manifest["nodes"][schema.kind("CALL")]
     assert (call["nnodes"], call["deletions"]) == (2, [0])
     back = _read(tmp_path / "cpg.bin", schema)
@@ -562,7 +562,7 @@ def test_flatgraph_write_incoming_entry_follows_storage_order(
 
     _write(storage, tmp_path / "cpg.bin", schema)
 
-    file = FlatgraphFile(tmp_path / "cpg.bin")
+    file = FlatgraphFile.read(tmp_path / "cpg.bin")
     (entry,) = [
         e
         for e in file.manifest["edges"]
@@ -619,7 +619,7 @@ def test_flatgraph_write_incoming_parallel_edges_in_edge_key_order(
 
     _write(storage, tmp_path / "cpg.bin", schema)
 
-    file = FlatgraphFile(tmp_path / "cpg.bin")
+    file = FlatgraphFile.read(tmp_path / "cpg.bin")
     pool = file.strings()
     (entry,) = [
         e
@@ -653,7 +653,7 @@ def _incoming_entries(
     path: Path,
 ) -> dict[tuple[str, str], tuple[list[int], list[int]]]:
     """The qty and neighbor arrays of each incoming entry."""
-    file = FlatgraphFile(path)
+    file = FlatgraphFile.read(path)
     return {
         (e["nodeLabel"], e["edgeLabel"]): (
             list(file.array(e["qty"])),
@@ -678,7 +678,7 @@ def test_flatgraph_read_save_json_load_write_keeps_incoming_entries(
 def _edge_values(path: Path, inout: int) -> dict[tuple[int, int, str], list[Any]]:
     """Edge property values per (source, target, edge type), in
     neighbor array order, from the entries of one direction."""
-    file = FlatgraphFile(path)
+    file = FlatgraphFile.read(path)
     pool = file.strings()
     kinds = {n["nodeLabel"]: k for k, n in enumerate(file.manifest["nodes"])}
     values: dict[tuple[int, int, str], list[Any]] = {}

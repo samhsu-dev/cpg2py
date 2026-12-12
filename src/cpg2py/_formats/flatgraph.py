@@ -246,4 +246,4 @@ def read(path: Path, schema: JoernSchema) -> GraphBase:
             file and the broken element.
         OSError: If the file cannot be read.
     """
-    return _Reader(FlatgraphFile(path), schema).read()
+    return _Reader(FlatgraphFile.read(path), schema).read()

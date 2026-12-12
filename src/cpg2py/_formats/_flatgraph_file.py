@@ -11,6 +11,7 @@ import json
 import struct
 import sys
 from array import array
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -68,24 +69,45 @@ def little_endian(values: array[Any]) -> bytes:
     return values.tobytes()
 
 
+@dataclass(frozen=True, eq=False)
 class FlatgraphFile:
-    """The manifest and arrays of one flatgraph file."""
+    """The manifest and arrays of one flatgraph file.
 
-    def __init__(self, path: Path) -> None:
-        self.path = str(path)
-        self.raw = path.read_bytes()
-        if len(self.raw) < _HEADER or not self.raw.startswith(MAGIC):
-            raise FormatError(self.path, "no FLT GRPH header")
-        (self.end,) = struct.unpack_from("<q", self.raw, len(MAGIC))
-        if not _HEADER <= self.end < len(self.raw):
-            raise FormatError(self.path, f"manifest offset {self.end} out of range")
+    Attributes:
+        path: The path of the file, for error messages.
+        raw: The bytes of the file.
+        end: The offset of the manifest, where the arrays end.
+        manifest: The JSON object of the manifest.
+    """
+
+    path: str
+    raw: bytes
+    end: int
+    manifest: dict[str, Any]
+
+    @classmethod
+    def read(cls, path: Path) -> FlatgraphFile:
+        """Read the file at path and decode its manifest.
+
+        Raises:
+            FormatError: If the file lacks the header or its manifest
+                is no JSON object.
+            OSError: If the file cannot be read.
+        """
+        name = str(path)
+        raw = path.read_bytes()
+        if len(raw) < _HEADER or not raw.startswith(MAGIC):
+            raise FormatError(name, "no FLT GRPH header")
+        (end,) = struct.unpack_from("<q", raw, len(MAGIC))
+        if not _HEADER <= end < len(raw):
+            raise FormatError(name, f"manifest offset {end} out of range")
         try:
-            manifest = json.loads(self.raw[self.end :].decode("utf-8"))
+            manifest = json.loads(raw[end:].decode("utf-8"))
         except ValueError as error:
-            raise FormatError(self.path, f"manifest is no JSON: {error}") from error
+            raise FormatError(name, f"manifest is no JSON: {error}") from error
         if not isinstance(manifest, dict):
-            raise FormatError(self.path, "manifest is no JSON object")
-        self.manifest: dict[str, Any] = manifest
+            raise FormatError(name, "manifest is no JSON object")
+        return cls(name, raw, end, manifest)
 
     def array(self, desc: Mapping[str, Any], what: str = "array") -> array[Any]:
         """Decode the array that the descriptor desc points to."""

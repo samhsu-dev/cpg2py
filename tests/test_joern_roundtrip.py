@@ -219,7 +219,7 @@ def test_removed_nodes_keep_other_node_identifiers(joern_run: _Run, tag: str) ->
 
 def _edge_entries(path: Path) -> dict[tuple[str, str, int], tuple[Any, ...]]:
     """Counts, neighbors and edge property values of each edge entry."""
-    file = FlatgraphFile(path)
+    file = FlatgraphFile.read(path)
     pool = file.strings()
     entries = {}
     for e in file.manifest["edges"]:
