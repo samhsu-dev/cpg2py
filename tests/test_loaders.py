@@ -77,6 +77,10 @@ test_save_flatgraph_new_node_returns_changed_identifier:
 test_save_flatgraph_schema_problem_raises_before_writing:
     A storage that fails the schema check raises SchemaError and
     leaves the path absent.
+test_load_storage_export_folder_reads_its_export_file:
+    Disabled reproduction: load_storage of a folder whose only graph
+    file is export.xml or export.json reads the 193 nodes and 910
+    edges of that file.
 """
 
 from __future__ import annotations
@@ -658,3 +662,18 @@ def test_save_flatgraph_schema_problem_raises_before_writing(
 
     assert any("unlabelled" in p for p in caught.value.problems)
     assert not out.exists()
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="load_storage passes an export folder, not its export file, "
+    "to the GraphML and GraphSON readers and raises IsADirectoryError",
+)
+@pytest.mark.parametrize("folder", ["graphml", "graphson"])
+def test_load_storage_export_folder_reads_its_export_file(
+    data_dir: Path, folder: str
+) -> None:
+    loaded = load_storage(data_dir / "tiny-exp" / folder)
+
+    assert loaded.node_count() == 193
+    assert loaded.edge_count() == 910
