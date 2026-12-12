@@ -4,13 +4,13 @@ build-backend = "uv_build"
 
 [project]
 name = "cpg2py"
-version = "1.2.3"
-description = "A graph-based data structure designed for querying CSV files in Joern format in Python"
+version = "2.0.0"
+description = "Load Joern CPG files into Python, query and change them, and save them back for Joern"
 readme = "README.md"
 authors = [
     { name = "samhsu-dev", email = "yxu166@jhu.edu" }
 ]
-license = "MIT"
+license = "GPL-2.0-only"
 license-files = ["LICENSE"]
 keywords = ["Joern", "CPG", "Graph", "CSV"]
 dependencies = [

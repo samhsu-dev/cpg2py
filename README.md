@@ -1,7 +1,7 @@
 # cpg2py
 
 [![PyPI](https://img.shields.io/pypi/v/cpg2py)](https://pypi.org/project/cpg2py/)
-[![Python](https://img.shields.io/pypi/pyversions/cpg2py)](https://pypi.org/project/cpg2py/)
+[![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fsamhsu-dev%2Fcpg2py%2Fmain%2Fpyproject.toml)](pyproject.toml)
 [![License](https://img.shields.io/github/license/samhsu-dev/cpg2py)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/samhsu-dev/cpg2py)](https://github.com/samhsu-dev/cpg2py)
 [![Repo size](https://img.shields.io/github/repo-size/samhsu-dev/cpg2py)](https://github.com/samhsu-dev/cpg2py)
@@ -108,6 +108,21 @@ All names are imported from `cpg2py`.
 
 Full API: [docs/design-joern.md](docs/design-joern.md), [docs/design-formats.md](docs/design-formats.md), [docs/design-cpg.md](docs/design-cpg.md), [docs/design-storage.md](docs/design-storage.md), [docs/design-querier.md](docs/design-querier.md).
 
+## Citation
+
+cpg2py is derived from a subproject of [CoBrA](https://doi.org/10.1145/3744916.3773195). It requests that every project using the library cite the CoBrA paper.
+
+```bibtex
+@inproceedings{xu2026cobra,
+  title     = {CoBrA: Context-, Branch-sensitive Static Analysis for Detecting Taint-style Vulnerabilities in PHP Web Applications},
+  author    = {Xu, Yichao and Kang, Mingqing and Thimmaiah, Neil and Gjomemo, Rigel and Venkatakrishnan, V. N. and Cao, Yinzhi},
+  booktitle = {Proceedings of the 48th IEEE/ACM International Conference on Software Engineering (ICSE)},
+  year      = {2026},
+  address   = {Rio de Janeiro, Brazil},
+  doi       = {10.1145/3744916.3773195}
+}
+```
+
 ## Contributing
 
 Development setup and checks: [docs/impl.md](docs/impl.md).
@@ -128,4 +143,4 @@ Agent-consumable documentation index at [`docs/llms.txt`](docs/llms.txt) (llmstx
 
 ## License
 
-[MIT](LICENSE)
+GPL-2.0-only — see [LICENSE](LICENSE).
