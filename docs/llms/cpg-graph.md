@@ -23,7 +23,7 @@ Constructors and writer:
 - **`get_logger(name: str | None = None) -> logging.Logger`** — Returns the logger `cpg2py`, or its child logger `cpg2py.<name>`. The package attaches only a `logging.NullHandler` to it and sets no level.
 - **`set_log_level(level: int) -> None`** — Sets the level of the logger `cpg2py` and leaves its handlers unchanged.
 - **`CpgGraph(storage: Storage)`** — Wraps an existing `Storage`.
-- **`save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None`** — Writes the storage as a node file and an edge file that `load_cpg_graph` reads back with the same nodes, edges and edge keys. Raises `ValueError` when a node property `id:int` or an edge property `start`, `end`, `type` or `key:int` differs from the identifier part its column holds, `TypeError` when a property value is not JSON-serializable, both before either file is opened, and `OSError` when a file cannot be written.
+- **`save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None`** — Writes the storage as a node file and an edge file that `load_cpg_graph` reads back with the same nodes, edges and edge keys. Raises `ValueError` when a node identifier is empty or a node property `id:int` or an edge property `start`, `end`, `type` or `key:int` differs from the identifier part its column holds, `TypeError` when a property value is not JSON-serializable, both before either file is opened, and `OSError` when a file cannot be written.
 
 `CpgGraph` lookup:
 
@@ -61,10 +61,10 @@ print([e.variable for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x'
 
 | Input | Format |
 |-------|--------|
-| node file | UTF-8, tab-separated, header row; node identifier column `id:int` or `id`; every column becomes a node property |
-| edge file | UTF-8, tab-separated, header row; columns `start`, `end`, `type`, or `start:str`, `end:str`, `type:str`; optional `key:int`, the edge key (empty or absent: `0`); every other column becomes an edge property |
+| node file | UTF-8, tab-separated, header row; node identifier column `id:int`, or `id` if `id:int` is absent; every column becomes a node property |
+| edge file | UTF-8, tab-separated, header row; columns `start`, `end`, `type`, or `start:str`, `end:str`, `type:str` (each plain name takes precedence over its `:str` form); optional `key:int`, the edge key (empty or absent: `0`); every other column becomes an edge property |
 
-Every row holds as many cells as the header row, and a line without any character is no row. A file breaks the layout when it is not UTF-8 text, has no header row, lacks the node identifier column or one of the three edge columns in both forms, holds a row with fewer or more cells than its header row, or holds a non-empty `key:int` cell that contains a character outside `0`–`9`.
+Every row holds as many cells as the header row, and a line without any character is no row. A file breaks the layout when it is not UTF-8 text, has no header row, lacks the node identifier column or one of the three edge columns in both forms, holds a row with fewer or more cells than its header row, has an empty cell in the selected node identifier, source or target column, or holds a non-empty `key:int` cell that contains a character outside `0`–`9`.
 
 `save_tsv` writes `id:int` first in the node file and `start`, `end`, `type` first in the edge file, followed by `key:int` when an edge has an edge key other than `0` or a property `key:int`. The other property keys follow in the order the nodes or edges first hold them. A `str` value is written as is, an `int`, `float` or `bool` value as its `str()` text, any other value as JSON text, and `None` or an absent property as an empty cell.
 

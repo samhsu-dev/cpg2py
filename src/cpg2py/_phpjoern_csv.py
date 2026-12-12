@@ -128,11 +128,15 @@ def _warn(path: Path | str, kinds: Iterable[_Cases]) -> None:
         logger.warning("%s: %s", path, "; ".join(parts))
 
 
+def _node_id(value: str, role: str = "node identifier") -> str:
+    if not value:
+        raise ValueError(f"empty {role}")
+    return value
+
+
 def _add_node_row(storage: Storage, repeated: _Cases, row: dict[str, Any]) -> None:
     """Add the node of one node row."""
-    nid = row.get(_NODE_ID_COLUMN)
-    if nid is None:
-        nid = row["id"]
+    nid = _node_id(row[_NODE_ID_COLUMN] if _NODE_ID_COLUMN in row else row["id"])
     if not storage.add_node(nid):
         repeated.add(nid)
     storage.set_node_properties(nid, row)
@@ -143,15 +147,11 @@ def _add_edge_row(
 ) -> None:
     """Add the edge of one edge row and each node it lacks; counts
     holds the repeated edges, then the created nodes."""
-    source = _edge_column(row, "start")
-    target = _edge_column(row, "end")
+    source = _node_id(_edge_column(row, "start"), "source")
+    target = _node_id(_edge_column(row, "end"), "target")
     key_cell = row.pop(_KEY_COLUMN, None)
-    edge_id = (
-        source,
-        target,
-        _edge_column(row, "type"),
-        edge_key(key_cell) if key_cell else 0,
-    )
+    key = edge_key(key_cell) if key_cell else 0
+    edge_id = (source, target, _edge_column(row, "type"), key)
     for node_id in (source, target):
         if storage.add_node(node_id):
             counts[1].add(node_id)
@@ -204,7 +204,7 @@ def _checked_node_columns(storage: Storage) -> list[str]:
     cols: dict[str, None] = {}
     for nid in storage.nodes():
         props = storage.node_properties(nid)
-        _check_values(props, {_NODE_ID_COLUMN: nid}, f"node '{nid}'")
+        _check_values(props, {_NODE_ID_COLUMN: _node_id(nid)}, f"node '{nid}'")
         cols.update(dict.fromkeys(props))
     cols.pop(_NODE_ID_COLUMN, None)
     return list(cols)
@@ -229,7 +229,8 @@ def write_storage(storage: Storage, nodes: Path | str, edges: Path | str) -> Non
     """Write a storage as a phpjoern CSV pair that read_storage reads.
 
     Raises:
-        ValueError: If an identifier property differs from its part.
+        ValueError: If a node identifier is empty or an identifier
+            property differs from its part.
         TypeError: If a property value is not JSON-serializable.
         OSError: If a file cannot be written.
     """

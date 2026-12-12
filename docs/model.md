@@ -95,7 +95,7 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 
 - The file is UTF-8, tab-separated, with a header row that names the column `id:int` or `id`. A file without a header row, or whose header row names neither column, is an error.
 - Every row holds as many cells as the header row; a row with fewer or more cells is an error. A line without any character is no row.
-- Each row becomes one node whose node identifier is its `id:int` cell, or its `id` cell when the header row lacks `id:int`.
+- Each row takes its node identifier from `id:int`, or from `id` when the header row lacks `id:int`. An empty cell in the selected column is an error.
 - Every column of the row, the identifier column included, becomes a property of the node with the column header as key and the cell text as value.
 - A second row with the same node identifier adds no node; its columns overwrite the properties of the same keys.
 
@@ -103,7 +103,7 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 
 - The file is UTF-8, tab-separated, with a header row that names a source column `start` or `start:str`, a target column `end` or `end:str` and an edge type column `type` or `type:str`. A file without a header row, or whose header row lacks one of the three, is an error.
 - Every row holds as many cells as the header row; a row with fewer or more cells is an error. A line without any character is no row.
-- Each row names the source, target and edge type by its cells under `start`, `end` and `type`; a part whose plain column the header row lacks comes from `start:str`, `end:str` or `type:str`.
+- Each row names the source, target and edge type under `start`, `end` and `type`. When the header row lacks a plain column, its `:str` form supplies that part. An empty source or target cell in the selected columns is an error.
 - A source or target that no node row created becomes a node with no properties.
 - A row with a non-empty cell under `key:int` takes that integer as its edge key; every other row takes edge key `0`. The cell holds ASCII decimal digits only, of any count; any other non-empty `key:int` cell is an error.
 - Every column of the row except `key:int` becomes a property of the edge; a second row with the same source, target, edge type and edge key adds no edge and overwrites the properties of the same keys.
@@ -114,7 +114,7 @@ Rationale: [concept.md](concept.md). Implementation mapping: [design-storage.md]
 - The node file has one row per node, in the order the storage lists its nodes. Its first column is `id:int` and holds the node identifier; the other columns are the remaining node property keys, in the order the nodes first hold them.
 - The edge file has one row per edge, in the order the storage lists its edges. Its first columns are `start`, `end` and `type` and hold the source, target and edge type; the column `key:int` follows and holds the edge key only when some edge has an edge key other than `0` or a property `key:int`; the other columns are the remaining edge property keys, in the order the edges first hold them.
 - A string value is written as is; an integer, a floating-point number or a boolean as its text; any other value as its JSON text; an absent property or a null value as an empty cell.
-- A node property `id:int`, or an edge property `start`, `end`, `type` or `key:int`, whose value is not null and whose text differs from the identifier part its column holds is an error, and so is a value that is not JSON-serializable; both are reported before either file is opened.
+- An empty node identifier is an error before either file is opened. A node property `id:int`, or an edge property `start`, `end`, `type` or `key:int`, whose value is not null and whose text differs from the identifier part its column holds is an error, and so is a value that is not JSON-serializable; both are reported before either file is opened.
 - Reading the pair back gives the same nodes, edges and edge keys. Every property value comes back as text, an absent property of a node or edge comes back as an empty string when another node or edge of its file holds that key, and each node gains the property `id:int` and each edge the properties `start`, `end` and `type`.
 
 **Storage ↔ [JSON file](glossary-formats.md#json-file)**
