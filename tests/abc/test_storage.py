@@ -101,6 +101,15 @@ test_storage_nodes_add_while_iterating_raises_runtime_error:
     The node view is live: a change while iterating raises.
 test_storage_edges_add_while_iterating_raises_runtime_error:
     The edge view is live: a change while iterating raises.
+test_storage_nodes_edge_change_while_iterating_raises_on_next_item:
+    Adding or removing an edge while nodes is iterated raises
+    RuntimeError on the next item.
+test_storage_edges_node_change_while_iterating_raises_on_next_item:
+    Adding or removing a node while edges is iterated raises
+    RuntimeError on the next item.
+test_storage_iteration_continues_after_calls_that_change_no_structure:
+    Property writes, additions of held elements and removals of
+    absent ones leave a running iteration of nodes and edges valid.
 test_storage_repr_reports_node_and_edge_counts:
     repr gives MultiDiGraph(nodes=<n>, edges=<m>).
 test_storage_remove_edge_keeps_other_edge_keys:
@@ -744,6 +753,67 @@ def test_storage_edges_add_while_iterating_raises_runtime_error(
     with pytest.raises(RuntimeError):
         for _ in storage_with_single_edge.edges():
             storage_with_single_edge.add_edge("1", "2", "U")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda s: s.add_edge("1", "3", "B"),  # an edge is added
+        lambda s: s.remove_edge(("1", "2", "A")),  # an edge is removed
+    ],
+)
+def test_storage_nodes_edge_change_while_iterating_raises_on_next_item(
+    three_edge_storage: Storage, change: Callable[[Storage], Any]
+) -> None:
+    nodes = iter(three_edge_storage.nodes())
+    assert next(nodes) == "1"
+
+    change(three_edge_storage)
+
+    with pytest.raises(RuntimeError):
+        next(nodes)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda s: s.add_node("5"),  # a node is added
+        lambda s: s.remove_node("4"),  # a node without edges is removed
+    ],
+)
+def test_storage_edges_node_change_while_iterating_raises_on_next_item(
+    three_edge_storage: Storage, change: Callable[[Storage], Any]
+) -> None:
+    three_edge_storage.add_node("4")
+    edges = iter(three_edge_storage.edges())
+    assert next(edges) == ("1", "2", "A", 0)
+
+    change(three_edge_storage)
+
+    with pytest.raises(RuntimeError):
+        next(edges)
+
+
+def test_storage_iteration_continues_after_calls_that_change_no_structure(
+    three_edge_storage: Storage,
+) -> None:
+    storage = three_edge_storage
+    nodes, edges = iter(storage.nodes()), iter(storage.edges())
+    first_node, first_edge = next(nodes), next(edges)
+
+    storage.set_node_property("1", "a", 1)
+    storage.set_edge_properties(first_edge, {"a": 1})
+    assert storage.add_node("1") is False
+    assert storage.add_edge("1", "2", "A", 0) == first_edge
+    assert storage.remove_node("9") is False
+    assert storage.remove_edge(("9", "9", "A")) is False
+
+    assert [first_node, *nodes] == ["1", "2", "3"]
+    assert [first_edge, *edges] == [
+        ("1", "2", "A", 0),
+        ("1", "3", "B", 0),
+        ("3", "2", "A", 0),
+    ]
 
 
 def test_storage_repr_reports_node_and_edge_counts(
