@@ -11,12 +11,12 @@ from __future__ import annotations
 
 from ._decode import DecodeError
 
-_LITERAL_MAX = 32
+_LITERAL_MAX = 32  # a control byte below it starts a literal run
 _LENGTH_SHIFT = 5  # the length is the top 3 bits of the control byte
-_LONG_LENGTH = 7
+_LONG_LENGTH = 7  # the stored length to which the next byte adds
 _MIN_LENGTH = 2  # the stored length is the length - 2
 _DISTANCE_HIGH_MASK = 0x1F  # the low 5 bits of the control byte
-_BYTE_BITS = 8
+_BYTE_BITS = 8  # the distance byte holds the low 8 bits
 
 
 def expand(data: bytes, size: int) -> bytes:

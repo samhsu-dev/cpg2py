@@ -158,6 +158,7 @@ class _RecordReader:
         return nid
 
     def label(self) -> str:
+        """Return the node label that the next value indexes."""
         return self.__names(self.__value(), self.nid)
 
     def values(self) -> dict[str, list[Any]]:

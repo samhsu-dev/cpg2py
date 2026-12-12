@@ -22,6 +22,7 @@ from . import _zstd
 from ._export import Malformed
 
 MAGIC = b"FLT GRPH"
+"""The first bytes of a flatgraph file."""
 INCOMING = 0
 """The ``inout`` value of an incoming edge entry."""
 OUTGOING = 1
@@ -29,7 +30,7 @@ OUTGOING = 1
 NO_STRING = -1
 """The string array value of a position that holds no string."""
 
-_HEADER = len(MAGIC) + 8
+_HEADER = len(MAGIC) + 8  # MAGIC and the int64 manifest offset
 # A node ref holds seq in its low _SEQ_BITS bits and the kind above.
 _SEQ_BITS = 32
 _SEQ_MASK = (1 << _SEQ_BITS) - 1

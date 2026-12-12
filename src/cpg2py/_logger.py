@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-_NAME = "cpg2py"
+_NAME = "cpg2py"  # the package name, as logging names a package logger
 
 # The only handler the package attaches: it writes nothing, so the
 # caller's logging configuration decides what is shown.

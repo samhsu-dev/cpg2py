@@ -45,6 +45,9 @@ BLOCK = 4096
 MAGIC = b"H:2,"
 """The first bytes of an MVStore file."""
 
+# Values of MVStore file format 1 (the module docstring gives the
+# layout): the chunk footer length, the bits of the page type byte, and
+# the bit positions of the chunk id and page offset in a page position.
 _FOOTER = 128
 _PAGE_INNER = 1
 _PAGE_COMPRESSED = 2

@@ -11,6 +11,7 @@ from .._exceptions import FormatError
 from ._export import FileEdges, Malformed, NodeTable, single_edge_property
 from .schema import JoernSchema
 
+# GraphSON 3 type names: the document, a list and the integer values.
 _GRAPH = "tinker:graph"
 _LIST = "g:List"
 _INTEGERS = ("g:Int32", "g:Int64")

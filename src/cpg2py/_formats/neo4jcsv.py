@@ -17,6 +17,8 @@ from .._exceptions import FormatError
 from ._export import DECODERS, FileEdges, NodeTable, edge_property_name
 from .schema import JoernSchema
 
+# As joern-export writes a neo4jcsv folder: the separator of the values
+# of a list cell and the endings of the header and data file names.
 _LIST_SEPARATOR = ";"
 _HEADER_SUFFIX = "_header.csv"
 _DATA_SUFFIX = "_data.csv"
@@ -63,6 +65,8 @@ class _HeaderFile:
         return cls(str(header), header.with_name(stem + _DATA_SUFFIX), tuple(row))
 
     def position(self, column: str) -> int:
+        """The index of column in the header row; FormatError when
+        the header lacks it."""
         if column not in self.columns:
             raise FormatError(self.header, f"header lacks column {column}")
         return self.columns.index(column)

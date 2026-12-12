@@ -18,7 +18,8 @@ from ._schema_property import PropertyType as PropertyType
 from ._schema_property import value_problem
 from ._schema_reading import Reading, typed
 
-_BUNDLED = "schema-4.0.655.json"
+_BUNDLED = "schema-4.0.655.json"  # the schema file the wheel ships
+# The properties of a node label the schema lacks; never changed.
 _NO_PROPERTIES: dict[str, PropertySpec] = {}
 
 

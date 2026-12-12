@@ -13,6 +13,8 @@ from .._loaders import load_storage, save_flatgraph
 from .edge import JoernEdge
 from .node import JoernNode
 
+# The edge type and node label CALL and the node label METHOD of the
+# Joern schema.
 _CALL = "CALL"
 _METHOD = "METHOD"
 

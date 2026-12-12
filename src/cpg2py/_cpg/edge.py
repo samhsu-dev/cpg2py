@@ -28,18 +28,22 @@ class CpgEdge(EdgeQuerier):
 
     @property
     def start(self) -> int | None:
+        """The start of the edge as an integer, or None."""
         value = self.first_property("start", "start:START_ID")
         return decimal(str(value), self.source_id)
 
     @property
     def end(self) -> int | None:
+        """The end of the edge as an integer, or None."""
         value = self.first_property("end", "end:END_ID")
         return decimal(str(value), self.target_id)
 
     @property
     def type(self) -> str | None:
+        """The property "type" or "type:TYPE"."""
         return self.first_property("type", "type:TYPE")
 
     @property
     def variable(self) -> str | None:
+        """The property "var"."""
         return self.get_property("var")

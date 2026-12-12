@@ -20,6 +20,8 @@ from . import (
 )
 from .schema import JoernSchema, PropertyQuantity, PropertySpec, PropertyType
 
+# Bytes of a file that detection reads (design-formats.md,
+# detect_format).
 _PROBE = 4096
 # The two keys of a GraphSON document, each with both quotes.
 _GRAPHSON_KEYS = (b'"@value"', b'"@type"')
@@ -39,6 +41,7 @@ class GraphFormat(str, enum.Enum):
 
 _ReadFunction = Callable[[Path, JoernSchema], GraphBase]
 
+# The reader of each Joern graph file format.
 _READERS: dict[GraphFormat, _ReadFunction] = {
     GraphFormat.FLATGRAPH: flatgraph.read,
     GraphFormat.OVERFLOWDB: overflowdb.read,

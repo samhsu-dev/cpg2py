@@ -14,6 +14,8 @@ from .._abc.base import GraphBase, GraphBuilder
 from .._exceptions import FormatError
 from .schema import JoernSchema, PropertyQuantity, PropertyType
 
+# Key of the edge property of an edge type for which the schema names
+# none (design-formats.md, readers).
 UNKNOWN_EDGE_PROPERTY = "PROPERTY"
 
 

@@ -170,6 +170,12 @@ def _incoming_pairs(
 
 
 def write_storage(storage: Storage, path: Path | str) -> None:
+    """Write a storage as a JSON file that read_storage reads.
+
+    Raises:
+        OSError: If the file cannot be written.
+        TypeError: If a property value is not JSON-serializable.
+    """
     nodes = {nid: storage.node_properties(nid) for nid in storage.nodes()}
     edges = list(storage.edges())
     payload: dict[str, Any] = {
