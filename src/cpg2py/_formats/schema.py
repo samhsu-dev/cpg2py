@@ -42,7 +42,7 @@ class PropertySpec:
     quantity: PropertyQuantity
 
 
-_NO_PROPERTIES: Mapping[str, PropertySpec] = MappingProxyType({})
+_NO_PROPERTIES: dict[str, PropertySpec] = {}
 
 
 class JoernSchema:
@@ -65,10 +65,6 @@ class JoernSchema:
         self.__kinds = {label: i for i, label in enumerate(nodes)}
         self.__nodes: dict[str, dict[str, PropertySpec]] = {
             label: dict(props) for label, props in nodes.items()
-        }
-        # Read-only views of __nodes, which properties hands out.
-        self.__views = {
-            label: MappingProxyType(props) for label, props in self.__nodes.items()
         }
         self.__edges = dict(edges)
         self.__defaults = dict(defaults)
@@ -144,12 +140,14 @@ class JoernSchema:
 
     def property(self, label: str, name: str) -> PropertySpec | None:
         """Return the spec of property name of label, or None."""
-        return self.__nodes.get(label, {}).get(name)
+        return self.__nodes.get(label, _NO_PROPERTIES).get(name)
 
     def properties(self, label: str) -> Mapping[str, PropertySpec]:
         """Return a read-only view of the specs of every property of
         label."""
-        return self.__views.get(label, _NO_PROPERTIES)
+        # The view is built here and not kept: a kept mappingproxy
+        # would bar pickling and deep copy of the schema.
+        return MappingProxyType(self.__nodes.get(label, _NO_PROPERTIES))
 
     def edge_property(self, edge_type: str) -> str | None:
         """Return the edge property key of edge_type, or None."""
