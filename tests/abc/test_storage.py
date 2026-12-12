@@ -138,6 +138,10 @@ test_storage_loaded_file_readded_node_holds_only_new_edge:
     A node of a loaded file that is removed and added again has none
     of its base or added edges; an edge added then has edge key 0 and
     no properties.
+test_storage_change_after_last_item_raises_on_next_item:
+    Disabled reproduction: an edge removed after nodes yielded its
+    last item, or a node added after edges yielded its last item,
+    raises RuntimeError on the next item.
 """
 
 from __future__ import annotations
@@ -1013,3 +1017,28 @@ def test_storage_loaded_file_readded_node_holds_only_new_edge(
     assert list(storage.out_edges("2")) == []
     assert list(storage.in_edges("1")) == []
     assert storage.node_properties("2") == {}
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="after its last item, nodes ends with StopIteration when an edge "
+    "changed, and edges when a node changed",
+)
+@pytest.mark.parametrize(
+    "listing,change",
+    [
+        ("nodes", lambda s: s.remove_edge(("3", "2", "A"))),  # an edge is removed
+        ("edges", lambda s: s.add_node("9")),  # a node is added
+    ],
+)
+def test_storage_change_after_last_item_raises_on_next_item(
+    three_edge_storage: Storage, listing: str, change: Callable[[Storage], Any]
+) -> None:
+    items = iter(getattr(three_edge_storage, listing)())
+    for _ in range(3):
+        next(items)
+
+    change(three_edge_storage)
+
+    with pytest.raises(RuntimeError):
+        next(items)
