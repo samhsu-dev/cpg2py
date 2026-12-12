@@ -1,6 +1,6 @@
 # Storage
 
-> Holds a directed multigraph with a property dictionary per node and per edge, and saves and loads it as JSON.
+> Holds a directed multigraph with a property dictionary per node and per edge, and saves and loads it as a JSON file.
 
 ## Quick Start
 
@@ -24,26 +24,38 @@ An edge identifier `EdgeId` is the tuple `(source, target, edge type, edge key)`
 Constructors:
 
 - **`Storage()`** — Creates an empty graph.
-- **`load_storage(path: Path | str, format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> Storage`** — Reads a graph file into a new storage; the other graph file formats are on [Joern graph](joern-graph.md). For a JSON file it raises `OSError` when the file cannot be read, `ValueError` on invalid JSON, a missing `"nodes"` or `"edges"` key or an edge identifier named twice, and `KeyError` when an edge lacks `"from"`, `"to"` or `"type"`.
+- **`load_storage`** — Reads a graph file into a new storage; signature and errors on [Joern graph](joern-graph.md), JSON file layout and its errors under Configuration.
 
 Structure:
 
 - **`add_node(node_id: str) -> bool`** — Adds a node; `False` when it exists.
 - **`add_edge(source: str, target: str, edge_type: str, key: int | None = None) -> EdgeId`** — Without `key`, adds an edge under the smallest edge key that no edge with the same source, target and type holds. With `key`, adds the edge under that key, or changes nothing when that edge exists. Returns the edge identifier. Raises `NodeNotFoundError` when the source or the target is missing.
-- **`contains_node(node_id: str) -> bool`** / **`contains_edge(edge_id: EdgeId) -> bool`** — Tests membership.
-- **`remove_node(node_id: str) -> bool`** / **`remove_edge(edge_id: EdgeId) -> bool`** — Removes the element; `remove_node` also removes every edge of the node, and `remove_edge` keeps the edge keys of the parallel edges. Returns `False` when the element is absent.
-- **`nodes() -> Iterable[str]`** / **`edges() -> Iterable[EdgeId]`** — Yields every node identifier / edge identifier: the loaded ones first, then the added ones.
-- **`out_edges(node_id: str)`** / **`in_edges(node_id: str)`** — Yields the outgoing / incoming edge identifiers of a node.
-- **`successors(node_id: str)`** / **`predecessors(node_id: str)`** — Yields the targets of outgoing / sources of incoming edges.
-- **`node_count() -> int`** / **`edge_count() -> int`** — Returns the number of nodes / edges.
+- **`contains_node(node_id: str) -> bool`** — Tests whether the storage holds the node.
+- **`contains_edge(edge_id: EdgeId) -> bool`** — Tests whether the storage holds the edge.
+- **`remove_node(node_id: str) -> bool`** — Removes the node and every edge of the node; `False` when the node is absent.
+- **`remove_edge(edge_id: EdgeId) -> bool`** — Removes the edge and keeps the edge keys of its parallel edges; `False` when the edge is absent.
+- **`nodes() -> Iterable[str]`** — Yields every node identifier: the loaded ones first, then the added ones.
+- **`edges() -> Iterable[EdgeId]`** — Yields every edge identifier: the loaded ones first, then the added ones.
+- **`out_edges(node_id: str) -> Iterable[EdgeId]`** — Yields the outgoing edge identifiers of a node.
+- **`in_edges(node_id: str) -> Iterable[EdgeId]`** — Yields the incoming edge identifiers of a node.
+- **`successors(node_id: str) -> Iterable[str]`** — Yields the target of each outgoing edge of a node.
+- **`predecessors(node_id: str) -> Iterable[str]`** — Yields the source of each incoming edge of a node.
+- **`node_count() -> int`** — Returns the number of nodes.
+- **`edge_count() -> int`** — Returns the number of edges.
 
-Properties (each raises `NodeNotFoundError` when the node is absent):
+Node properties (each raises `NodeNotFoundError` when the node is absent):
 
 - **`set_node_properties(node_id: str, properties: dict[str, Any]) -> None`** — Merges properties into the node.
 - **`node_properties(node_id: str) -> dict[str, Any]`** — Returns a copy of the node's property dictionary.
 - **`set_node_property(node_id: str, name: str, value: Any) -> None`** — Sets the property with property key `name`.
 - **`node_property(node_id: str, name: str) -> Any | None`** — Returns the value of the property with property key `name`; `None` when the node lacks it.
-- **`set_edge_properties`**, **`edge_properties`**, **`set_edge_property`**, **`edge_property`** — Same, keyed by an edge identifier; each raises `EdgeNotFoundError` when the edge is absent.
+
+Edge properties (each raises `EdgeNotFoundError` when the edge is absent):
+
+- **`set_edge_properties(edge_id: EdgeId, properties: dict[str, Any]) -> None`** — Merges properties into the edge.
+- **`edge_properties(edge_id: EdgeId) -> dict[str, Any]`** — Returns a copy of the edge's property dictionary.
+- **`set_edge_property(edge_id: EdgeId, name: str, value: Any) -> None`** — Sets the property with property key `name`.
+- **`edge_property(edge_id: EdgeId, name: str) -> Any | None`** — Returns the value of the property with property key `name`; `None` when the edge lacks it.
 
 Persistence:
 
@@ -64,7 +76,7 @@ JSON file layout read and written by `save_json` and `load_storage`:
  "edges": [{"from": "1", "to": "2", "type": "PARENT_OF", "key": 0, "props": {"type": "PARENT_OF"}}]}
 ```
 
-`load_storage` keeps an edge's `"key"`; an edge without one gets the smallest edge key that no earlier edge with the same source, target and type holds.
+`load_storage` keeps an edge's `"key"`; an edge without one gets the smallest edge key that no earlier edge with the same source, target and type holds. For a JSON file it raises `ValueError` on invalid JSON, a missing `"nodes"` or `"edges"` key or an edge identifier named twice, and `KeyError` when an edge lacks `"from"`, `"to"` or `"type"`.
 
 `save_json` adds the top-level key `"incoming"` only when the incoming edges of some node are in an order that `"nodes"` and `"edges"` alone do not give back, such as after reading a flatgraph file. It maps each such node to `[edge type, source]` pairs in incoming order, for example `"incoming": {"2": [["CFG", "3"], ["AST", "1"]]}`; `load_storage` lists those edges first, then the other incoming edges of the node. A pair naming an unknown node raises `KeyError`, and a pair naming more edges than the file holds raises `ValueError`.
 

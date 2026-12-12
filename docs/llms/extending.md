@@ -5,19 +5,13 @@
 ## Quick Start
 
 ```python
-from __future__ import annotations
-
 from cpg2py import EdgeQuerier, GraphQuerier, NodeQuerier, Storage
 
 
-class MyNode(NodeQuerier):
-    @property
-    def name(self) -> str | None:
-        return self.first_property("name", "name:str")
+class MyNode(NodeQuerier): ...
 
 
-class MyEdge(EdgeQuerier):
-    pass
+class MyEdge(EdgeQuerier): ...
 
 
 class MyGraph(GraphQuerier[MyNode, MyEdge]):
@@ -28,12 +22,7 @@ class MyGraph(GraphQuerier[MyNode, MyEdge]):
         return MyEdge(self.storage, source, target, edge_type, key)
 
 
-storage = Storage()
-for node_id in ("1", "2", "3"):
-    storage.add_node(node_id)
-storage.add_edge("1", "2", "CALLS")
-storage.add_edge("2", "3", "CALLS")
-graph = MyGraph(storage)
+graph = MyGraph(Storage())
 ```
 
 ## API
@@ -49,11 +38,46 @@ Abstract methods of `GraphQuerier` (implement both):
 - **`node(node_id: str) -> _GenericNode`** — Returns the node querier for an identifier. Raises `NodeNotFoundError` when the node is absent.
 - **`edge(source: str, target: str, edge_type: str, key: int = 0) -> _GenericEdge`** — Returns the edge querier for an edge identifier; `key` is the edge key that tells parallel edges apart. Raises `EdgeNotFoundError` when the edge is absent.
 
-Inherited methods of `GraphQuerier`: `storage`, `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants`, `ancestors`; signatures as on [CPG graph](cpg-graph.md).
+Inherited members of `GraphQuerier` (`NodeCondition` is `Callable[[_GenericNode], bool]`, `EdgeCondition` is `Callable[[_GenericEdge], bool]`):
 
-Inherited members of `NodeQuerier`: `node_id`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(name, value)`, `set_properties(properties)`. `EdgeQuerier` adds `edge_id`, `source_id`, `target_id`, `edge_type`, `edge_key`.
+- **`storage -> Storage`** — The storage given at construction.
+- **`nodes(where: NodeCondition = ...) -> Iterable[_GenericNode]`** — Yields every node the condition accepts.
+- **`first_node(where: NodeCondition = ...) -> _GenericNode | None`** — Returns the first node the condition accepts, or `None`.
+- **`edges(where: EdgeCondition = ...) -> Iterable[_GenericEdge]`** — Yields every edge the condition accepts.
+- **`successors(node: _GenericNode, where: EdgeCondition = ...) -> Iterable[_GenericNode]`** — Yields the target of each outgoing edge the condition accepts.
+- **`predecessors(node: _GenericNode, where: EdgeCondition = ...) -> Iterable[_GenericNode]`** — Yields the source of each incoming edge the condition accepts.
+- **`descendants(node: _GenericNode, where: EdgeCondition = ..., max_depth: int | None = None) -> Iterable[_GenericNode]`** — Yields every node reachable over outgoing edges the condition accepts, nearest first, excluding `node`. Raises `ValueError` when `max_depth` is negative.
+- **`ancestors(node: _GenericNode, where: EdgeCondition = ..., max_depth: int | None = None) -> Iterable[_GenericNode]`** — Yields the same over incoming edges. Raises `ValueError` when `max_depth` is negative.
+
+Members of `NodeQuerier` (each but `node_id` raises `NodeNotFoundError` once the node is removed):
+
+- **`node_id -> str`** — The node identifier.
+- **`properties -> dict[str, Any]`** — A copy of the property dictionary.
+- **`get_property(name: str) -> Any | None`** — Returns one property value; `None` when the key is absent.
+- **`first_property(*names: str) -> Any | None`** — Returns the first value among the property keys that is not `None`, else `None`.
+- **`set_property(name: str, value: Any) -> None`** — Sets one property.
+- **`set_properties(properties: dict[str, Any]) -> None`** — Merges properties.
+
+Members of `EdgeQuerier`: the five members of `NodeQuerier` after `node_id`, raising `EdgeNotFoundError` once the edge is removed, and:
+
+- **`edge_id -> EdgeId`** — The edge identifier `(source, target, edge type, edge key)`.
+- **`source_id -> str`** — The node identifier of the source.
+- **`target_id -> str`** — The node identifier of the target.
+- **`edge_type -> str`** — The edge type.
+- **`edge_key -> int`** — The edge key.
 
 ```python
+class NamedNode(NodeQuerier):
+    @property
+    def name(self) -> str:
+        return self.first_property("name", "name:str") or ""
+```
+
+```python
+for node_id in ("1", "2", "3"):
+    graph.storage.add_node(node_id)
+graph.storage.add_edge("1", "2", "CONNECTS")
+graph.storage.add_edge("2", "3", "CONNECTS")
 print([n.node_id for n in graph.descendants(graph.node("1"))])  # ['2', '3']
 print([n.node_id for n in graph.descendants(graph.node("1"), max_depth=1)])  # ['2']
 ```
