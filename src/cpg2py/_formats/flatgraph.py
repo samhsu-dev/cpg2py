@@ -59,10 +59,10 @@ class _Reader:
         self.each("properties", self.read_property)
         self.assign_unknown()
         ids = self.ids
+        # The node refs of one kind are consecutive.
         for kind, positions in enumerate(self.props):
-            for seq, props in enumerate(positions):
+            for ref, props in enumerate(positions, node_ref(kind, 0)):
                 if props is not None:
-                    ref = node_ref(kind, seq)
                     nid = ids[ref] = str(ref)
                     self.builder.add_node(nid, props)
         self.each("edges", self.read_edges, OUTGOING)
@@ -190,10 +190,9 @@ class _Reader:
         # property value share one empty mapping.
         empty: dict[str, Any] = {}
         at = 0
-        for seq, count in enumerate(qty[:-1]):
+        for ref, count in enumerate(qty[:-1], node_ref(kind, 0)):
             if not count:
                 continue
-            ref = node_ref(kind, seq)
             src = ids.get(ref) or str(ref)
             for i in range(at, at + count):
                 props = empty
@@ -226,10 +225,9 @@ class _Reader:
         sources = self.names_of(neighbors)
         ids = self.ids
         at = 0
-        for seq, count in enumerate(qty[:-1]):
+        for ref, count in enumerate(qty[:-1], node_ref(kind, 0)):
             if not count:
                 continue
-            ref = node_ref(kind, seq)
             srcs = sources[at : at + count]
             try:
                 self.builder.add_in_edges(ids.get(ref) or str(ref), etype, srcs)
