@@ -7,8 +7,9 @@ from collections.abc import Iterable, Mapping
 from itertools import repeat
 from typing import Any
 
-from ._freeze import Recorded, freeze
+from ._freeze import freeze
 from ._graph_base import GraphBase as GraphBase
+from ._recorded import Recorded
 
 _MAX_SHORT_TYPES = 0x10000  # edge type indices an array("H") holds
 

@@ -6,15 +6,10 @@ from __future__ import annotations
 from array import array
 from collections import deque
 from itertools import repeat
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from ._freeze import Outgoing, Recorded
+from ._recorded import Outgoing, Recorded
 
 _NO_EDGE = -1  # stands for the edge index of a named edge not found yet
-# Source node indices, target node indices and positions of the named
-# edges of one edge type.
-_Named = tuple[array[int], array[int], array[int]]
 
 
 def incoming_order(recorded: Recorded, out: Outgoing) -> list[int]:
@@ -98,10 +93,14 @@ class _Matching:
         return later
 
     def _place(
-        self, named_edges: _Named, first: dict[int, int], later: dict[int, deque[int]]
+        self,
+        named_edges: tuple[array[int], array[int], array[int]],
+        first: dict[int, int],
+        later: dict[int, deque[int]],
     ) -> None:
-        """Give each named edge of one edge type its edge index, taking
-        the index out of first or later."""
+        """Give each named edge of one edge type, given as its source
+        node indices, target node indices and positions, its edge
+        index, taking the index out of first or later."""
         nodes = self._nodes
         in_src, in_dst, in_pos = named_edges
         keys = [s * nodes + d for s, d in zip(in_src, in_dst)]
