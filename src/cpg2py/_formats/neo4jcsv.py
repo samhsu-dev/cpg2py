@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import csv
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .._abc.base import GraphBase, GraphBuilder
 from .._exceptions import FormatError
@@ -16,19 +17,13 @@ _HEADER_SUFFIX = "_header.csv"
 _DATA_SUFFIX = "_data.csv"
 
 
+@dataclass(frozen=True)
 class _Column:
     """One property column of a header: name, decoder, list flag."""
 
-    def __init__(self, path: str, spec: str) -> None:
-        name, _, ctype = spec.partition(":")
-        is_list = ctype.endswith("[]")
-        base = ctype[:-2] if is_list else ctype
-        decode = DECODERS.get(base or "string")
-        if decode is None:
-            raise FormatError(path, f"column {spec!r}: unknown type {ctype!r}")
-        self.name = name
-        self.decode = decode
-        self.is_list = is_list
+    name: str
+    decode: Callable[[str], Any]
+    is_list: bool
 
     def values(self, cell: str) -> list[Any]:
         """The values of a non-empty cell."""
@@ -36,17 +31,25 @@ class _Column:
         return [self.decode(c) for c in cells]
 
 
-class _HeaderFile:
-    """A header file and its data file."""
+def _column(path: str, spec: str) -> _Column:
+    """Return the property column that the header cell spec of the
+    header file path declares; FormatError for an unknown type."""
+    name, _, ctype = spec.partition(":")
+    is_list = ctype.endswith("[]")
+    base = ctype[:-2] if is_list else ctype
+    decode = DECODERS.get(base or "string")
+    if decode is None:
+        raise FormatError(path, f"column {spec!r}: unknown type {ctype!r}")
+    return _Column(name, decode, is_list)
 
-    def __init__(self, header: Path) -> None:
-        self.header = str(header)
-        stem = header.name[: -len(_HEADER_SUFFIX)]
-        self.data = header.with_name(stem + _DATA_SUFFIX)
-        with open(header, newline="", encoding="utf-8") as file:
-            self.columns = next(csv.reader(file), [])
-        if not self.data.is_file():
-            raise FormatError(str(self.data), "data file of the header is missing")
+
+@dataclass(frozen=True)
+class _HeaderFile:
+    """A header file, its data file and the cells of its header row."""
+
+    header: str
+    data: Path
+    columns: list[str]
 
     def position(self, column: str) -> int:
         if column not in self.columns:
@@ -56,7 +59,7 @@ class _HeaderFile:
     def properties(self, special: tuple[str, ...]) -> list[tuple[int, _Column]]:
         """The property columns: those not in special."""
         return [
-            (i, _Column(self.header, spec))
+            (i, _column(self.header, spec))
             for i, spec in enumerate(self.columns)
             if spec not in special
         ]
@@ -75,8 +78,20 @@ class _HeaderFile:
         return rows
 
 
+def _header_file(header: Path) -> _HeaderFile:
+    """Read the header row of a header file; FormatError when its data
+    file is missing."""
+    stem = header.name[: -len(_HEADER_SUFFIX)]
+    data = header.with_name(stem + _DATA_SUFFIX)
+    with open(header, newline="", encoding="utf-8") as file:
+        columns = next(csv.reader(file), [])
+    if not data.is_file():
+        raise FormatError(str(data), "data file of the header is missing")
+    return _HeaderFile(str(header), data, columns)
+
+
 def _read_nodes(header: Path, table: NodeTable) -> None:
-    file = _HeaderFile(header)
+    file = _header_file(header)
     special = (":ID", ":LABEL")
     at_id, at_label = (file.position(c) for c in special)
     columns = file.properties(special)
@@ -99,7 +114,7 @@ def _read_nodes(header: Path, table: NodeTable) -> None:
 
 
 def _read_edges(header: Path, builder: GraphBuilder, schema: JoernSchema) -> None:
-    file = _HeaderFile(header)
+    file = _header_file(header)
     special = (":START_ID", ":END_ID", ":TYPE")
     at_src, at_dst, at_type = (file.position(c) for c in special)
     columns = file.properties(special)
