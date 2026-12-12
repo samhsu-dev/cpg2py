@@ -57,21 +57,21 @@ def _snapshot(storage: Storage) -> dict[str, Any]:
     nodes = {
         n: {
             k: v
-            for k, v in (storage.get_node_props(n) or {}).items()
+            for k, v in storage.node_properties(n).items()
             if not isinstance(v, list)
         }
-        for n in storage.get_nodes()
+        for n in storage.nodes()
     }
-    edges = {e: storage.get_edge_props(e) for e in storage.get_edges()}
+    edges = {e: storage.edge_properties(e) for e in storage.edges()}
     return {"nodes": nodes, "edges": edges}
 
 
 def _by_prop(storage: Storage, label: str, key: str, value: Any) -> str:
     found = [
         n
-        for n in storage.get_nodes()
-        if storage.get_node_prop(n, "label") == label
-        and storage.get_node_prop(n, key) == value
+        for n in storage.nodes()
+        if storage.node_property(n, "label") == label
+        and storage.node_property(n, key) == value
     ]
     assert len(found) == 1
     return found[0]
@@ -110,14 +110,14 @@ def test_graphml_read_matches_flatgraph_sample(
 
 
 def test_graphml_read_values_follow_key_types(tiny: Storage) -> None:
-    meta = tiny.get_node_props(_by_prop(tiny, "META_DATA", "LANGUAGE", "PHP")) or {}
-    greet = tiny.get_node_props(_by_prop(tiny, "METHOD", "NAME", "greet")) or {}
+    meta = tiny.node_properties(_by_prop(tiny, "META_DATA", "LANGUAGE", "PHP"))
+    greet = tiny.node_properties(_by_prop(tiny, "METHOD", "NAME", "greet"))
     echo = _by_prop(tiny, "METHOD", "NAME", "echo")
-    call = tiny.get_node_props(_by_prop(tiny, "CALL", "NAME", "greet")) or {}
+    call = tiny.node_properties(_by_prop(tiny, "CALL", "NAME", "greet"))
 
     assert greet["LINE_NUMBER"] == 3
     assert greet["IS_EXTERNAL"] is False
-    assert tiny.get_node_prop(echo, "IS_EXTERNAL") is True
+    assert tiny.node_property(echo, "IS_EXTERNAL") is True
     assert "OVERLAYS" not in meta
     assert "DYNAMIC_TYPE_HINT_FULL_NAME" not in call
 
@@ -140,8 +140,8 @@ def test_graphml_read_edge_type_unknown_to_schema(
     )
     storage = Storage(graphml.read(path, JoernSchema.from_json(small)))
 
-    assert storage.get_edge_props(("1", "2", "FLOW", 0)) == {"PROPERTY": "x"}
-    assert storage.get_node_props("1") == {"label": "CALL", "ORDER": 2}
+    assert storage.edge_properties(("1", "2", "FLOW", 0)) == {"PROPERTY": "x"}
+    assert storage.node_properties("1") == {"label": "CALL", "ORDER": 2}
 
 
 def test_graphml_read_edge_before_its_nodes(
@@ -155,7 +155,7 @@ def test_graphml_read_edge_before_its_nodes(
     )
     storage = Storage(graphml.read(path, schema))
 
-    assert list(storage.get_edges()) == [("1", "2", "AST", 0)]
+    assert list(storage.edges()) == [("1", "2", "AST", 0)]
 
 
 @pytest.mark.parametrize("fmt", [GraphFormat.GRAPHML, "graphml"])

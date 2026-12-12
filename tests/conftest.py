@@ -8,6 +8,7 @@ from typing import Any, Callable
 import pytest
 
 from cpg2py._abc import Storage
+from cpg2py._abc.base import GraphBuilder
 
 
 @pytest.fixture
@@ -20,8 +21,21 @@ def storage_with_single_edge(storage: Storage) -> Storage:
     """Storage with the nodes 1 and 2 and the edge (1, 2, T)."""
     storage.add_node("1")
     storage.add_node("2")
-    storage.add_edge(("1", "2", "T"))
+    storage.add_edge("1", "2", "T")
     return storage
+
+
+@pytest.fixture
+def based_storage() -> Storage:
+    """Base nodes 1, 2, 3; edges (1,2,A,0), (1,2,A,1), (2,3,B,0)."""
+    builder = GraphBuilder()
+    builder.add_node("1", {"name": "a"})
+    builder.add_node("2", {"name": "b"})
+    builder.add_node("3", {})
+    builder.add_edge("1", "2", "A", {"w": 1})
+    builder.add_edge("1", "2", "A", {"w": 2})
+    builder.add_edge("2", "3", "B", {})
+    return Storage(builder.freeze())
 
 
 @pytest.fixture(scope="session")
@@ -35,18 +49,15 @@ def graph_snapshot() -> Callable[[Storage], dict[str, Any]]:
     """Return a function that lists the nodes and edges of a storage."""
 
     def snapshot(target: Storage) -> dict[str, Any]:
-        nodes = {
-            nid: dict(target.get_node_props(nid) or {})
-            for nid in sorted(target.get_nodes())
-        }
+        nodes = {nid: target.node_properties(nid) for nid in sorted(target.nodes())}
         edges = [
             {
                 "from": eid[0],
                 "to": eid[1],
                 "type": eid[2],
-                "props": dict(target.get_edge_props(eid) or {}),
+                "props": target.edge_properties(eid),
             }
-            for eid in sorted(target.get_edges())
+            for eid in sorted(target.edges())
         ]
         return {"nodes": nodes, "edges": edges}
 

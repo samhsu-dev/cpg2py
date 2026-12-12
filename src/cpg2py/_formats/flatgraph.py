@@ -21,7 +21,7 @@ from .._abc.storage import Storage
 from .._exceptions import FormatError
 from . import zstd
 from ._export import UNKNOWN_EDGE_PROPERTY
-from .schema import JoernSchema, PropertySpec, PropertyType, Quantity
+from .schema import JoernSchema, PropertyQuantity, PropertySpec, PropertyType
 
 MAGIC = b"FLT GRPH"
 INCOMING = 0
@@ -211,7 +211,7 @@ class _Reader:
         if spec is None:
             self.unknown.append((what, name, kind, list(by_seq)))
             return
-        self.assign(what, name, kind, by_seq, spec.quantity is Quantity.MULTI)
+        self.assign(what, name, kind, by_seq, spec.quantity is PropertyQuantity.MULTI)
 
     def values_by_seq(
         self, ftype: str, qty: array[Any], values: array[Any]
@@ -423,8 +423,8 @@ class FlatgraphWriter:
         schema, storage = self.__schema, self.__storage
         kept: list[dict[int, str]] = [{} for _ in schema.node_labels]
         moved: list[list[str]] = [[] for _ in schema.node_labels]
-        for nid in storage.get_nodes():
-            kind = schema.kind(str(storage.get_node_prop(nid, "label")))
+        for nid in storage.nodes():
+            kind = schema.kind(str(storage.node_property(nid, "label")))
             seq = _seq_of(nid, kind)
             if seq is None:
                 moved[kind].append(nid)
@@ -480,13 +480,12 @@ class FlatgraphWriter:
             if not slots:
                 continue
             props = [
-                storage.get_node_props(n) or {} if n is not None else None
-                for n in slots
+                storage.node_properties(n) if n is not None else None for n in slots
             ]
             held = {k for p in props if p is not None for k in p}
             for name, spec in schema.properties(label).items():
                 default = schema.default(name)
-                if spec.quantity is not Quantity.ONE:
+                if spec.quantity is not PropertyQuantity.ONE:
                     default = None
                 if name not in held and default is None:
                     continue
@@ -547,7 +546,7 @@ class FlatgraphWriter:
             pname = schema.edge_property(eid[2])
             if pname is None:
                 return None
-            value = storage.get_edge_prop(eid, pname)
+            value = storage.edge_property(eid, pname)
             return schema.default(pname) if value is None else value
 
         for kind, slots in enumerate(positions):

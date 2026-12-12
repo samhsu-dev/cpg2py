@@ -3,25 +3,28 @@
 from __future__ import annotations
 
 __all__ = [
-    "cpg_graph",
+    "load_cpg_graph",
     "save_tsv",
-    "storage_from_json",
-    "storage_from_file",
+    "load_storage",
+    "save_json",
     "save_flatgraph",
-    "joern_graph",
+    "load_joern_graph",
     "CpgGraph",
     "CpgNode",
     "CpgEdge",
     "JoernGraph",
     "JoernNode",
     "JoernEdge",
-    "AbcGraphQuerier",
-    "AbcNodeQuerier",
-    "AbcEdgeQuerier",
+    "GraphQuerier",
+    "NodeQuerier",
+    "EdgeQuerier",
     "Storage",
     "GraphFormat",
     "JoernSchema",
-    "CPGError",
+    "PropertySpec",
+    "PropertyType",
+    "PropertyQuantity",
+    "CpgError",
     "NodeNotFoundError",
     "EdgeNotFoundError",
     "TopFileNotFoundError",
@@ -29,22 +32,28 @@ __all__ = [
     "SchemaError",
 ]
 
-from ._abc import AbcEdgeQuerier, AbcGraphQuerier, AbcNodeQuerier, Storage
+from ._abc import EdgeQuerier, GraphQuerier, NodeQuerier, Storage
 from ._cpg import CpgEdge, CpgGraph, CpgNode
 from ._exceptions import (
-    CPGError,
+    CpgError,
     EdgeNotFoundError,
     FormatError,
     NodeNotFoundError,
     SchemaError,
     TopFileNotFoundError,
 )
-from ._formats import GraphFormat, JoernSchema
-from ._joern import JoernEdge, JoernGraph, JoernNode, joern_graph
+from ._formats import (
+    GraphFormat,
+    JoernSchema,
+    PropertyQuantity,
+    PropertySpec,
+    PropertyType,
+)
+from ._joern import JoernEdge, JoernGraph, JoernNode, load_joern_graph
 from ._loaders import (
-    cpg_graph,
+    load_cpg_graph,
+    load_storage,
     save_flatgraph,
+    save_json,
     save_tsv,
-    storage_from_file,
-    storage_from_json,
 )

@@ -1,11 +1,11 @@
 """Tests of the exception classes (cpg2py._exceptions).
 
 test_exceptions_subclass_inherits_from_cpg_error:
-    Each concrete exception derives from CPGError.
+    Each concrete exception derives from CpgError.
 test_exceptions_cpg_error_derives_from_exception:
-    CPGError derives from Exception.
+    CpgError derives from Exception.
 test_exceptions_concrete_error_is_caught_as_cpg_error:
-    An except CPGError clause catches a concrete exception.
+    An except CpgError clause catches a concrete exception.
 test_exceptions_node_not_found_default_message_names_node:
     The default message names the node and node_id is set.
 test_exceptions_node_not_found_custom_message_replaces_default:
@@ -13,6 +13,9 @@ test_exceptions_node_not_found_custom_message_replaces_default:
 test_exceptions_edge_not_found_default_message_names_edge:
     The default message names the edge parts, edge key included, and
     they are set.
+test_exceptions_edge_not_found_takes_edge_identifier_by_position:
+    The four components of an edge identifier are the first four
+    positional arguments.
 test_exceptions_edge_not_found_custom_message_replaces_default:
     A given message replaces the default one.
 test_exceptions_top_file_not_found_default_message_names_node:
@@ -30,7 +33,7 @@ from __future__ import annotations
 import pytest
 
 from cpg2py import (
-    CPGError,
+    CpgError,
     EdgeNotFoundError,
     NodeNotFoundError,
     TopFileNotFoundError,
@@ -51,15 +54,15 @@ from cpg2py._exceptions import FormatError, SchemaError
 def test_exceptions_subclass_inherits_from_cpg_error(
     error_type: type[Exception],
 ) -> None:
-    assert issubclass(error_type, CPGError)
+    assert issubclass(error_type, CpgError)
 
 
 def test_exceptions_cpg_error_derives_from_exception() -> None:
-    assert issubclass(CPGError, Exception)
+    assert issubclass(CpgError, Exception)
 
 
 def test_exceptions_concrete_error_is_caught_as_cpg_error() -> None:
-    with pytest.raises(CPGError) as excinfo:
+    with pytest.raises(CpgError) as excinfo:
         raise NodeNotFoundError("n1")
 
     assert isinstance(excinfo.value, NodeNotFoundError)
@@ -102,7 +105,7 @@ def test_exceptions_edge_not_found_default_message_names_edge(key: int) -> None:
         f"Edge from 'node1' to 'node2' with type 'TYPE' and key {key}"
         " not found in graph"
     )
-    assert (error.from_id, error.to_id, error.edge_type, error.key) == (
+    assert (error.source, error.target, error.edge_type, error.key) == (
         "node1",
         "node2",
         "TYPE",
@@ -110,14 +113,27 @@ def test_exceptions_edge_not_found_default_message_names_edge(key: int) -> None:
     )
 
 
-def test_exceptions_edge_not_found_custom_message_replaces_default() -> None:
-    error = EdgeNotFoundError("node1", "node2", "TYPE", "Custom message")
+def test_exceptions_edge_not_found_takes_edge_identifier_by_position() -> None:
+    error = EdgeNotFoundError(*("node1", "node2", "TYPE", 2))
 
-    assert str(error) == "Custom message"
-    assert (error.from_id, error.to_id, error.edge_type) == (
+    assert (error.source, error.target, error.edge_type, error.key) == (
         "node1",
         "node2",
         "TYPE",
+        2,
+    )
+    assert "key 2" in str(error)
+
+
+def test_exceptions_edge_not_found_custom_message_replaces_default() -> None:
+    error = EdgeNotFoundError("node1", "node2", "TYPE", message="Custom message")
+
+    assert str(error) == "Custom message"
+    assert (error.source, error.target, error.edge_type, error.key) == (
+        "node1",
+        "node2",
+        "TYPE",
+        0,
     )
 
 

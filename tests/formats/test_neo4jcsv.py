@@ -18,7 +18,7 @@ test_neo4jcsv_read_non_string_edge_property_column:
     An empty cell of an int edge property column leaves the edge
     without the property; a filled one becomes an int.
 test_neo4jcsv_read_graph_selects_reader:
-    read_graph runs this reader for GraphFormat.NEO4JCSV.
+    read_graph runs this reader for GraphFormat.NEO4J_CSV.
 test_neo4jcsv_read_broken_folder_raises_format_error:
     A missing column, a missing data file, a short row, a bad cell, an
     unknown column type or an edge to no node raises FormatError naming
@@ -47,19 +47,19 @@ def _snapshot(storage: Storage) -> dict[str, Any]:
     """Node properties without empty lists, which neo4jcsv leaves out,
     and edges with edge keys and edge properties."""
     nodes = {
-        n: {k: v for k, v in (storage.get_node_props(n) or {}).items() if v != []}
-        for n in storage.get_nodes()
+        n: {k: v for k, v in storage.node_properties(n).items() if v != []}
+        for n in storage.nodes()
     }
-    edges = {e: storage.get_edge_props(e) for e in storage.get_edges()}
+    edges = {e: storage.edge_properties(e) for e in storage.edges()}
     return {"nodes": nodes, "edges": edges}
 
 
 def _by_prop(storage: Storage, label: str, key: str, value: Any) -> str:
     found = [
         n
-        for n in storage.get_nodes()
-        if storage.get_node_prop(n, "label") == label
-        and storage.get_node_prop(n, key) == value
+        for n in storage.nodes()
+        if storage.node_property(n, "label") == label
+        and storage.node_property(n, key) == value
     ]
     assert len(found) == 1
     return found[0]
@@ -92,11 +92,11 @@ def test_neo4jcsv_read_matches_flatgraph_sample(
 
 
 def test_neo4jcsv_read_cells_follow_header_types_and_schema(tiny: Storage) -> None:
-    meta = tiny.get_node_props(_by_prop(tiny, "META_DATA", "LANGUAGE", "PHP")) or {}
-    greet = tiny.get_node_props(_by_prop(tiny, "METHOD", "NAME", "greet")) or {}
+    meta = tiny.node_properties(_by_prop(tiny, "META_DATA", "LANGUAGE", "PHP"))
+    greet = tiny.node_properties(_by_prop(tiny, "METHOD", "NAME", "greet"))
     echo = _by_prop(tiny, "METHOD", "NAME", "echo")
     call = _by_prop(tiny, "CALL", "NAME", "greet")
-    assign = tiny.get_node_props(
+    assign = tiny.node_properties(
         _by_prop(tiny, "CALL", "CODE", '$text = "Hello, " . $name')
     )
 
@@ -105,11 +105,11 @@ def test_neo4jcsv_read_cells_follow_header_types_and_schema(tiny: Storage) -> No
     assert "HASH" not in meta
     assert greet["LINE_NUMBER"] == 3
     assert greet["IS_EXTERNAL"] is False
-    assert greet["SIGNATURE"] == ""  # empty cell, Quantity.ONE default
+    assert greet["SIGNATURE"] == ""  # empty cell, PropertyQuantity.ONE default
     assert "COLUMN_NUMBER" not in greet
-    assert tiny.get_node_prop(echo, "IS_EXTERNAL") is True
-    assert tiny.get_node_prop(call, "DYNAMIC_TYPE_HINT_FULL_NAME") == ["greet"]
-    assert "DYNAMIC_TYPE_HINT_FULL_NAME" not in (assign or {})
+    assert tiny.node_property(echo, "IS_EXTERNAL") is True
+    assert tiny.node_property(call, "DYNAMIC_TYPE_HINT_FULL_NAME") == ["greet"]
+    assert "DYNAMIC_TYPE_HINT_FULL_NAME" not in assign
 
 
 def test_neo4jcsv_read_property_and_edge_type_unknown_to_schema(
@@ -121,17 +121,17 @@ def test_neo4jcsv_read_property_and_edge_type_unknown_to_schema(
         encoding="utf-8",
     )
     storage = Storage(neo4jcsv.read(folder, JoernSchema.from_json(small)))
-    meta = storage.get_node_props(_by_prop(storage, "META_DATA", "LANGUAGE", "PHP"))
+    meta = storage.node_properties(_by_prop(storage, "META_DATA", "LANGUAGE", "PHP"))
     call = _by_prop(storage, "CALL", "NAME", "greet")
 
-    assert len((meta or {})["OVERLAYS"]) == 6
-    assert storage.get_node_prop(call, "NAME") == "greet"
+    assert len(meta["OVERLAYS"]) == 6
+    assert storage.node_property(call, "NAME") == "greet"
     # DYNAMIC_TYPE_HINT_FULL_NAME holds two values on some node.
-    assert storage.get_node_prop(call, "DYNAMIC_TYPE_HINT_FULL_NAME") == ["greet"]
+    assert storage.node_property(call, "DYNAMIC_TYPE_HINT_FULL_NAME") == ["greet"]
     reaching = [
-        storage.get_edge_props(e) for e in storage.get_edges() if e[2] == "REACHING_DEF"
+        storage.edge_properties(e) for e in storage.edges() if e[2] == "REACHING_DEF"
     ]
-    assert {"PROPERTY"} == {k for props in reaching for k in props or {}}
+    assert {"PROPERTY"} == {k for props in reaching for k in props}
 
 
 def _small_folder(tmp_path: Path, edge_header: str, edge_rows: str) -> Path:
@@ -155,8 +155,8 @@ def test_neo4jcsv_read_non_string_edge_property_column(
     )
     storage = Storage(neo4jcsv.read(folder, schema))
 
-    assert storage.get_edge_props(("1", "2", "FLOW", 0)) == {}
-    assert storage.get_edge_props(("2", "1", "FLOW", 0)) == {"PROPERTY": 7}
+    assert storage.edge_properties(("1", "2", "FLOW", 0)) == {}
+    assert storage.edge_properties(("2", "1", "FLOW", 0)) == {"PROPERTY": 7}
 
 
 @pytest.mark.parametrize(
@@ -177,7 +177,7 @@ def test_neo4jcsv_read_broken_edge_columns_raise_format_error(
     assert excinfo.value.path == str(folder / broken)
 
 
-@pytest.mark.parametrize("fmt", [GraphFormat.NEO4JCSV, "neo4jcsv"])
+@pytest.mark.parametrize("fmt", [GraphFormat.NEO4J_CSV, "neo4jcsv"])
 def test_neo4jcsv_read_graph_selects_reader(
     folder: Path, schema: JoernSchema, fmt: GraphFormat | str
 ) -> None:

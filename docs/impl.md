@@ -6,7 +6,6 @@ Paired designs: [design-storage.md](design-storage.md), [design-storage-base-lay
 
 - **[csv]** `DictReader(file, delimiter="\t")` — the first row is the header; a row shorter than the header fills the missing columns with `None`, and `row.get(column)` returns `None` for a column the header lacks.
 - **[csv]** `csv.reader(file)` with the default dialect reads neo4jcsv data files: cells are comma-separated and quoted with `"` when they hold a comma, quote or line break.
-- **[functools]** `functools.lru_cache` on a method — the cache key includes `self`, so the cache holds a reference to every instance it saw until `<Class>.<method>.cache_clear()`; ruff rule B019 flags it.
 - **[json]** `json.dump(obj, file, ensure_ascii=False, indent=2)` — writes non-ASCII characters unescaped; a value that is not JSON-serializable raises `TypeError` after part of the file is written.
 - **[json]** `json.load(file)` — invalid JSON raises `json.JSONDecodeError`, a subclass of `ValueError`.
 - **[array]** `array("q").frombytes(b)` reads native byte order; flatgraph arrays are little-endian, so call `byteswap()` when `sys.byteorder == "big"`.
@@ -42,7 +41,7 @@ Paired designs: [design-storage.md](design-storage.md), [design-storage-base-lay
 ### design-storage-base-layer.md
 
 - `GraphBuilder.freeze` matches the edges `add_in_edges` named with one dict per edge type, keyed by `source * node count + target`; one dict over all edges held about 50 MB more on the 1.6 MB PHP `cpg.bin` (392 981 edges, 102 652 of them `REACHING_DEF`, the largest edge type). A dict emptied by `pop` keeps its table until it is freed.
-- On that file, loading with `joern_graph` takes 0.58 s and 152 MB peak RSS (Python 3.12, Apple silicon); recording an edge with `add_edge` (0.12 s), recording the incoming orders with `add_in_edges` (0.14 s) and `freeze` (0.21 s) are the largest parts.
+- On that file, loading with `load_joern_graph` takes 0.58 s and 152 MB peak RSS (Python 3.12, Apple silicon); recording an edge with `add_edge` (0.12 s), recording the incoming orders with `add_in_edges` (0.14 s) and `freeze` (0.21 s) are the largest parts.
 - `add_edge` records an edge key only when one is given, and the flatgraph reader passes one shared empty mapping for edges without a property value and reuses each node identifier string, whose hash is then computed once.
 
 ### design-formats.md
@@ -71,7 +70,7 @@ Paired designs: [design-storage.md](design-storage.md), [design-storage-base-lay
 - php2cpg 2.0.448 runs `php --php-ini <ini> php-parser.php --with-recovery --resolve-names --json-dump <file>` and fails with `StringIndexOutOfBoundsException` when the output holds an empty line before the JSON, since it drops lines up to the first one starting with `[` by `charAt(0)`. `--frontend-args --php-ini <file>` after the other `joern-parse` arguments replaces the bundled ini, which sets only `memory_limit = -1`.
 - A neo4jcsv folder holds `nodes_<label>_header.csv`, `nodes_<label>_data.csv`, `nodes_<label>_cypher.csv` and the same three per edge label with prefix `edges_`; the cypher files are import scripts and are not read.
 - Joern 4.0.655 neo4jcsv node headers list some columns without a type (for example `COLUMN_NUMBER`, `HASH`, `OFFSET`); their cells are empty in every row of the tiny sample, and the reader reads such a column as `string`.
-- The neo4jcsv, GraphML and GraphSON exports leave out a multi-valued property that holds no value, which the flatgraph file of the same program holds as `[]` (`DYNAMIC_TYPE_HINT_FULL_NAME` in the tiny sample); every other node property, edge, edge key and edge property of the three exports equals the flatgraph sample, apart from the multi-valued properties GraphML leaves out.
+- The neo4jcsv, GraphML and GraphSON exports leave out a property of [property quantity](glossary-formats.md#property-quantity) `MULTI` that holds no value, which the flatgraph file of the same program holds as `[]` (`DYNAMIC_TYPE_HINT_FULL_NAME` in the tiny sample); every other node property, edge, edge key and edge property of the three exports equals the flatgraph sample, apart from the properties of property quantity `MULTI`, which GraphML leaves out.
 - In the tiny sample, the second of two parallel `REACHING_DEF` edges has an empty `VARIABLE` cell in neo4jcsv and an empty `<data>` element in GraphML, and the flatgraph file holds `""` for it.
 - A GraphSON vertex property is `{"@type": "g:VertexProperty", "@value": {"@type": "g:List", "@value": [...]}}`; the edge property is `{"@type": "g:Property", "@value": <value>}` under the key `EdgeProperty`. Node identifiers are `g:Int64`, integer values `g:Int32`.
 - No reference property (`evidence`, `keyValuePairs`, `node`, `tag`) occurs in any export of the tiny sample; the readers turn a reference value into `str(value)`, which only constructed GraphSON input checks.

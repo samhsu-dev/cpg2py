@@ -40,23 +40,56 @@ Routing file: [glossary.md](glossary.md).
 ### phpjoern CSV pair
 - **Is a:** Graph file format
 - **Definition:** The tab-separated node file `nodes.csv` and edge file `rels.csv` that phpjoern writes for a PHP program.
-- **Example:** folder with `nodes.csv` and `rels.csv` → `cpg_graph(Path("nodes.csv"), Path("rels.csv"))`; `save_tsv(storage, "nodes.csv", "rels.csv")` writes one.
-- **Source:** `src/cpg2py/_loaders.py` `cpg_graph`, `save_tsv`
+- **Example:** folder with `nodes.csv` and `rels.csv` → `load_cpg_graph("nodes.csv", "rels.csv")`; `save_tsv(storage, "nodes.csv", "rels.csv")` writes one.
+- **Source:** `src/cpg2py/_loaders.py` `load_cpg_graph`, `save_tsv`
+
+### JSON file
+- **Is a:** Graph file format
+- **Definition:** The UTF-8 JSON file in which cpg2py keeps a whole storage: every node with its properties, every edge with its edge key and properties, and the order of incoming edges where the edge list alone does not give it.
+- **Example:** `save_json(storage, "graph.json")` on a storage of nodes `"1"` and `"2"` and one `CALL` edge → `{"nodes": {"1": {}, "2": {}}, "edges": [{"from": "1", "to": "2", "type": "CALL", "key": 0, "props": {}}]}`.
+- **Source:** `src/cpg2py/_loaders.py` `save_json`, `load_storage`
 
 ### Format detection
 - **Definition:** Naming the graph file format of a path from its folder contents or the first bytes of its file.
 - **Example:** a file starting with `H:2,block:` → `overflowdb`.
 - **Source:** `src/cpg2py/_formats/__init__.py` `detect_format`
 
+## Property types
+
+### Property type
+- **Definition:** The kind of value that one Joern version allows for one node property.
+- **Example:** property `LINE_NUMBER` of node label `CALL` in Joern 4.0.655 → `INT`.
+- **Source:** `src/cpg2py/_formats/schema.py` `PropertyType`
+
+| Member | Definition | Reference | Literature | Tools |
+|--------|------------|-----------|------------|-------|
+| `INT` | An integer within the signed 32-bit range. | none | none | none |
+| `STRING` | A text. | none | none | none |
+| `BOOL` | A truth value. | none | none | none |
+| `REF` | A reference to a node, held as its node identifier. | none | none | none |
+
+## Property quantities
+
+### Property quantity
+- **Definition:** The number of values that one Joern version allows a node to hold for one property.
+- **Example:** property `OVERLAYS` of node label `META_DATA` in Joern 4.0.655 → `MULTI`.
+- **Source:** `src/cpg2py/_formats/schema.py` `PropertyQuantity`
+
+| Member | Definition | Reference | Literature | Tools |
+|--------|------------|-----------|------------|-------|
+| `ONE` | Exactly one value: the property is single-valued and required. | none | none | none |
+| `OPTION` | At most one value: the property is single-valued and may be absent. | none | none | none |
+| `MULTI` | Any number of values, held as a list: the property is multi-valued. | none | none | none |
+
 ## Joern
 
 ### Joern schema
-- **Definition:** The node labels, properties with their type and quantity, edge types, edge properties and defaults that one Joern version accepts in a CPG.
+- **Definition:** The node labels, properties with their property type and property quantity, edge types, edge properties and defaults that one Joern version accepts in a CPG.
 - **Example:** schema of Joern 4.0.655 → 43 node labels, 34 edge types, edge property `VARIABLE` on `REACHING_DEF`.
-- **Source:** `src/cpg2py/_formats/schema.py` `JoernSchema`
+- **Source:** `src/cpg2py/_formats/schema.py` `JoernSchema`, `PropertySpec`
 
 ### Joern graph querier
 - **Is a:** Graph querier
 - **Definition:** A graph querier over a CPG read from a Joern graph file format, which selects nodes by node label, follows and adds `CALL` edges and saves the storage as a flatgraph file.
-- **Example:** `joern_graph("cpg.bin").callees(call)` → the `METHOD` nodes the call site may invoke.
-- **Source:** `src/cpg2py/_joern/graph.py` `JoernGraph`, `joern_graph`
+- **Example:** `load_joern_graph("cpg.bin").callees(call)` → the `METHOD` nodes the call site may invoke.
+- **Source:** `src/cpg2py/_joern/graph.py` `JoernGraph`, `load_joern_graph`

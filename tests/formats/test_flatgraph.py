@@ -68,7 +68,7 @@ test_flatgraph_write_keeps_incoming_entries_of_read_file:
     read -> write gives the qty and neighbor arrays of every incoming
     entry of the sample unchanged.
 test_flatgraph_read_save_json_load_write_keeps_incoming_entries:
-    read -> save_json -> load_json -> write also gives every incoming
+    read -> save_json -> load_storage -> write also gives every incoming
     entry of the sample unchanged.
 test_flatgraph_sample_incoming_values_repeat_outgoing_values:
     In the sample, the edge property values of the incoming entries
@@ -105,13 +105,14 @@ from cpg2py._abc import Storage
 from cpg2py._exceptions import FormatError
 from cpg2py._formats import flatgraph
 from cpg2py._formats.schema import JoernSchema
+from cpg2py._loaders import load_storage, save_json
 
 
 def _snapshot(storage: Storage) -> dict[str, Any]:
     """Nodes with properties and edges with keys and properties."""
     return {
-        "nodes": {n: storage.get_node_props(n) for n in storage.get_nodes()},
-        "edges": {e: storage.get_edge_props(e) for e in storage.get_edges()},
+        "nodes": {n: storage.node_properties(n) for n in storage.nodes()},
+        "edges": {e: storage.edge_properties(e) for e in storage.edges()},
     }
 
 
@@ -131,9 +132,9 @@ def _by_prop(storage: Storage, label: str, key: str, value: Any) -> str:
     """The identifier of the only node of label with key = value."""
     found = [
         n
-        for n in storage.get_nodes()
-        if storage.get_node_prop(n, "label") == label
-        and storage.get_node_prop(n, key) == value
+        for n in storage.nodes()
+        if storage.node_property(n, "label") == label
+        and storage.node_property(n, key) == value
     ]
     assert len(found) == 1
     return found[0]
@@ -167,10 +168,10 @@ def test_flatgraph_read_counts_match_manifest(
 def test_flatgraph_read_node_ids_and_labels(tiny: Storage, schema: JoernSchema) -> None:
     meta = _nid(schema, "META_DATA", 0)
 
-    assert tiny.get_node_prop(meta, "label") == "META_DATA"
-    assert tiny.get_node_prop(_nid(schema, "CALL", 21), "label") == "CALL"
+    assert tiny.node_property(meta, "label") == "META_DATA"
+    assert tiny.node_property(_nid(schema, "CALL", 21), "label") == "CALL"
     assert not tiny.contains_node(_nid(schema, "CALL", 22))
-    labels = Counter(tiny.get_node_prop(n, "label") for n in tiny.get_nodes())
+    labels = Counter(tiny.node_property(n, "label") for n in tiny.nodes())
     assert labels["CALL"] == 22
     assert labels["METHOD"] == 16
 
@@ -178,10 +179,10 @@ def test_flatgraph_read_node_ids_and_labels(tiny: Storage, schema: JoernSchema) 
 def test_flatgraph_read_property_values_follow_schema(
     tiny: Storage, schema: JoernSchema
 ) -> None:
-    meta = tiny.get_node_props(_nid(schema, "META_DATA", 0)) or {}
+    meta = tiny.node_properties(_nid(schema, "META_DATA", 0))
     greet = _by_prop(tiny, "METHOD", "NAME", "greet")
     echo = _by_prop(tiny, "METHOD", "NAME", "echo")
-    block = tiny.get_node_props(_nid(schema, "BLOCK", 16)) or {}
+    block = tiny.node_properties(_nid(schema, "BLOCK", 16))
     call = _by_prop(tiny, "CALL", "NAME", "greet")
     assign = _by_prop(tiny, "CALL", "CODE", '$text = "Hello, " . $name')
 
@@ -189,14 +190,14 @@ def test_flatgraph_read_property_values_follow_schema(
     assert meta["VERSION"] == "4.0.655"
     assert meta["OVERLAYS"][0] == "base"
     assert len(meta["OVERLAYS"]) == 6
-    assert tiny.get_node_prop(greet, "IS_EXTERNAL") is False
-    assert tiny.get_node_prop(echo, "IS_EXTERNAL") is True
-    assert tiny.get_node_prop(greet, "LINE_NUMBER") == 3
+    assert tiny.node_property(greet, "IS_EXTERNAL") is False
+    assert tiny.node_property(echo, "IS_EXTERNAL") is True
+    assert tiny.node_property(greet, "LINE_NUMBER") == 3
     assert "LINE_NUMBER" not in block
     assert block["ARGUMENT_INDEX"] == 1
-    assert tiny.get_node_prop(call, "DYNAMIC_TYPE_HINT_FULL_NAME") == ["greet"]
-    assert tiny.get_node_prop(assign, "DYNAMIC_TYPE_HINT_FULL_NAME") == []
-    assert tiny.get_node_prop(assign, "SIGNATURE") == ""
+    assert tiny.node_property(call, "DYNAMIC_TYPE_HINT_FULL_NAME") == ["greet"]
+    assert tiny.node_property(assign, "DYNAMIC_TYPE_HINT_FULL_NAME") == []
+    assert tiny.node_property(assign, "SIGNATURE") == ""
 
 
 def test_flatgraph_read_edges_from_outgoing_side_with_keys(
@@ -210,8 +211,8 @@ def test_flatgraph_read_edges_from_outgoing_side_with_keys(
     assert (run_call, run_method, "CALL", 0) in set(tiny.out_edges(run_call))
     assert sorted(e[3] for e in reaching) == [0, 0, 1]
     parallel = [e for e in reaching if e[3] == 1][0]
-    assert tiny.get_edge_props(parallel) == {"VARIABLE": ""}
-    assert tiny.get_edge_props(parallel[:3]) == {"VARIABLE": "<empty>"}
+    assert tiny.edge_properties(parallel) == {"VARIABLE": ""}
+    assert tiny.edge_properties(parallel[:3]) == {"VARIABLE": "<empty>"}
 
 
 def test_flatgraph_read_property_unknown_to_schema(
@@ -223,18 +224,18 @@ def test_flatgraph_read_property_unknown_to_schema(
         encoding="utf-8",
     )
     storage = _read(tiny_fg, JoernSchema.from_json(small))
-    meta = storage.get_node_props(_nid(schema, "META_DATA", 0)) or {}
+    meta = storage.node_properties(_nid(schema, "META_DATA", 0))
 
     assert meta["label"] == "META_DATA"
     assert meta["LANGUAGE"] == "PHP"
     assert len(meta["OVERLAYS"]) == 6
     reaching = [
-        storage.get_edge_props(e) for e in storage.get_edges() if e[2] == "REACHING_DEF"
+        storage.edge_properties(e) for e in storage.edges() if e[2] == "REACHING_DEF"
     ]
-    assert {"PROPERTY"} == {k for props in reaching for k in props or {}}
+    assert {"PROPERTY"} == {k for props in reaching for k in props}
     # MEMBER nodes hold two values, CALL nodes at most one.
     call = _by_prop(storage, "CALL", "NAME", "greet")
-    assert storage.get_node_prop(call, "DYNAMIC_TYPE_HINT_FULL_NAME") == ["greet"]
+    assert storage.node_property(call, "DYNAMIC_TYPE_HINT_FULL_NAME") == ["greet"]
 
 
 def _file_in_order(path: Path) -> dict[str, list[tuple[str, str]]]:
@@ -261,7 +262,7 @@ def test_flatgraph_read_incoming_edges_follow_incoming_entries(
 ) -> None:
     read = {
         n: [(e[2], e[0]) for e in tiny.in_edges(n)]
-        for n in tiny.get_nodes()
+        for n in tiny.nodes()
         if any(True for _ in tiny.in_edges(n))
     }
 
@@ -381,10 +382,10 @@ def test_flatgraph_write_new_nodes_take_free_positions(
 ) -> None:
     greet = _by_prop(tiny, "METHOD", "NAME", "greet")
     tiny.add_node("new-call")
-    tiny.set_node_props("new-call", {"label": "CALL", "NAME": "greet"})
+    tiny.set_node_properties("new-call", {"label": "CALL", "NAME": "greet"})
     tiny.add_node(_nid(schema, "METHOD", 0) + "x")
-    tiny.set_node_props(_nid(schema, "METHOD", 0) + "x", {"label": "LOCAL"})
-    tiny.new_edge("new-call", greet, "CALL")
+    tiny.set_node_properties(_nid(schema, "METHOD", 0) + "x", {"label": "LOCAL"})
+    tiny.add_edge("new-call", greet, "CALL")
 
     renamed = _write(tiny, tmp_path / "cpg.bin", schema)
 
@@ -395,7 +396,7 @@ def test_flatgraph_write_new_nodes_take_free_positions(
     }
     back = _read(tmp_path / "cpg.bin", schema)
     assert (new_call, greet, "CALL", 0) in set(back.out_edges(new_call))
-    props = back.get_node_props(new_call) or {}
+    props = back.node_properties(new_call)
     assert props["NAME"] == "greet"
     assert (props["CODE"], props["ORDER"], props["ARGUMENT_INDEX"]) == (
         "<empty>",
@@ -410,7 +411,7 @@ def test_flatgraph_write_kept_identifier_beyond_count_leaves_gap(
 ) -> None:
     far = _nid(schema, "RETURN", 7)
     tiny.add_node(far)
-    tiny.set_node_props(far, {"label": "RETURN", "CODE": "return"})
+    tiny.set_node_properties(far, {"label": "RETURN", "CODE": "return"})
 
     assert _write(tiny, tmp_path / "cpg.bin", schema) == {}
 
@@ -418,7 +419,7 @@ def test_flatgraph_write_kept_identifier_beyond_count_leaves_gap(
     ret = manifest["nodes"][schema.kind("RETURN")]
     assert (ret["nnodes"], ret["deletions"]) == (8, [3, 4, 5, 6])
     back = _read(tmp_path / "cpg.bin", schema)
-    assert back.get_node_prop(far, "CODE") == "return"
+    assert back.node_property(far, "CODE") == "return"
 
 
 def test_flatgraph_write_reference_values_follow_renamed_nodes(
@@ -431,15 +432,15 @@ def test_flatgraph_write_reference_values_follow_renamed_nodes(
         ("finding", {"label": "FINDING", "evidence": [greet, "tag", "pair"]}),
     ):
         tiny.add_node(nid)
-        tiny.set_node_props(nid, props)
+        tiny.set_node_properties(nid, props)
     schema.check(tiny)
 
     renamed = _write(tiny, tmp_path / "cpg.bin", schema)
 
     back = _read(tmp_path / "cpg.bin", schema)
-    pair = back.get_node_props(renamed["pair"]) or {}
+    pair = back.node_properties(renamed["pair"])
     assert (pair["node"], pair["tag"]) == (greet, renamed["tag"])
-    assert back.get_node_prop(renamed["finding"], "evidence") == [
+    assert back.node_property(renamed["finding"], "evidence") == [
         greet,
         renamed["tag"],
         renamed["pair"],
@@ -450,12 +451,11 @@ def test_flatgraph_write_edge_without_property_gets_schema_default(
     tiny: Storage, tmp_path: Path, schema: JoernSchema
 ) -> None:
     src, dst = _nid(schema, "CALL", 0), _nid(schema, "CALL", 1)
-    eid = tiny.new_edge(src, dst, "REACHING_DEF")
-    assert eid is not None
+    eid = tiny.add_edge(src, dst, "REACHING_DEF")
 
     _write(tiny, tmp_path / "cpg.bin", schema)
 
-    assert _read(tmp_path / "cpg.bin", schema).get_edge_props(eid) == {
+    assert _read(tmp_path / "cpg.bin", schema).edge_properties(eid) == {
         "VARIABLE": schema.default("VARIABLE")
     }
     assert schema.default("VARIABLE") == "<empty>"
@@ -465,21 +465,21 @@ def test_flatgraph_write_parallel_edges_keep_edge_keys(
     tiny: Storage, tmp_path: Path, schema: JoernSchema
 ) -> None:
     group = (_nid(schema, "BLOCK", 5), _nid(schema, "CALL", 12), "REACHING_DEF")
-    assert [tiny.get_edge_props(group + (k,)) for k in (0, 1)] == [
+    assert [tiny.edge_properties(group + (k,)) for k in (0, 1)] == [
         {"VARIABLE": "<empty>"},
         {"VARIABLE": ""},
     ]
     tiny.remove_edge(group + (0,))
-    added = tiny.new_edge(*group)
+    added = tiny.add_edge(*group)
     assert added == group + (0,)
-    tiny.set_edge_prop(added, "VARIABLE", "NEWVAR")
+    tiny.set_edge_property(added, "VARIABLE", "NEWVAR")
     schema.check(tiny)
 
     _write(tiny, tmp_path / "cpg.bin", schema)
 
     back = _read(tmp_path / "cpg.bin", schema)
-    assert back.get_edge_props(group + (0,)) == {"VARIABLE": "NEWVAR"}
-    assert back.get_edge_props(group + (1,)) == {"VARIABLE": ""}
+    assert back.edge_properties(group + (0,)) == {"VARIABLE": "NEWVAR"}
+    assert back.edge_properties(group + (1,)) == {"VARIABLE": ""}
     assert _snapshot(back) == _snapshot(tiny)
 
 
@@ -492,7 +492,7 @@ def test_flatgraph_write_edge_keys_with_gap_renumbered_in_key_order(
     _write(tiny, tmp_path / "cpg.bin", schema)
 
     back = _read(tmp_path / "cpg.bin", schema)
-    assert back.get_edge_props(group + (0,)) == {"VARIABLE": ""}
+    assert back.edge_properties(group + (0,)) == {"VARIABLE": ""}
     assert not back.contains_edge(group + (1,))
 
 
@@ -506,7 +506,7 @@ def test_flatgraph_write_identifier_of_other_kind_moves_node(
         (call1, {"label": "CALL", "NAME": "f"}),
     ):
         storage.add_node(nid)
-        storage.set_node_props(nid, props)
+        storage.set_node_properties(nid, props)
     schema.check(storage)
 
     renamed = _write(storage, tmp_path / "cpg.bin", schema)
@@ -517,8 +517,8 @@ def test_flatgraph_write_identifier_of_other_kind_moves_node(
     assert (call["nnodes"], call["deletions"]) == (2, [0])
     back = _read(tmp_path / "cpg.bin", schema)
     assert not back.contains_node(call0)
-    assert back.get_node_prop(renamed[call0], "NAME") == "moved"
-    assert back.get_node_prop(call1, "NAME") == "f"
+    assert back.node_property(renamed[call0], "NAME") == "moved"
+    assert back.node_property(call1, "NAME") == "f"
 
 
 def test_flatgraph_write_incoming_entry_follows_storage_order(
@@ -529,9 +529,9 @@ def test_flatgraph_write_incoming_entry_follows_storage_order(
     calls = [_nid(schema, "CALL", 0), _nid(schema, "CALL", 1)]
     for nid, label in ((method, "METHOD"), (calls[0], "CALL"), (calls[1], "CALL")):
         storage.add_node(nid)
-        storage.set_node_prop(nid, "label", label)
-    storage.new_edge(calls[1], method, "CALL")
-    storage.new_edge(calls[0], method, "CALL")
+        storage.set_node_property(nid, "label", label)
+    storage.add_edge(calls[1], method, "CALL")
+    storage.add_edge(calls[0], method, "CALL")
 
     _write(storage, tmp_path / "cpg.bin", schema)
 
@@ -549,7 +549,7 @@ def _identifiers(storage: Storage, schema: JoernSchema, n: int) -> list[str]:
     nids = [_nid(schema, "IDENTIFIER", seq) for seq in range(n)]
     for nid in nids:
         storage.add_node(nid)
-        storage.set_node_prop(nid, "label", "IDENTIFIER")
+        storage.set_node_property(nid, "label", "IDENTIFIER")
     return nids
 
 
@@ -558,10 +558,10 @@ def test_flatgraph_write_then_read_groups_incoming_edges_by_type(
 ) -> None:
     storage = Storage()
     x, a, b, c = _identifiers(storage, schema, 4)
-    storage.new_edge(a, x, "REACHING_DEF")
-    storage.new_edge(b, x, "CFG")
-    storage.new_edge(c, x, "REACHING_DEF")
-    storage.new_edge(a, x, "CFG")
+    storage.add_edge(a, x, "REACHING_DEF")
+    storage.add_edge(b, x, "CFG")
+    storage.add_edge(c, x, "REACHING_DEF")
+    storage.add_edge(a, x, "CFG")
     stored = list(storage.in_edges(x))
 
     _write(storage, tmp_path / "cpg.bin", schema)
@@ -578,13 +578,13 @@ def test_flatgraph_write_incoming_parallel_edges_in_edge_key_order(
 ) -> None:
     storage = Storage()
     x, a, b = _identifiers(storage, schema, 3)
-    storage.new_edge(a, x, "REACHING_DEF")
-    storage.new_edge(a, x, "REACHING_DEF")
-    storage.new_edge(b, x, "REACHING_DEF")
+    storage.add_edge(a, x, "REACHING_DEF")
+    storage.add_edge(a, x, "REACHING_DEF")
+    storage.add_edge(b, x, "REACHING_DEF")
     storage.remove_edge((a, x, "REACHING_DEF", 0))
-    storage.new_edge(a, x, "REACHING_DEF")
+    storage.add_edge(a, x, "REACHING_DEF")
     for eid in storage.in_edges(x):
-        storage.set_edge_prop(eid, "VARIABLE", f"{eid[0]}:{eid[3]}")
+        storage.set_edge_property(eid, "VARIABLE", f"{eid[0]}:{eid[3]}")
     assert list(storage.in_edges(x)) == [
         (a, x, "REACHING_DEF", 1),
         (b, x, "REACHING_DEF", 0),
@@ -641,9 +641,8 @@ def _incoming_entries(
 def test_flatgraph_read_save_json_load_write_keeps_incoming_entries(
     tiny: Storage, tiny_fg: Path, tmp_path: Path, schema: JoernSchema
 ) -> None:
-    tiny.save_json(tmp_path / "tiny.json")
-    loaded = Storage()
-    loaded.load_json(tmp_path / "tiny.json")
+    save_json(tiny, tmp_path / "tiny.json")
+    loaded = load_storage(tmp_path / "tiny.json")
 
     _write(loaded, tmp_path / "cpg.bin", schema)
 
@@ -690,9 +689,8 @@ def test_flatgraph_read_takes_edge_property_from_outgoing_entry(
     storage = Storage()
     x, a, b = _identifiers(storage, schema, 3)
     for src, value in ((b, "q"), (a, "p")):
-        eid = storage.new_edge(src, x, "REACHING_DEF")
-        assert eid is not None
-        storage.set_edge_prop(eid, "VARIABLE", value)
+        eid = storage.add_edge(src, x, "REACHING_DEF")
+        storage.set_edge_property(eid, "VARIABLE", value)
     path = tmp_path / "cpg.bin"
     _write(storage, path, schema)
 
@@ -717,20 +715,20 @@ def test_flatgraph_read_takes_edge_property_from_outgoing_entry(
 
     back = _read(path, schema)
 
-    assert back.get_edge_prop((a, x, "REACHING_DEF"), "VARIABLE") == "p"
-    assert back.get_edge_prop((b, x, "REACHING_DEF"), "VARIABLE") == "q"
+    assert back.edge_property((a, x, "REACHING_DEF"), "VARIABLE") == "p"
+    assert back.edge_property((b, x, "REACHING_DEF"), "VARIABLE") == "q"
 
 
 def test_flatgraph_write_non_ascii_string_round_trips(
     tiny: Storage, tmp_path: Path, schema: JoernSchema
 ) -> None:
     call = _nid(schema, "CALL", 0)
-    tiny.set_node_prop(call, "CODE", '$t = "héllo 世界"')
+    tiny.set_node_property(call, "CODE", '$t = "héllo 世界"')
 
     _write(tiny, tmp_path / "cpg.bin", schema)
 
     back = _read(tmp_path / "cpg.bin", schema)
-    assert back.get_node_prop(call, "CODE") == '$t = "héllo 世界"'
+    assert back.node_property(call, "CODE") == '$t = "héllo 世界"'
     assert _snapshot(back) == _snapshot(tiny)
 
 
@@ -744,14 +742,14 @@ def test_flatgraph_write_multi_valued_count_zero_reads_as_list(
         ("c", {"label": "MEMBER", "POSSIBLE_TYPES": []}),
     ):
         storage.add_node(nid)
-        storage.set_node_props(nid, props)
+        storage.set_node_properties(nid, props)
 
     renamed = _write(storage, tmp_path / "cpg.bin", schema)
 
     back = _read(tmp_path / "cpg.bin", schema)
-    assert back.get_node_prop(renamed["a"], "POSSIBLE_TYPES") == ["int"]
-    assert back.get_node_prop(renamed["b"], "POSSIBLE_TYPES") == []
-    assert "POSSIBLE_TYPES" not in (back.get_node_props(renamed["c"]) or {})
+    assert back.node_property(renamed["a"], "POSSIBLE_TYPES") == ["int"]
+    assert back.node_property(renamed["b"], "POSSIBLE_TYPES") == []
+    assert "POSSIBLE_TYPES" not in back.node_properties(renamed["c"])
 
 
 def test_flatgraph_read_several_values_of_single_property_raises(
@@ -759,7 +757,7 @@ def test_flatgraph_read_several_values_of_single_property_raises(
 ) -> None:
     storage = Storage()
     storage.add_node("a")
-    storage.set_node_props("a", {"label": "LOCAL", "NAME": ["x", "y"]})
+    storage.set_node_properties("a", {"label": "LOCAL", "NAME": ["x", "y"]})
     _write(storage, tmp_path / "cpg.bin", schema)
 
     with pytest.raises(FormatError, match="LOCAL.NAME"):

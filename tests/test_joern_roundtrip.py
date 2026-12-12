@@ -3,8 +3,8 @@
 The tests run only when the environment variable CPG2PY_JOERN names a
 Joern 4.0.655 joern-cli folder. They load tests/data/tiny-fg.bin, and
 each further cpg.bin that CPG2PY_JOERN_CPGS lists (separated by
-os.pathsep), with joern_graph, save variants with JoernGraph.save and
-query the original and each variant with Joern in one Joern run.
+os.pathsep), with load_joern_graph, save variants with JoernGraph.save
+and query the original and each variant with Joern in one Joern run.
 
 test_unchanged_save_gives_same_joern_results:
     A save of the unchanged graph gives the same method names, sorted
@@ -39,7 +39,7 @@ from typing import Any
 
 import pytest
 
-from cpg2py import JoernGraph, JoernNode, joern_graph
+from cpg2py import JoernGraph, JoernNode, load_joern_graph
 from cpg2py._formats import flatgraph
 
 _JOERN = os.environ.get("CPG2PY_JOERN", "")
@@ -100,15 +100,15 @@ def _write_variants(src: Path, out: Path, tag: str) -> _Variants:
     shutil.copyfile(src, out / f"{tag}-original.bin")
     shutil.copyfile(src, out / f"{tag}-again.bin")
 
-    assert joern_graph(src).save(out / f"{tag}-same.bin") == {}
+    assert load_joern_graph(src).save(out / f"{tag}-same.bin") == {}
 
-    graph = joern_graph(src)
+    graph = load_joern_graph(src)
     call, method = _pick_call_and_method(graph)
     variants.call_name, variants.method_name = call.name or "", method.name or ""
     graph.add_call_edge(call, method)
     variants.call_edge_map = graph.save(out / f"{tag}-call.bin")
 
-    graph = joern_graph(src)
+    graph = load_joern_graph(src)
     storage = graph.storage
     for label in _REMOVED_LABELS:
         # The second node of the label leaves a deleted position before
@@ -116,7 +116,7 @@ def _write_variants(src: Path, out: Path, tag: str) -> _Variants:
         nid = [n.node_id for n in graph.nodes_by_label(label)][1]
         storage.remove_node(nid)
         variants.removed_ids.append(int(nid))
-    variants.kept_ids = sorted(int(n) for n in storage.get_nodes())
+    variants.kept_ids = sorted(int(n) for n in storage.nodes())
     variants.removed_map = graph.save(out / f"{tag}-removed.bin")
     return variants
 

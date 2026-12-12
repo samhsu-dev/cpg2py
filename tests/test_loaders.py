@@ -1,30 +1,28 @@
 """Tests of the graph loaders (cpg2py._loaders).
 
-test_storage_from_json_populates_storage_from_path_or_str:
-    storage_from_json accepts a Path or a str and loads the graph.
-test_storage_from_json_missing_file_raises_os_error:
-    An absent file raises OSError.
-test_cpg_graph_loads_csv_builds_nodes_and_edges:
+test_load_cpg_graph_loads_csv_builds_nodes_and_edges:
     Each CSV column becomes a property of its node or edge.
-test_cpg_graph_loads_csv_returns_cpg_graph:
+test_load_cpg_graph_loads_csv_returns_cpg_graph:
     The result is a CpgGraph over a new storage.
-test_cpg_graph_skips_rows_without_id_node_is_not_added:
+test_load_cpg_graph_skips_rows_without_id_node_is_not_added:
     A node row without an identifier adds no node.
-test_cpg_graph_warns_when_verbose_logs_each_anomaly:
-    verbose=True logs a warning per duplicate or missing node.
-test_cpg_graph_warns_when_quiet_logs_nothing:
-    verbose=False builds the same graph and logs nothing.
-test_cpg_graph_missing_file_raises_os_error:
+test_load_cpg_graph_warns_logs_each_anomaly:
+    Each duplicate node, duplicate edge and created edge endpoint logs
+    one warning to the cpg2py logger.
+test_load_cpg_graph_warns_logger_above_warning_shows_nothing:
+    With the cpg2py logger at ERROR the same graph loads and no record
+    is emitted.
+test_load_cpg_graph_missing_file_raises_os_error:
     An absent node file or edge file raises OSError.
-test_cpg_graph_typed_edge_columns_reads_endpoints:
+test_load_cpg_graph_typed_edge_columns_reads_endpoints:
     start, end and type name the edge, each by its plain header or
     else by its :str header; with both, the plain header wins.
-test_cpg_graph_key_column_sets_edge_key:
+test_load_cpg_graph_key_column_sets_edge_key:
     A key:int cell sets the edge key and is no property; empty is 0.
-test_cpg_graph_key_column_not_integer_raises_value_error:
+test_load_cpg_graph_key_column_not_integer_raises_value_error:
     A key:int cell that is not an integer raises ValueError.
 test_save_tsv_round_trip_keeps_graph_as_text:
-    cpg_graph reads back the nodes, edges and keys; values as text.
+    load_cpg_graph reads back the nodes, edges and keys; values as text.
 test_save_tsv_headers_put_identifier_columns_first:
     id:int, then start, end, type, key:int lead; others in first use.
 test_save_tsv_all_keys_zero_omits_key_column:
@@ -41,25 +39,32 @@ test_save_tsv_value_not_json_serializable_raises_type_error:
     A value without JSON text raises TypeError and writes no file.
 test_save_tsv_unwritable_path_raises_os_error:
     A path in an absent folder raises OSError.
-test_storage_from_file_flatgraph_reads_base_layer:
+test_load_storage_flatgraph_reads_base_layer:
     The flatgraph sample, by detection, format name or GraphFormat,
     becomes a new Storage with the nodes and edges of read_graph.
-test_storage_from_file_json_goes_through_storage_from_json:
-    A JSON file, detected or named, loads as storage_from_json loads it.
-test_storage_from_file_phpjoern_csv_reads_pair_as_cpg_graph:
-    A folder with nodes.csv and rels.csv, detected or named, loads as
-    cpg_graph loads the pair.
-test_storage_from_file_passes_schema_to_reader:
+test_load_storage_json_reads_graph:
+    A JSON file, detected or named, given as a Path or a str, becomes
+    a new Storage with its nodes, edges and properties.
+test_load_storage_json_missing_file_raises_os_error:
+    An absent JSON file raises OSError.
+test_load_storage_phpjoern_csv_matches_load_cpg_graph:
+    A folder with nodes.csv and rels.csv, detected or named
+    "phpjoern-csv", loads as load_cpg_graph loads the pair.
+test_load_storage_passes_schema_to_reader:
     The schema argument, not the bundled schema, names the edge
     property of the reader.
-test_storage_from_file_unknown_format_name_raises_value_error:
-    A format name no GraphFormat has raises ValueError.
-test_storage_from_file_undetectable_raises_format_error:
+test_load_storage_unknown_format_name_raises_value_error:
+    A format name no GraphFormat has, "csv" included, raises
+    ValueError.
+test_load_storage_undetectable_raises_format_error:
     A file that matches no format raises FormatError.
 test_save_flatgraph_round_trip_keeps_storage:
     save_flatgraph of a read flatgraph, with the bundled or a given
     schema, writes a file that reads back with the same nodes, edges
     and properties, and returns an empty map.
+test_save_flatgraph_positional_schema_raises_type_error:
+    The schema is a keyword argument; a third positional argument
+    raises TypeError and writes no file.
 test_save_flatgraph_new_node_returns_changed_identifier:
     A node added under an identifier of no position appears in the
     returned map.
@@ -84,11 +89,10 @@ from cpg2py import (
     GraphFormat,
     JoernSchema,
     SchemaError,
-    cpg_graph,
+    load_cpg_graph,
+    load_storage,
     save_flatgraph,
     save_tsv,
-    storage_from_file,
-    storage_from_json,
 )
 from cpg2py._abc import Storage
 from cpg2py._formats import read_graph
@@ -104,43 +108,15 @@ def _expected(directory: Path) -> Any:
     return json.loads((directory / "expected.json").read_text(encoding="utf-8"))
 
 
-def _load(directory: Path, verbose: bool = False) -> CpgGraph:
-    return cpg_graph(directory / "nodes.csv", directory / "edges.csv", verbose=verbose)
+def _load(directory: Path) -> CpgGraph:
+    return load_cpg_graph(directory / "nodes.csv", directory / "edges.csv")
 
 
 def _edge_ids(target: Storage) -> list[list[str | int]]:
-    return [list(eid) for eid in sorted(target.get_edges())]
+    return [list(eid) for eid in sorted(target.edges())]
 
 
-# storage_from_json
-
-
-@pytest.mark.parametrize(
-    "as_type",
-    [
-        Path,  # path object
-        str,  # path text
-    ],
-)
-def test_storage_from_json_populates_storage_from_path_or_str(
-    data_dir: Path,
-    graph_snapshot: Callable[[Storage], dict[str, Any]],
-    as_type: Callable[[Path], Any],
-) -> None:
-    directory = _case(data_dir, "storage_from_json_populates")
-
-    loaded = storage_from_json(as_type(directory / "graph.json"))
-
-    assert isinstance(loaded, Storage)
-    assert graph_snapshot(loaded) == _expected(directory)["graph"]
-
-
-def test_storage_from_json_missing_file_raises_os_error(tmp_path: Path) -> None:
-    with pytest.raises(OSError):
-        storage_from_json(tmp_path / "absent.json")
-
-
-# cpg_graph: loading
+# load_cpg_graph: loading
 
 
 @pytest.mark.parametrize(
@@ -155,26 +131,26 @@ def test_storage_from_json_missing_file_raises_os_error(tmp_path: Path) -> None:
         "both_id_columns",  # id:int wins over id
     ],
 )
-def test_cpg_graph_loads_csv_builds_nodes_and_edges(
+def test_load_cpg_graph_loads_csv_builds_nodes_and_edges(
     data_dir: Path,
     graph_snapshot: Callable[[Storage], dict[str, Any]],
     case: str,
 ) -> None:
-    directory = _case(data_dir, "cpg_graph_loads_csv", case)
+    directory = _case(data_dir, "load_cpg_graph_loads_csv", case)
 
     graph = _load(directory)
 
     assert graph_snapshot(graph.storage) == _expected(directory)
 
 
-def test_cpg_graph_loads_csv_returns_cpg_graph(data_dir: Path) -> None:
-    directory = _case(data_dir, "cpg_graph_loads_csv", "basic_columns")
+def test_load_cpg_graph_loads_csv_returns_cpg_graph(data_dir: Path) -> None:
+    directory = _case(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
 
     graph = _load(directory)
 
     assert isinstance(graph, CpgGraph)
     assert graph.node("1").name == "node1"
-    assert graph.edge("1", "2", "PARENT_OF").var == "x"
+    assert graph.edge("1", "2", "PARENT_OF").variable == "x"
 
 
 @pytest.mark.parametrize(
@@ -184,17 +160,17 @@ def test_cpg_graph_loads_csv_returns_cpg_graph(data_dir: Path) -> None:
         "no_id_column",  # neither id:int nor id in the header
     ],
 )
-def test_cpg_graph_skips_rows_without_id_node_is_not_added(
+def test_load_cpg_graph_skips_rows_without_id_node_is_not_added(
     data_dir: Path, case: str
 ) -> None:
-    directory = _case(data_dir, "cpg_graph_skips_rows_without_id", case)
+    directory = _case(data_dir, "load_cpg_graph_skips_rows_without_id", case)
 
     graph = _load(directory)
 
-    assert sorted(graph.storage.get_nodes()) == _expected(directory)["nodes"]
+    assert sorted(graph.storage.nodes()) == _expected(directory)["nodes"]
 
 
-# cpg_graph: warnings
+# load_cpg_graph: warnings
 
 
 @pytest.mark.parametrize(
@@ -206,16 +182,16 @@ def test_cpg_graph_skips_rows_without_id_node_is_not_added(
         "missing_end_node",  # edge end has no node row
     ],
 )
-def test_cpg_graph_warns_when_verbose_logs_each_anomaly(
+def test_load_cpg_graph_warns_logs_each_anomaly(
     data_dir: Path, caplog: pytest.LogCaptureFixture, case: str
 ) -> None:
-    directory = _case(data_dir, "cpg_graph_warns_when_verbose", case)
+    directory = _case(data_dir, "load_cpg_graph_warns", case)
     expected = _expected(directory)
 
     with caplog.at_level(logging.WARNING, logger="cpg2py"):
-        graph = _load(directory, verbose=True)
+        graph = _load(directory)
 
-    assert sorted(graph.storage.get_nodes()) == expected["nodes"]
+    assert sorted(graph.storage.nodes()) == expected["nodes"]
     assert _edge_ids(graph.storage) == expected["edges"]
     assert [r.levelno for r in caplog.records] == [logging.WARNING] * len(
         expected["warning_mentions"]
@@ -233,21 +209,21 @@ def test_cpg_graph_warns_when_verbose_logs_each_anomaly(
         "missing_end_node",  # edge end has no node row
     ],
 )
-def test_cpg_graph_warns_when_quiet_logs_nothing(
+def test_load_cpg_graph_warns_logger_above_warning_shows_nothing(
     data_dir: Path, caplog: pytest.LogCaptureFixture, case: str
 ) -> None:
-    directory = _case(data_dir, "cpg_graph_warns_when_verbose", case)
+    directory = _case(data_dir, "load_cpg_graph_warns", case)
     expected = _expected(directory)
 
-    with caplog.at_level(logging.WARNING, logger="cpg2py"):
+    with caplog.at_level(logging.ERROR, logger="cpg2py"):
         graph = _load(directory)
 
     assert caplog.records == []
-    assert sorted(graph.storage.get_nodes()) == expected["nodes"]
+    assert sorted(graph.storage.nodes()) == expected["nodes"]
     assert _edge_ids(graph.storage) == expected["edges"]
 
 
-# cpg_graph: errors
+# load_cpg_graph: errors
 
 
 @pytest.mark.parametrize(
@@ -257,18 +233,18 @@ def test_cpg_graph_warns_when_quiet_logs_nothing(
         "edges.csv",  # edge file absent
     ],
 )
-def test_cpg_graph_missing_file_raises_os_error(
+def test_load_cpg_graph_missing_file_raises_os_error(
     data_dir: Path, tmp_path: Path, missing: str
 ) -> None:
-    directory = _case(data_dir, "cpg_graph_loads_csv", "basic_columns")
+    directory = _case(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
     files = {"nodes.csv": directory / "nodes.csv", "edges.csv": directory / "edges.csv"}
     files[missing] = tmp_path / "absent.csv"
 
     with pytest.raises(OSError):
-        cpg_graph(files["nodes.csv"], files["edges.csv"])
+        load_cpg_graph(files["nodes.csv"], files["edges.csv"])
 
 
-# cpg_graph: edge columns
+# load_cpg_graph: edge columns
 
 
 @pytest.mark.parametrize(
@@ -281,17 +257,17 @@ def test_cpg_graph_missing_file_raises_os_error(
         "mixed_forms",  # start and type plain, end:str
     ],
 )
-def test_cpg_graph_typed_edge_columns_reads_endpoints(
+def test_load_cpg_graph_typed_edge_columns_reads_endpoints(
     data_dir: Path, case: str
 ) -> None:
-    directory = _case(data_dir, "cpg_graph_typed_edge_columns", case)
+    directory = _case(data_dir, "load_cpg_graph_typed_edge_columns", case)
 
     graph = _load(directory)
 
     assert _edge_ids(graph.storage) == _expected(directory)["edges"]
 
 
-# cpg_graph: edge key column
+# load_cpg_graph: edge key column
 
 
 def _write_pair(tmp_path: Path, nodes: str, edges: str) -> tuple[Path, Path]:
@@ -301,34 +277,36 @@ def _write_pair(tmp_path: Path, nodes: str, edges: str) -> tuple[Path, Path]:
     return node_csv, edge_csv
 
 
-def test_cpg_graph_key_column_sets_edge_key(tmp_path: Path) -> None:
+def test_load_cpg_graph_key_column_sets_edge_key(tmp_path: Path) -> None:
     pair = _write_pair(
         tmp_path,
         "id:int\n1\n2\n",
         "start\tend\ttype\tkey:int\n1\t2\tR\t0\n1\t2\tR\t3\n1\t2\tS\t\n",
     )
 
-    storage = cpg_graph(*pair).storage
+    storage = load_cpg_graph(*pair).storage
 
     assert _edge_ids(storage) == [
         ["1", "2", "R", 0],
         ["1", "2", "R", 3],
         ["1", "2", "S", 0],
     ]
-    assert storage.get_edge_props(("1", "2", "R", 3)) == {
+    assert storage.edge_properties(("1", "2", "R", 3)) == {
         "start": "1",
         "end": "2",
         "type": "R",
     }
 
 
-def test_cpg_graph_key_column_not_integer_raises_value_error(tmp_path: Path) -> None:
+def test_load_cpg_graph_key_column_not_integer_raises_value_error(
+    tmp_path: Path,
+) -> None:
     pair = _write_pair(
         tmp_path, "id:int\n1\n", "start\tend\ttype\tkey:int\n1\t1\tR\tx\n"
     )
 
     with pytest.raises(ValueError):
-        cpg_graph(*pair)
+        load_cpg_graph(*pair)
 
 
 # save_tsv
@@ -339,13 +317,15 @@ def _sample() -> Storage:
     storage.add_node("1")
     storage.add_node("2")
     storage.add_node("3")
-    storage.set_node_props("1", {"id:int": "1", "name": "main", "line": 7})
-    storage.set_node_props("2", {"name": 'a\tb\nc "q" \r', "flags": ["x", "y"]})
-    storage.set_node_props("3", {"done": True, "none": None})
-    storage.add_edge(("1", "2", "PARENT_OF"))
-    storage.set_edge_props(("1", "2", "PARENT_OF"), {"type": "PARENT_OF", "var": "v"})
-    storage.new_edge("1", "2", "PARENT_OF")
-    storage.add_edge(("2", "3", "FLOWS_TO"))
+    storage.set_node_properties("1", {"id:int": "1", "name": "main", "line": 7})
+    storage.set_node_properties("2", {"name": 'a\tb\nc "q" \r', "flags": ["x", "y"]})
+    storage.set_node_properties("3", {"done": True, "none": None})
+    storage.add_edge("1", "2", "PARENT_OF")
+    storage.set_edge_properties(
+        ("1", "2", "PARENT_OF"), {"type": "PARENT_OF", "var": "v"}
+    )
+    storage.add_edge("1", "2", "PARENT_OF")
+    storage.add_edge("2", "3", "FLOWS_TO")
     return storage
 
 
@@ -353,11 +333,11 @@ def test_save_tsv_round_trip_keeps_graph_as_text(tmp_path: Path) -> None:
     source = _sample()
 
     save_tsv(source, tmp_path / "n.csv", str(tmp_path / "e.csv"))
-    back = cpg_graph(tmp_path / "n.csv", tmp_path / "e.csv").storage
+    back = load_cpg_graph(tmp_path / "n.csv", tmp_path / "e.csv").storage
 
-    assert list(back.get_nodes()) == ["1", "2", "3"]
-    assert list(back.get_edges()) == list(source.get_edges())
-    assert back.get_node_props("1") == {
+    assert list(back.nodes()) == ["1", "2", "3"]
+    assert list(back.edges()) == list(source.edges())
+    assert back.node_properties("1") == {
         "id:int": "1",
         "name": "main",
         "line": "7",
@@ -365,7 +345,7 @@ def test_save_tsv_round_trip_keeps_graph_as_text(tmp_path: Path) -> None:
         "done": "",
         "none": "",
     }
-    assert back.get_node_props("2") == {
+    assert back.node_properties("2") == {
         "id:int": "2",
         "name": 'a\tb\nc "q" \r',
         "line": "",
@@ -373,15 +353,15 @@ def test_save_tsv_round_trip_keeps_graph_as_text(tmp_path: Path) -> None:
         "done": "",
         "none": "",
     }
-    assert back.get_node_prop("3", "done") == "True"
-    assert back.get_node_prop("3", "none") == ""
-    assert back.get_edge_props(("1", "2", "PARENT_OF", 1)) == {
+    assert back.node_property("3", "done") == "True"
+    assert back.node_property("3", "none") == ""
+    assert back.edge_properties(("1", "2", "PARENT_OF", 1)) == {
         "start": "1",
         "end": "2",
         "type": "PARENT_OF",
         "var": "",
     }
-    assert back.get_edge_prop(("1", "2", "PARENT_OF", 0), "var") == "v"
+    assert back.edge_property(("1", "2", "PARENT_OF", 0), "var") == "v"
 
 
 def test_save_tsv_headers_put_identifier_columns_first(tmp_path: Path) -> None:
@@ -406,15 +386,15 @@ def test_save_tsv_all_keys_zero_omits_key_column(tmp_path: Path) -> None:
 def test_save_tsv_key_property_writes_key_column(tmp_path: Path) -> None:
     storage = _sample()
     storage.remove_edge(("1", "2", "PARENT_OF", 1))
-    storage.set_edge_prop(("2", "3", "FLOWS_TO"), "key:int", 0)
+    storage.set_edge_property(("2", "3", "FLOWS_TO"), "key:int", 0)
 
     save_tsv(storage, tmp_path / "n.csv", tmp_path / "e.csv")
-    back = cpg_graph(tmp_path / "n.csv", tmp_path / "e.csv").storage
+    back = load_cpg_graph(tmp_path / "n.csv", tmp_path / "e.csv").storage
 
     edge_header = (tmp_path / "e.csv").read_text(encoding="utf-8").split("\n")[0]
     assert edge_header == "start\tend\ttype\tkey:int\tvar"
-    assert list(back.get_edges()) == list(storage.get_edges())
-    assert "key:int" not in (back.get_edge_props(("2", "3", "FLOWS_TO")) or {})
+    assert list(back.edges()) == list(storage.edges())
+    assert "key:int" not in back.edge_properties(("2", "3", "FLOWS_TO"))
 
 
 def test_save_tsv_empty_storage_writes_header_rows(tmp_path: Path) -> None:
@@ -439,9 +419,9 @@ def test_save_tsv_identifier_property_conflict_raises_value_error(
 ) -> None:
     storage = _sample()
     if kind == "node":
-        storage.set_node_prop("1", key, value)
+        storage.set_node_property("1", key, value)
     else:
-        storage.set_edge_prop(("1", "2", "PARENT_OF"), key, value)
+        storage.set_edge_property(("1", "2", "PARENT_OF"), key, value)
 
     with pytest.raises(ValueError):
         save_tsv(storage, tmp_path / "n.csv", tmp_path / "e.csv")
@@ -454,9 +434,9 @@ def test_save_tsv_value_not_json_serializable_raises_type_error(
 ) -> None:
     storage = _sample()
     if kind == "node":
-        storage.set_node_prop("3", "bad", object())
+        storage.set_node_property("3", "bad", object())
     else:
-        storage.set_edge_prop(("2", "3", "FLOWS_TO"), "bad", object())
+        storage.set_edge_property(("2", "3", "FLOWS_TO"), "bad", object())
 
     with pytest.raises(TypeError):
         save_tsv(storage, tmp_path / "n.csv", tmp_path / "e.csv")
@@ -468,7 +448,7 @@ def test_save_tsv_unwritable_path_raises_os_error(tmp_path: Path) -> None:
         save_tsv(_sample(), tmp_path / "absent" / "n.csv", tmp_path / "e.csv")
 
 
-# storage_from_file
+# load_storage
 
 
 def _tiny_fg(data_dir: Path) -> Path:
@@ -477,19 +457,19 @@ def _tiny_fg(data_dir: Path) -> Path:
 
 def _snapshot(target: Storage) -> tuple[dict[str, Any], dict[Any, Any]]:
     """Return every node and edge of a storage with its properties."""
-    nodes = {nid: target.get_node_props(nid) for nid in target.get_nodes()}
-    edges = {eid: target.get_edge_props(eid) for eid in target.get_edges()}
+    nodes = {nid: target.node_properties(nid) for nid in target.nodes()}
+    edges = {eid: target.edge_properties(eid) for eid in target.edges()}
     return nodes, edges
 
 
 @pytest.mark.parametrize("fmt", [None, "flatgraph", GraphFormat.FLATGRAPH])
-def test_storage_from_file_flatgraph_reads_base_layer(
+def test_load_storage_flatgraph_reads_base_layer(
     data_dir: Path, fmt: GraphFormat | str | None
 ) -> None:
     path = _tiny_fg(data_dir)
     expected = Storage(read_graph(path, GraphFormat.FLATGRAPH, JoernSchema.bundled()))
 
-    loaded = storage_from_file(str(path), fmt)
+    loaded = load_storage(str(path), fmt)
 
     assert isinstance(loaded, Storage)
     assert loaded.node_count() == 193
@@ -497,31 +477,47 @@ def test_storage_from_file_flatgraph_reads_base_layer(
 
 
 @pytest.mark.parametrize("fmt", [None, "json", GraphFormat.JSON])
-def test_storage_from_file_json_goes_through_storage_from_json(
-    data_dir: Path, fmt: GraphFormat | str | None
+@pytest.mark.parametrize(
+    "as_type",
+    [
+        Path,  # path object
+        str,  # path text
+    ],
+)
+def test_load_storage_json_reads_graph(
+    data_dir: Path,
+    graph_snapshot: Callable[[Storage], dict[str, Any]],
+    as_type: Callable[[Path], Any],
+    fmt: GraphFormat | str | None,
 ) -> None:
-    path = _case(data_dir, "storage_from_json_populates") / "graph.json"
+    directory = _case(data_dir, "load_storage_json_populates")
 
-    loaded = storage_from_file(path, fmt)
+    loaded = load_storage(as_type(directory / "graph.json"), fmt)
 
-    assert _snapshot(loaded) == _snapshot(storage_from_json(path))
+    assert isinstance(loaded, Storage)
+    assert graph_snapshot(loaded) == _expected(directory)["graph"]
 
 
-@pytest.mark.parametrize("fmt", [None, "csv", GraphFormat.PHPJOERN_CSV])
-def test_storage_from_file_phpjoern_csv_reads_pair_as_cpg_graph(
+def test_load_storage_json_missing_file_raises_os_error(tmp_path: Path) -> None:
+    with pytest.raises(OSError):
+        load_storage(tmp_path / "absent.json", "json")
+
+
+@pytest.mark.parametrize("fmt", [None, "phpjoern-csv", GraphFormat.PHPJOERN_CSV])
+def test_load_storage_phpjoern_csv_matches_load_cpg_graph(
     data_dir: Path, tmp_path: Path, fmt: GraphFormat | str | None
 ) -> None:
-    source = _case(data_dir, "cpg_graph_loads_csv", "basic_columns")
+    source = _case(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
     shutil.copy(source / "nodes.csv", tmp_path / "nodes.csv")
     shutil.copy(source / "edges.csv", tmp_path / "rels.csv")
 
-    loaded = storage_from_file(tmp_path, fmt)
+    loaded = load_storage(tmp_path, fmt)
 
     assert loaded.node_count() > 0
     assert _snapshot(loaded) == _snapshot(_load(source).storage)
 
 
-def test_storage_from_file_passes_schema_to_reader(data_dir: Path) -> None:
+def test_load_storage_passes_schema_to_reader(data_dir: Path) -> None:
     bundled = JoernSchema.bundled()
     without_reaching_def = JoernSchema(
         bundled.version,
@@ -535,26 +531,33 @@ def test_storage_from_file_passes_schema_to_reader(data_dir: Path) -> None:
     )
     eid = ("30064771072", "124554051584", "REACHING_DEF", 0)
 
-    default = storage_from_file(_tiny_fg(data_dir))
-    given = storage_from_file(_tiny_fg(data_dir), schema=without_reaching_def)
+    default = load_storage(_tiny_fg(data_dir))
+    given = load_storage(_tiny_fg(data_dir), schema=without_reaching_def)
 
-    assert list(default.get_edge_props(eid) or {}) == ["VARIABLE"]
-    assert list(given.get_edge_props(eid) or {}) == ["PROPERTY"]
+    assert list(default.edge_properties(eid)) == ["VARIABLE"]
+    assert list(given.edge_properties(eid)) == ["PROPERTY"]
 
 
-def test_storage_from_file_unknown_format_name_raises_value_error(
-    data_dir: Path,
+@pytest.mark.parametrize(
+    "name",
+    [
+        "no-such-format",  # never a format name
+        "csv",  # names neither PHPJOERN_CSV nor NEO4J_CSV
+    ],
+)
+def test_load_storage_unknown_format_name_raises_value_error(
+    data_dir: Path, name: str
 ) -> None:
     with pytest.raises(ValueError):
-        storage_from_file(_tiny_fg(data_dir), "no-such-format")
+        load_storage(_tiny_fg(data_dir), name)
 
 
-def test_storage_from_file_undetectable_raises_format_error(tmp_path: Path) -> None:
+def test_load_storage_undetectable_raises_format_error(tmp_path: Path) -> None:
     path = tmp_path / "plain.txt"
     path.write_text("not a graph", encoding="utf-8")
 
     with pytest.raises(FormatError):
-        storage_from_file(path)
+        load_storage(path)
 
 
 # save_flatgraph
@@ -564,33 +567,45 @@ def test_storage_from_file_undetectable_raises_format_error(tmp_path: Path) -> N
 def test_save_flatgraph_round_trip_keeps_storage(
     data_dir: Path, tmp_path: Path, schema: JoernSchema | None
 ) -> None:
-    loaded = storage_from_file(_tiny_fg(data_dir))
+    loaded = load_storage(_tiny_fg(data_dir))
     out = tmp_path / "cpg.bin"
 
-    changed = save_flatgraph(loaded, str(out), schema)
+    changed = save_flatgraph(loaded, str(out), schema=schema)
 
     assert changed == {}
-    assert _snapshot(storage_from_file(out)) == _snapshot(loaded)
+    assert _snapshot(load_storage(out)) == _snapshot(loaded)
+
+
+def test_save_flatgraph_positional_schema_raises_type_error(
+    data_dir: Path, tmp_path: Path
+) -> None:
+    loaded = load_storage(_tiny_fg(data_dir))
+    out = tmp_path / "cpg.bin"
+
+    with pytest.raises(TypeError):
+        save_flatgraph(loaded, out, JoernSchema.bundled())  # type: ignore[misc]
+
+    assert not out.exists()
 
 
 def test_save_flatgraph_new_node_returns_changed_identifier(
     data_dir: Path, tmp_path: Path
 ) -> None:
-    loaded = storage_from_file(_tiny_fg(data_dir))
+    loaded = load_storage(_tiny_fg(data_dir))
     loaded.add_node("new")
-    loaded.set_node_prop("new", "label", "FILE")
+    loaded.set_node_property("new", "label", "FILE")
 
     changed = save_flatgraph(loaded, tmp_path / "cpg.bin")
 
     assert list(changed) == ["new"]
-    again = storage_from_file(tmp_path / "cpg.bin")
-    assert again.get_node_prop(changed["new"], "label") == "FILE"
+    again = load_storage(tmp_path / "cpg.bin")
+    assert again.node_property(changed["new"], "label") == "FILE"
 
 
 def test_save_flatgraph_schema_problem_raises_before_writing(
     data_dir: Path, tmp_path: Path
 ) -> None:
-    loaded = storage_from_file(_tiny_fg(data_dir))
+    loaded = load_storage(_tiny_fg(data_dir))
     loaded.add_node("unlabelled")
     out = tmp_path / "cpg.bin"
 
