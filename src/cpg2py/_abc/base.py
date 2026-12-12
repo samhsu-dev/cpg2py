@@ -70,6 +70,24 @@ def _key_tuples(
     return list(map(shared.__getitem__, mask))
 
 
+def _reserve_smallest_keys(
+    free: list[int],
+    held: dict[tuple[int, int], set[int]],
+    targets: tuple[array[int], array[int]],
+    out_key: MutableSequence[int],
+) -> None:
+    """Give each edge of free the smallest edge key that the edges
+    with its target and edge type do not hold yet."""
+    out_dst, out_typ = targets
+    for e in free:
+        used = held.setdefault((out_dst[e], out_typ[e]), set())
+        key = 0
+        while key in used:
+            key += 1
+        used.add(key)
+        out_key[e] = key
+
+
 def _prefix_sums(counts: list[int]) -> array[int]:
     """Return the offsets array of a list of per-node counts."""
     offsets = array("q", [0]) * (len(counts) + 1)
@@ -139,10 +157,7 @@ class GraphBuilder:
         didx = self.__index[dst]
         tidx = self.__type_index.get(etype)
         if tidx is None:
-            tidx = self.__type_index[etype] = len(self.__types)
-            self.__types.append(etype)
-            if tidx == _MAX_SHORT_TYPES:
-                self.__typ = array("q", self.__typ)
+            tidx = self.__add_type(etype)
         eidx = len(self.__src)
         self.__src.append(sidx)
         self.__dst.append(didx)
@@ -156,6 +171,16 @@ class GraphBuilder:
                 if col is None:
                     col = self.__edge_cols[name] = {}
                 col[eidx] = value
+
+    def __add_type(self, etype: str) -> int:
+        """Return the index of a new edge type; the type indices of the
+        edges move to wider items once the short ones no longer hold
+        it."""
+        tidx = self.__type_index[etype] = len(self.__types)
+        self.__types.append(etype)
+        if tidx == _MAX_SHORT_TYPES:
+            self.__typ = array("q", self.__typ)
+        return tidx
 
     def add_in_edges(self, dst: str, etype: str, srcs: Iterable[str]) -> None:
         """Record that the next incoming edges of dst are edges of
@@ -367,13 +392,7 @@ class GraphBuilder:
                 raise self.__duplicate_key(old_of[e])
             used.add(key)
             out_key[e] = key
-        for e in free:
-            used = held.setdefault((out_dst[e], out_typ[e]), set())
-            key = 0
-            while key in used:
-                key += 1
-            used.add(key)
-            out_key[e] = key
+        _reserve_smallest_keys(free, held, targets, out_key)
 
     def __duplicate_key(self, old: int) -> ValueError:
         """Return the error of an edge whose recorded key is held."""
