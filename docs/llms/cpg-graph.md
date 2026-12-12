@@ -19,18 +19,20 @@ save_tsv(graph.storage, "out/nodes.csv", "out/rels.csv")
 
 Constructors and writer:
 
-- **`load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph`** — Loads the node and edge CSV files into a new graph and logs duplicate nodes, duplicate edges and nodes created for a source or target as warnings to the `cpg2py` logger. Raises `OSError` when a file cannot be read and `ValueError` when a `key:int` cell is not an integer.
+- **`load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph`** — Loads the node and edge CSV files into a new graph. Logs at most one warning per file to the `cpg2py` logger: for the node file the number of rows that repeat a node identifier, for the edge file the number of rows that repeat an edge and the number of nodes created for a source or target without a node row, each with its first case. Raises `OSError` when a file cannot be read and `FormatError`, which is a `ValueError` and names the file and the line, when a file breaks the layout under Configuration.
+- **`get_logger(name: str | None = None) -> logging.Logger`** — Returns the logger `cpg2py`, or its child logger `cpg2py.<name>`. The package attaches only a `logging.NullHandler` to it and sets no level.
+- **`set_log_level(level: int) -> None`** — Sets the level of the logger `cpg2py` and leaves its handlers unchanged.
 - **`CpgGraph(storage: Storage)`** — Wraps an existing `Storage`.
 - **`save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None`** — Writes the storage as a node file and an edge file that `load_cpg_graph` reads back with the same nodes, edges and edge keys. Raises `ValueError` when a node property `id:int` or an edge property `start`, `end`, `type` or `key:int` differs from the identifier part its column holds, `TypeError` when a property value is not JSON-serializable, both before either file is opened, and `OSError` when a file cannot be written.
 
 `CpgGraph` lookup:
 
 - **`node(node_id: str) -> CpgNode`** — Returns the node. Raises `NodeNotFoundError` when it is absent.
-- **`edge(source: str, target: str, edge_type: str, key: int = 0) -> CpgEdge`** — Returns the edge from `source` to `target` of edge type `edge_type` with edge key `key`, which tells parallel edges apart. Raises `EdgeNotFoundError` when it is absent.
+- **`edge(source: str, target: str, edge_type: str, key: int = 0) -> CpgEdge`** — Returns the edge from `source` to `target` of edge type `edge_type` with edge key `key`, which tells parallel edges apart. Raises `EdgeNotFoundError` when it is absent and `ValueError` when `key` is not an edge key.
 - **`nodes(where: Callable[[CpgNode], bool] = ...) -> Iterable[CpgNode]`** — Yields every node the condition accepts.
 - **`first_node(where: Callable[[CpgNode], bool] = ...) -> CpgNode | None`** — Returns the first node the condition accepts, or `None`.
 - **`edges(where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgEdge]`** — Yields every edge the condition accepts.
-- **`top_file_node(node: CpgNode) -> CpgNode`** — Returns the file node that contains the node, searched in the storage at each call. Raises `NodeNotFoundError` when `node` is not in the storage and `TopFileNotFoundError` when no file node is reachable.
+- **`top_file_node(node: CpgNode) -> CpgNode`** — Returns the file node that contains the node, searched in the storage at each call. Raises `ValueError` when `node` is a node of another storage than `graph.storage`, `NodeNotFoundError` when `node` is not in the storage and `TopFileNotFoundError` when no file node is reachable.
 
 `CpgGraph` traversal:
 
@@ -40,8 +42,8 @@ Constructors and writer:
 - **`parents(node: CpgNode, where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgNode]`** — Yields the predecessors over `PARENT_OF` edges.
 - **`flows_to(node: CpgNode, where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgNode]`** — Yields the successors over `FLOWS_TO` edges.
 - **`flows_from(node: CpgNode, where: Callable[[CpgEdge], bool] = ...) -> Iterable[CpgNode]`** — Yields the predecessors over `FLOWS_TO` edges.
-- **`descendants(node: CpgNode, where: Callable[[CpgEdge], bool] = ..., max_depth: int | None = None) -> Iterable[CpgNode]`** — Yields every node reachable over outgoing edges the condition accepts, nearest first, excluding `node`; `max_depth=k` keeps the nodes at most `k` edges away. Raises `ValueError` when `max_depth` is negative.
-- **`ancestors(node: CpgNode, where: Callable[[CpgEdge], bool] = ..., max_depth: int | None = None) -> Iterable[CpgNode]`** — Yields the same over incoming edges. Raises `ValueError` when `max_depth` is negative.
+- **`descendants(node: CpgNode, where: Callable[[CpgEdge], bool] = ..., max_depth: int | None = None) -> Iterable[CpgNode]`** — Yields every node reachable over outgoing edges the condition accepts, nearest first, excluding `node`; `max_depth=k` keeps the nodes at most `k` edges away. Raises `ValueError` when `max_depth` is neither `None` nor an `int` of at least 0; a `bool` and a `float` are refused.
+- **`ancestors(node: CpgNode, where: Callable[[CpgEdge], bool] = ..., max_depth: int | None = None) -> Iterable[CpgNode]`** — Yields the same over incoming edges. Raises `ValueError` when `max_depth` is neither `None` nor an `int` of at least 0; a `bool` and a `float` are refused.
 
 `CpgNode` accessors: `code`, `label`, `flags` (`list[str]`), `line_number`, `child_index`, `func_id`, `end_line_number` (`int | None`), `class_name`, `namespace`, `name`, `comment`, `type`; plus `node_id`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(name, value)`, `set_properties(properties)`.
 
@@ -62,6 +64,8 @@ print([e.variable for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x'
 | node file | UTF-8, tab-separated, header row; node identifier column `id:int` or `id`; every column becomes a node property |
 | edge file | UTF-8, tab-separated, header row; columns `start`, `end`, `type`, or `start:str`, `end:str`, `type:str`; optional `key:int`, the edge key (empty or absent: `0`); every other column becomes an edge property |
 
+Every row holds as many cells as the header row, and a line without any character is no row. A file breaks the layout when it is not UTF-8 text, has no header row, lacks the node identifier column or one of the three edge columns in both forms, holds a row with fewer or more cells than its header row, or holds a non-empty `key:int` cell that is not decimal digits.
+
 `save_tsv` writes `id:int` first in the node file and `start`, `end`, `type` first in the edge file, followed by `key:int` when an edge has an edge key other than `0` or a property `key:int`. The other property keys follow in the order the nodes or edges first hold them. A `str` value is written as is, an `int`, `float` or `bool` value as its `str()` text, any other value as JSON text, and `None` or an absent property as an empty cell.
 
 ## Gotchas
@@ -69,7 +73,9 @@ print([e.variable for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x'
 - `CpgNode.flags` returns `[]` for a missing column and `['']` for an empty cell.
 - `CpgNode.line_number` and the other `int` accessors return `None` for a text that `str.isdecimal` rejects, such as `"²"`, `"-1"` or `""`.
 - `CpgEdge.start` and `CpgEdge.end` return `None` when `str.isdecimal` rejects both the `start` or `end` property and the source or target node identifier.
-- `CpgEdge.type` reads the `type` property; `CpgEdge.edge_type` reads the edge identifier.
+- `CpgEdge.type` reads the `type` property; `CpgEdge.edge_type` reads the edge identifier, and `children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow edges by `edge_type` alone.
 - A second CSV row with an existing node identifier or edge overwrites the properties of the same keys.
-- The traversal methods return generators; wrap them in `list()` to iterate twice.
+- A program that configures no `logging` handler shows no warning of `load_cpg_graph`; call `logging.basicConfig()` to print them to standard error.
+- The traversal methods return generators; wrap them in `list()` to iterate twice, and before adding or removing a node or an edge: a change of the storage while a traversal generator is not exhausted leaves its further items undefined, and a later step may raise.
+- An exception a `where` condition raises propagates unchanged out of the iteration step that called it.
 - After `save_tsv` and `load_cpg_graph`, every property value is a `str`; a property that a node or edge lacked becomes `""` when another node or edge of its file holds it; each node gains `id:int` and each edge `start`, `end` and `type`.

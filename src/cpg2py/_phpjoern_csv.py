@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from csv import DictReader, writer
+from csv import Error as CsvError
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from ._abc import Storage
+from ._abc._edge_key import edge_key
 from ._abc.storage import EdgeId
 from ._csv_cells import LongCells
+from ._exceptions import FormatError
 from ._json_values import Serializing
 from ._logger import get_logger
 
@@ -19,42 +23,124 @@ logger = get_logger()
 _NODE_ID_COLUMN = "id:int"
 _EDGE_ID_COLUMNS = ("start", "end", "type")
 _KEY_COLUMN = "key:int"
+# The two forms of each column a header row must name.
+_NODE_COLUMNS = ((_NODE_ID_COLUMN, "id"),)
+_EDGE_COLUMNS = tuple((name, f"{name}:str") for name in _EDGE_ID_COLUMNS)
 
 
-def _edge_column(row: Mapping[str, str | None], name: str) -> str:
-    # The cell under name, else under "<name>:str"; "None" without both.
+def _edge_column(row: Mapping[str, str], name: str) -> str:
+    # The cell under name, else under "<name>:str"; the header row
+    # names one of the two.
     value = row.get(name)
-    if value is None:
-        value = row.get(f"{name}:str")
-    return str(value)
+    return row[f"{name}:str"] if value is None else value
+
+
+def _last_column(
+    path: str, header: Sequence[str] | None, required: Iterable[tuple[str, str]]
+) -> str:
+    """Return the last column of a header row that names one column
+    of each required pair.
+
+    Raises:
+        FormatError: If the file has no header row, or the header row
+            names neither column of a pair.
+    """
+    if not header:
+        raise FormatError(path, "no header row")
+    for first, second in required:
+        if first not in header and second not in header:
+            message = f"the header row names neither {first!r} nor {second!r}"
+            raise FormatError(path, message)
+    return header[-1]
+
+
+def _read_rows(
+    path: Path | str,
+    required: Iterable[tuple[str, str]],
+    add: Callable[[dict[str, Any]], None],
+) -> None:
+    """Call add with each row of a tab-separated file.
+
+    Raises:
+        FormatError: If the file breaks the layout, or add raises
+            ValueError for a row; names the file and the line.
+        OSError: If the file cannot be read.
+    """
+    with LongCells(), open(path, encoding="utf-8", newline="") as file:
+        reader = DictReader(file, delimiter="\t")
+        try:
+            last = _last_column(str(path), reader.fieldnames, required)
+            for row in reader:
+                if None in row or row[last] is None:
+                    raise ValueError("another number of cells than the header row")
+                add(row)
+        except FormatError:
+            raise
+        except UnicodeDecodeError as error:
+            raise FormatError(str(path), f"not UTF-8 text: {error}") from error
+        except (ValueError, CsvError) as error:
+            where = f"line {reader.line_num}"
+            raise FormatError(str(path), f"{where}: {error}") from error
 
 
 def read_storage(nodes: Path | str, edges: Path | str) -> Storage:
+    """Read a phpjoern CSV pair into a new storage.
+
+    Raises:
+        FormatError: If a file breaks the layout of its kind; names
+            the file and the line.
+        OSError: If a file cannot be read.
+    """
     storage = Storage()
-    with LongCells(), open(nodes, encoding="utf-8", newline="") as node_file:
-        for node_props in DictReader(node_file, delimiter="\t"):
-            _add_node_row(storage, node_props)
-    with LongCells(), open(edges, encoding="utf-8", newline="") as edge_file:
-        for edge_props in DictReader(edge_file, delimiter="\t"):
-            _add_edge_row(storage, edge_props)
+    repeated = _Cases("rows that repeat a node identifier")
+    _read_rows(nodes, _NODE_COLUMNS, partial(_add_node_row, storage, repeated))
+    _warn(nodes, (repeated,))
+    counts = (
+        _Cases("rows that repeat an edge"),
+        _Cases("nodes created for a source or target without a node row"),
+    )
+    _read_rows(edges, _EDGE_COLUMNS, partial(_add_edge_row, storage, counts))
+    _warn(edges, counts)
     return storage
 
 
-def _add_node_row(storage: Storage, row: dict[str, Any]) -> None:
-    """Add the node of one node row; a row without identifier adds
-    none."""
+class _Cases:
+    """Number of the cases of one kind in a file, and the first one."""
+
+    def __init__(self, kind: str) -> None:
+        self.kind = kind
+        self.count = 0
+        self.first: object = None
+
+    def add(self, case: object) -> None:
+        """Count one case."""
+        if not self.count:
+            self.first = case
+        self.count += 1
+
+
+def _warn(path: Path | str, kinds: Iterable[_Cases]) -> None:
+    """Log one warning for a file, when a kind counted a case."""
+    parts = [f"{k.kind}: {k.count} (first: {k.first!r})" for k in kinds if k.count]
+    if parts:
+        logger.warning("%s: %s", path, "; ".join(parts))
+
+
+def _add_node_row(storage: Storage, repeated: _Cases, row: dict[str, Any]) -> None:
+    """Add the node of one node row."""
     nid = row.get(_NODE_ID_COLUMN)
     if nid is None:
-        nid = row.get("id")
-    if nid is None:
-        return
+        nid = row["id"]
     if not storage.add_node(nid):
-        logger.warning("Node %s already exists in the graph", nid)
+        repeated.add(nid)
     storage.set_node_properties(nid, row)
 
 
-def _add_edge_row(storage: Storage, row: dict[str, Any]) -> None:
-    """Add the edge of one edge row and each node it lacks."""
+def _add_edge_row(
+    storage: Storage, counts: tuple[_Cases, _Cases], row: dict[str, Any]
+) -> None:
+    """Add the edge of one edge row and each node it lacks; counts
+    holds the repeated edges, then the created nodes."""
     source = _edge_column(row, "start")
     target = _edge_column(row, "end")
     key_cell = row.pop(_KEY_COLUMN, None)
@@ -62,13 +148,13 @@ def _add_edge_row(storage: Storage, row: dict[str, Any]) -> None:
         source,
         target,
         _edge_column(row, "type"),
-        int(key_cell) if key_cell else 0,
+        edge_key(key_cell) if key_cell else 0,
     )
     for node_id in (source, target):
         if storage.add_node(node_id):
-            logger.warning("Node %s does not exist", node_id)
+            counts[1].add(node_id)
     if storage.contains_edge(edge_id):
-        logger.warning("Edge %s -> %s already exists in the graph", source, target)
+        counts[0].add(edge_id)
     edge_id = storage.add_edge(*edge_id)
     storage.set_edge_properties(edge_id, row)
 

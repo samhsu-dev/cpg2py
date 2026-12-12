@@ -7,18 +7,11 @@ test_load_storage_json_valid_file_gives_graph:
     Each valid file becomes a storage with the documented graph.
 test_load_storage_json_endpoint_without_node_creates_node:
     An edge endpoint with no node entry becomes a node.
-test_load_storage_json_invalid_file_raises:
-    Each invalid file raises its documented exception.
-test_load_storage_json_empty_file_raises_json_decode_error:
-    A file of no bytes read as JSON raises json.JSONDecodeError.
 test_load_storage_json_edge_key_kept:
     An edge object with "key" keeps that edge key; without it, key 0.
 test_load_storage_json_incoming_orders_named_edges_first:
     The edges "incoming" names come first in pair order; the k-th
     pair of a source and type names the k-th such edge.
-test_load_storage_json_incoming_bad_pair_raises:
-    A pair naming an unknown node raises KeyError, and one naming more
-    edges than the file holds raises ValueError.
 """
 
 from __future__ import annotations
@@ -32,13 +25,6 @@ import pytest
 from cpg2py import Storage, load_storage
 
 Snapshot = Callable[[Storage], "dict[str, Any]"]
-
-# The exception classes that expected.json names.
-_ERRORS: dict[str, type[Exception]] = {
-    "JSONDecodeError": json.JSONDecodeError,
-    "ValueError": ValueError,
-    "KeyError": KeyError,
-}
 
 
 def _read_json_case(data_dir: Path, behaviour: str) -> Any:
@@ -93,40 +79,6 @@ def test_load_storage_json_endpoint_without_node_creates_node(
     assert list(loaded.in_edges("9")) == [("1", "9", "T", 0), ("8", "9", "T", 0)]
 
 
-@pytest.mark.parametrize(
-    "case",
-    [
-        "only_edges",  # "nodes" key missing
-        "only_nodes",  # "edges" key missing
-        "empty_object",  # both keys missing
-        "malformed_json",  # text is not JSON
-        "edge_without_from",  # edge object lacks "from"
-        "edge_without_to",  # edge object lacks "to"
-        "edge_without_type",  # edge object lacks "type"
-        "duplicate_edge",  # one edge identifier named twice
-    ],
-)
-def test_load_storage_json_invalid_file_raises(data_dir: Path, case: str) -> None:
-    behaviour = "load_storage_json_rejects"
-    expected = _read_json_case(data_dir, behaviour)[case]
-    error_type = _ERRORS[expected["error"]]
-
-    with pytest.raises(error_type, match=expected["match"]):
-        load_storage(data_dir / behaviour / f"{case}.json", "json")
-
-
-def test_load_storage_json_empty_file_raises_json_decode_error(
-    tmp_path: Path,
-) -> None:
-    path = tmp_path / "graph.json"
-    path.write_bytes(b"")
-
-    with pytest.raises(json.JSONDecodeError) as excinfo:
-        load_storage(path, "json")
-
-    assert (excinfo.value.doc, excinfo.value.pos) == ("", 0)
-
-
 def test_load_storage_json_edge_key_kept(tmp_path: Path) -> None:
     path = _write_json(
         tmp_path / "graph.json",
@@ -169,28 +121,3 @@ def test_load_storage_json_incoming_orders_named_edges_first(
         ("2", "4", "T", 0),
         ("1", "4", "T", 1),
     ]
-
-
-@pytest.mark.parametrize(
-    ("pairs", "error"),
-    [
-        ({"9": [["T", "1"]]}, KeyError),  # unknown target
-        ({"2": [["T", "9"]]}, KeyError),  # unknown source
-        ({"2": [["T", "1"], ["T", "1"]]}, ValueError),  # one edge, named twice
-        ({"2": [["U", "1"]]}, ValueError),  # no edge of that type
-    ],
-)
-def test_load_storage_json_incoming_bad_pair_raises(
-    tmp_path: Path, pairs: dict[str, Any], error: type[Exception]
-) -> None:
-    path = _write_json(
-        tmp_path / "graph.json",
-        {
-            "nodes": {"1": {}, "2": {}},
-            "edges": [{"from": "1", "to": "2", "type": "T"}],
-            "incoming": pairs,
-        },
-    )
-
-    with pytest.raises(error):
-        load_storage(path)

@@ -40,9 +40,15 @@ class NodeQuerier(abc.ABC):  # noqa: B024
         """Return the node identifier."""
         return self.__node_id
 
+    def _reads(self, storage: Storage) -> bool:
+        """Tell whether this querier was created over storage, compared
+        by identity."""
+        return self.__storage is storage
+
     @property
     def properties(self) -> dict[str, Any]:
-        """Return a copy of the node property dictionary.
+        """Return a new dictionary of the node properties; its values
+        are the objects the storage holds.
 
         Raises:
             NodeNotFoundError: If the node was removed.

@@ -29,6 +29,9 @@ test_neo4jcsv_read_broken_folder_raises_format_error:
 test_neo4jcsv_read_broken_edge_columns_raise_format_error:
     Two edge property columns, or a bad cell of an int edge property
     column, raise FormatError naming the broken file.
+test_neo4jcsv_read_folder_without_node_header_raises_format_error:
+    A folder without a file named nodes_<label>_header.csv, empty or
+    holding only edge files, raises FormatError naming the folder.
 test_neo4jcsv_read_graph_missing_folder_raises_os_error:
     read_graph of a path that does not exist, or of a file, under the
     format neo4jcsv, raises OSError naming the path.
@@ -245,6 +248,33 @@ def test_neo4jcsv_read_broken_folder_raises_format_error(
         neo4jcsv.read(broken, schema)
 
     assert excinfo.value.path == str(broken / name)
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        pytest.param({}, id="empty-folder"),
+        pytest.param(
+            {
+                "edges_AST_header.csv": ":START_ID,:END_ID,:TYPE\n",
+                "edges_AST_data.csv": "",
+            },
+            id="only-edge-files",
+        ),
+        pytest.param({"nodes_METHOD_data.csv": "1,METHOD\n"}, id="only-data-file"),
+    ],
+)
+def test_neo4jcsv_read_folder_without_node_header_raises_format_error(
+    tmp_path: Path, schema: JoernSchema, files: dict[str, str]
+) -> None:
+    for name, text in files.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+
+    with pytest.raises(FormatError) as excinfo:
+        neo4jcsv.read(tmp_path, schema)
+
+    assert excinfo.value.path == str(tmp_path)
+    assert "nodes_<label>_header.csv" in excinfo.value.message
 
 
 @pytest.mark.parametrize(

@@ -3,8 +3,8 @@
 test_edge_querier_existing_edge_exposes_identifier_parts:
     edge_id, source_id, target_id, edge_type and edge_key name the edge.
 test_edge_querier_non_string_components_are_converted:
-    The constructor converts each component with str() and the edge
-    key with int().
+    The constructor converts each component with str() and takes a
+    decimal text as the edge key.
 test_edge_querier_parallel_edge_reads_its_own_properties:
     The edge key selects one of two parallel edges.
 test_edge_querier_missing_edge_raises_edge_not_found:

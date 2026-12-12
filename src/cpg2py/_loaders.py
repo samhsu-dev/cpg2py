@@ -37,17 +37,21 @@ def save_json(storage: Storage, path: Path | str) -> None:
 def load_cpg_graph(nodes: Path | str, edges: Path | str) -> CpgGraph:
     """Load a phpjoern CSV pair into a CpgGraph.
 
-    Each duplicate node row, duplicate edge row and source or target
-    that no node row named logs one warning to the logger "cpg2py".
+    Each file logs at most one warning to the logger "cpg2py": the
+    node file for rows that repeat a node identifier, the edge file
+    for rows that repeat an edge and for nodes created for a source
+    or target without a node row.
 
     Args:
         nodes: The node file.
         edges: The edge file.
 
     Raises:
+        FormatError: If a file is not UTF-8 text, has no header row,
+            lacks the node identifier column or an edge column, holds
+            a row of another number of cells than its header row, or
+            a cell of the column "key:int" is no edge key.
         OSError: If a file cannot be read.
-        ValueError: If a cell of the column "key:int" is not an
-            integer.
     """
     return CpgGraph(_phpjoern_csv.read_storage(nodes, edges))
 
@@ -73,7 +77,7 @@ def save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None:
 
 def load_storage(
     path: Path | str,
-    format: GraphFormat | str | None = None,
+    graph_format: GraphFormat | str | None = None,
     *,
     schema: JoernSchema | None = None,
 ) -> Storage:
@@ -81,8 +85,8 @@ def load_storage(
 
     Args:
         path: The graph file or folder.
-        format: Its graph file format, a GraphFormat or its value, or
-            None to detect it.
+        graph_format: Its graph file format, a GraphFormat or its
+            value, or None to detect it.
         schema: The Joern schema of the reader; None takes the bundled
             schema. JSON and the phpjoern CSV pair do not use it.
 
@@ -91,18 +95,14 @@ def load_storage(
 
     Raises:
         FormatError: If the format is not detected or the file breaks
-            its layout.
-        ValueError: If format names no GraphFormat; or if a JSON file
-            is not JSON, lacks "nodes" or "edges", names one edge
-            identifier twice, or an "incoming" pair names an edge the
-            file lacks; or if a cell of the column "key:int" of a
-            phpjoern CSV pair is not an integer.
-        KeyError: If an edge object of a JSON file lacks "from", "to"
-            or "type", or an "incoming" pair names an unknown node.
+            the layout of its format, whichever the format; it is a
+            ValueError.
+        ValueError: If graph_format names no GraphFormat.
         OSError: If the path cannot be read.
     """
     path = Path(path)
-    fmt = detect_format(path) if format is None else GraphFormat(format)
+    given = graph_format
+    fmt = detect_format(path) if given is None else GraphFormat(given)
     if fmt is GraphFormat.JSON:
         return _json_file.read_storage(path)
     if fmt is GraphFormat.PHPJOERN_CSV:

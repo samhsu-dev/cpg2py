@@ -9,6 +9,7 @@ from typing import Any, Callable, Iterable
 
 import pytest
 
+from cpg2py import CpgGraph, load_cpg_graph
 from cpg2py._abc import Storage
 from cpg2py._abc.base import GraphBuilder
 
@@ -72,6 +73,17 @@ def case_dir() -> Callable[..., Path]:
         return base if case is None else base / case
 
     return case
+
+
+@pytest.fixture
+def load_csv_pair() -> Callable[[Path], CpgGraph]:
+    """Return a function that loads nodes.csv and edges.csv of a
+    directory with load_cpg_graph."""
+
+    def load(directory: Path) -> CpgGraph:
+        return load_cpg_graph(directory / "nodes.csv", directory / "edges.csv")
+
+    return load
 
 
 @pytest.fixture

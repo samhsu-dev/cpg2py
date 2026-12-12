@@ -37,6 +37,8 @@ PUBLIC_NAMES = {
     "TopFileNotFoundError",
     "FormatError",
     "SchemaError",
+    "get_logger",
+    "set_log_level",
 }
 
 

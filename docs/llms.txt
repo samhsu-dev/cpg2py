@@ -8,7 +8,7 @@
 
 - Import every name from the top-level package `cpg2py`; never import from `cpg2py._abc`, `cpg2py._cpg`, `cpg2py._formats`, `cpg2py._joern` or `cpg2py._loaders`.
 - Call `load_joern_graph(path)` or `load_storage(path)` for a Joern `cpg.bin` or export.
-- Pass `format=` only when detection fails with `FormatError`.
+- Pass `graph_format=` only when detection fails with `FormatError`.
 - Call `load_cpg_graph(nodes, edges)` to load a phpjoern CSV pair.
 - Call `save_tsv(storage, nodes, edges)` to write a phpjoern CSV pair.
 - Pass node identifiers as `str` values, such as `graph.node("2")`.
@@ -18,8 +18,7 @@
 - Catch `SchemaError` around `save_flatgraph` and `JoernGraph.save`; its `problems` list names each node or edge Joern would reject.
 - Use the map `save_flatgraph` returns to translate node identifiers that changed when nodes were added.
 - Catch `NodeNotFoundError` around `CpgGraph.node`, `EdgeNotFoundError` around `CpgGraph.edge` and `TopFileNotFoundError` around `CpgGraph.top_file_node`.
-- Compare `CpgEdge.type` or `CpgEdge.edge_type` with the strings `"PARENT_OF"`, `"FLOWS_TO"`, `"ENTRY"` and `"EXIT"`.
-- Set the `type` edge property to the edge type when building edges with `Storage.add_edge`; `CpgGraph.children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow only edges with that property.
+- Compare `CpgEdge.edge_type` with the strings `"PARENT_OF"`, `"FLOWS_TO"`, `"ENTRY"` and `"EXIT"`; `CpgGraph.children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow edges by that edge type.
 - Pass a node querier, such as `graph.node("3")`, to the traversal methods and to `top_file_node`.
 - Pass `where=` to a traversal method for a condition.
 - Pass `max_depth=` to `descendants` and `ancestors` for a depth limit.

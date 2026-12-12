@@ -4,7 +4,6 @@ flatgraph writer."""
 from __future__ import annotations
 
 import enum
-import os
 from pathlib import Path
 from typing import Callable
 
@@ -22,6 +21,8 @@ from . import (
 from .schema import JoernSchema, PropertyQuantity, PropertySpec, PropertyType
 
 _PROBE = 4096
+# The two keys of a GraphSON document, each with both quotes.
+_GRAPHSON_KEYS = (b'"@value"', b'"@type"')
 
 
 class GraphFormat(str, enum.Enum):
@@ -66,10 +67,6 @@ def detect_format(path: Path) -> GraphFormat:
         return _detect_folder(path)
     with open(path, "rb") as file:
         head = file.read(_PROBE)
-        file.seek(0, os.SEEK_END)
-        size = file.tell()
-        file.seek(max(size - _PROBE, 0))
-        tail = file.read()
     if head.startswith(_flatgraph_file.MAGIC):
         return GraphFormat.FLATGRAPH
     if head.startswith(_mvstore.MAGIC):
@@ -78,8 +75,9 @@ def detect_format(path: Path) -> GraphFormat:
     if text.startswith(b"<") and b"<graphml" in head:
         return GraphFormat.GRAPHML
     if text.startswith(b"{"):
-        tinker = b'"tinker:graph"'
-        if tinker in head or tinker in tail:
+        # The first key of the top-level object decides; text deeper
+        # in the object names no format.
+        if text[1:].lstrip().startswith(_GRAPHSON_KEYS):
             return GraphFormat.GRAPHSON
         return GraphFormat.JSON
     raise FormatError(str(path), "matches no graph file format")

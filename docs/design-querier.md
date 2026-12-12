@@ -19,7 +19,9 @@ The generic [graph querier](glossary-graph.md#graph-querier), [node querier](glo
 - **Class attributes**: `NodeCondition = Callable[[_GenericNode], bool]` and `EdgeCondition = Callable[[_GenericEdge], bool]`, the types of a [node condition](glossary-graph.md#node-condition) and an [edge condition](glossary-graph.md#edge-condition). Every `where` parameter defaults to a predicate that accepts everything.
 - **Absent elements**: `node` and `edge` return a querier or raise; they never return `None`. An exception from `node` or `edge` propagates out of every method that calls them.
 - **Laziness**: `nodes`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors` are generators; they read the storage while the caller iterates.
-- **Depth limit**: with `max_depth = None` the search of `descendants` and `ancestors` is unbounded; with `max_depth = k ≥ 0` it yields the nodes at distance 1 to `k` from `node`, where the distance is the number of edges on the shortest accepted path; a negative `max_depth` raises `ValueError` at the call.
+- **Conditions**: a method calls its condition once per node querier or edge querier it reaches, in the order it yields, and only while the caller iterates. An exception a condition raises propagates unchanged out of the iteration step that called it, a `LookupError` or a `StopIteration` subclass included, except that Python turns a `StopIteration` leaving a generator into `RuntimeError`; the generator is finished after it.
+- **Storage changes during an iteration**: `nodes` and `edges` raise the `RuntimeError` of `Storage.nodes` and `Storage.edges` at the next item after a node or an edge was added or removed. For `successors`, `predecessors`, `descendants`, `ancestors` and every method built on them, the result is undefined once a node or an edge is added or removed, by the caller or by a condition, while their generator is not exhausted: a later item may be missing or repeated, and a later step may raise. A caller that changes the storage collects the generator into a list first. A change of property values alone leaves every iteration defined.
+- **Depth limit**: with `max_depth = None` the search of `descendants` and `ancestors` is unbounded; with `max_depth = k`, an `int` of at least 0, it yields the nodes at distance 1 to `k` from `node`, where the distance is the number of edges on the shortest accepted path. Any other `max_depth` raises `ValueError` at the call, before any iteration: a negative `int`, a `bool`, a `float` whatever its value, and a value of any other type.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 
 Methods:
@@ -41,7 +43,7 @@ Methods:
   - **Behavior:** creates the edge querier for an [edge identifier](glossary-graph.md#edge-identifier). The base methods pass all four components by position.
   - **Input:** `source`, `target`, the source and target node identifiers; `edge_type`, the edge type; `key`, the [edge key](glossary-graph.md#edge-key).
   - **Output:** the edge querier.
-  - **Errors:** `EdgeNotFoundError` when the storage has no such edge.
+  - **Errors:** `EdgeNotFoundError` when the storage has no such edge; `ValueError` when the edge key check of [design-storage.md](design-storage.md) refuses `key`.
 - **`nodes(where: NodeCondition = ...) -> Iterable[_GenericNode]`**
   - **Behavior:** iterates the node identifiers of the storage, calls `node` on each and keeps the node queriers the condition accepts.
   - **Input:** `where`, the node condition.
@@ -66,17 +68,18 @@ Methods:
   - **Behavior:** breadth-first search over `successors` with `where`, limited by `max_depth` (Depth limit above).
   - **Input:** `node`, the node querier to start from; `where`, the edge condition; `max_depth`, the depth limit.
   - **Output:** each reachable node querier once, level by level, never `node` itself.
-  - **Errors:** `ValueError` when `max_depth` is negative.
+  - **Errors:** `ValueError` when `max_depth` is neither `None` nor an `int` of at least 0 that is no `bool`.
 - **`ancestors(node: _GenericNode, where: EdgeCondition = ..., max_depth: int | None = None) -> Iterable[_GenericNode]`**
   - **Behavior:** the same search over `predecessors`.
   - **Input:** as in `descendants`.
   - **Output:** each reachable node querier once, level by level, never `node` itself.
-  - **Errors:** `ValueError` when `max_depth` is negative.
+  - **Errors:** `ValueError` when `max_depth` is neither `None` nor an `int` of at least 0 that is no `bool`.
 
 ### NodeQuerier
 
 - **Responsibility**: reads and writes the properties of one node.
 - **State**: the storage; the node identifier.
+- **Storage test**: a node querier is a querier of the storage object it was created with, compared by identity; two storages with equal content are two storages. The non-public method `_reads(storage: Storage) -> bool` gives that comparison. `CpgGraph.top_file_node` and `JoernGraph.add_call_edge` raise `ValueError` for a node querier of another storage than their own. Every other method of a graph querier that takes a node querier reads only its node identifier and looks that identifier up in its own storage.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 
 Methods:
@@ -93,7 +96,7 @@ Methods:
 - **`properties -> dict[str, Any]`** (property)
   - **Behavior:** reads the property dictionary of the node from the storage.
   - **Input:** none.
-  - **Output:** a copy of the property dictionary.
+  - **Output:** a new dictionary whose values are the objects the storage holds ([design-storage.md](design-storage.md) Property values).
   - **Errors:** `NodeNotFoundError` once the node is removed.
 - **`get_property(name: str) -> Any | None`**
   - **Behavior:** reads one property of the node from the storage.
@@ -125,10 +128,10 @@ Methods:
 Methods:
 
 - **`__init__(storage: Storage, source: str, target: str, edge_type: str, key: int = 0) -> None`**
-  - **Behavior:** stores `(str(source), str(target), str(edge_type), int(key))` and the storage after checking that the storage holds the edge.
+  - **Behavior:** stores `(str(source), str(target), str(edge_type), edge key)` and the storage after checking that the storage holds the edge; the edge key is `key` taken through the edge key check of [design-storage.md](design-storage.md).
   - **Input:** `storage`, the storage; `source`, `target`, the source and target node identifiers; `edge_type`, the edge type; `key`, the edge key.
   - **Output:** none.
-  - **Errors:** `EdgeNotFoundError` when the storage has no such edge.
+  - **Errors:** `ValueError` when the edge key check refuses `key`; `EdgeNotFoundError` when the storage has no such edge.
 - **`edge_id -> EdgeId`**, **`source_id -> str`**, **`target_id -> str`**, **`edge_type -> str`**, **`edge_key -> int`** (properties)
   - **Behavior:** return the [edge identifier](glossary-graph.md#edge-identifier) and its four components.
   - **Input:** none.
@@ -142,8 +145,8 @@ Methods:
 ## Exception / Error Types
 
 - **`CpgError(Exception)`** — base class of every cpg2py error.
-- **`NodeNotFoundError(node_id: str, message: str | None = None)`** — a node identifier names no node; attribute `node_id`; default message `Node with id '<node_id>' not found in graph`.
-- **`EdgeNotFoundError(source: str, target: str, edge_type: str, key: int = 0, message: str | None = None)`** — an edge identifier names no edge; attributes `source`, `target`, `edge_type`, `key`, the four components of that identifier; default message `Edge from '<source>' to '<target>' with type '<edge_type>' and key <key> not found in graph`.
+- **`NodeNotFoundError(node_id: str)`** — a node identifier names no node; attribute `node_id`; message `Node with id '<node_id>' not found in graph`.
+- **`EdgeNotFoundError(source: str, target: str, edge_type: str, key: int = 0)`** — an edge identifier names no edge; attributes `source`, `target`, `edge_type`, `key`, the four components of that identifier; message `Edge from '<source>' to '<target>' with type '<edge_type>' and key <key> not found in graph`. A `key` of more decimal digits than `sys.get_int_max_str_digits()`, whose decimal text Python refuses to write, stands in the message as `<int too long to write>`, and every other `key` stands there as `format(key)` writes it, so an absent edge with such an edge key raises `EdgeNotFoundError` as any other absent edge does.
 
 ## Caller Examples
 

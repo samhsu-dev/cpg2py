@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from array import array
 from collections import deque
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, MutableSequence
 from dataclasses import dataclass
 from itertools import repeat
 from typing import Any
 
-_NO_KEY = -1
+_MAX_ARRAY_KEY = 0xFFFFFFFF  # largest item of an array("I")
+_MAX_SHORT_TYPES = 0x10000  # edge type indices an array("H") holds
 _NO_EDGE = -1  # stands for the edge index of a named edge not found yet
 
 
@@ -27,7 +28,8 @@ class GraphBase:
             node count + 1.
         out_dst: Target node index of each edge index.
         out_typ: Index into types of each edge index.
-        out_key: Edge key of each edge index.
+        out_key: Edge key of each edge index; a list when an edge key
+            is too large for an array item.
         types: Edge types.
         in_off: Start of the incoming slice of each node.
         in_edge: Edge indices whose target is each node, in the order
@@ -43,7 +45,7 @@ class GraphBase:
     out_off: array[int]
     out_dst: array[int]
     out_typ: array[int]
-    out_key: array[int]
+    out_key: MutableSequence[int]
     types: list[str]
     in_off: array[int]
     in_edge: array[int]
@@ -66,6 +68,24 @@ def _key_tuples(
         m: tuple(name for b, name in enumerate(names) if m >> b & 1) for m in set(mask)
     }
     return list(map(shared.__getitem__, mask))
+
+
+def _reserve_smallest_keys(
+    free: dict[tuple[int, int], list[int]],
+    held: dict[tuple[int, int], set[int]],
+    out_key: MutableSequence[int],
+) -> None:
+    """Give each edge of free, listed under its target and edge type,
+    the smallest edge key that the edges of that target and edge type
+    do not hold yet."""
+    for group, edges in free.items():
+        used = held.get(group, ())
+        key = 0
+        for e in edges:
+            while key in used:
+                key += 1
+            out_key[e] = key
+            key += 1
 
 
 def _prefix_sums(counts: list[int]) -> array[int]:
@@ -137,8 +157,7 @@ class GraphBuilder:
         didx = self.__index[dst]
         tidx = self.__type_index.get(etype)
         if tidx is None:
-            tidx = self.__type_index[etype] = len(self.__types)
-            self.__types.append(etype)
+            tidx = self.__add_type(etype)
         eidx = len(self.__src)
         self.__src.append(sidx)
         self.__dst.append(didx)
@@ -152,6 +171,16 @@ class GraphBuilder:
                 if col is None:
                     col = self.__edge_cols[name] = {}
                 col[eidx] = value
+
+    def __add_type(self, etype: str) -> int:
+        """Return the index of a new edge type; the type indices of the
+        edges move to wider items once the short ones no longer hold
+        it."""
+        tidx = self.__type_index[etype] = len(self.__types)
+        self.__types.append(etype)
+        if tidx == _MAX_SHORT_TYPES:
+            self.__typ = array("q", self.__typ)
+        return tidx
 
     def add_in_edges(self, dst: str, etype: str, srcs: Iterable[str]) -> None:
         """Record that the next incoming edges of dst are edges of
@@ -184,8 +213,8 @@ class GraphBuilder:
         builder, and the builder does not check for a later call.
 
         Raises:
-            ValueError: If a recorded edge key is held by an earlier
-                edge with the same source, target and edge type, or
+            ValueError: If two edges with the same source, target and
+                edge type have the same recorded edge key, or
                 add_in_edges names more edges from a source of an edge
                 type than the target has.
         """
@@ -213,13 +242,12 @@ class GraphBuilder:
             old_of[new] = old
 
         out_dst = array("q", map(added_dst.__getitem__, old_of))
-        out_typ = array("H", map(added_typ.__getitem__, old_of))
-        out_key = array("I", [0]) * edges
+        out_typ = array(added_typ.typecode, map(added_typ.__getitem__, old_of))
+        out_key = self.__empty_keys(edges)
         if self.__has_keys:
             for node in range(nodes):
-                self.__assign_keys(
-                    out_off[node], out_off[node + 1], old_of, out_dst, out_typ, out_key
-                )
+                slice_edges = range(out_off[node], out_off[node + 1])
+                self.__assign_keys(slice_edges, old_of, (out_dst, out_typ), out_key)
         order: Iterable[int] = range(edges)
         if self.__in or not self.__has_keys:
             out_src = array("q", map(added_src.__getitem__, old_of))
@@ -261,7 +289,7 @@ class GraphBuilder:
         out_src: array[int],
         out_dst: array[int],
         out_typ: array[int],
-        out_key: array[int],
+        out_key: MutableSequence[int],
     ) -> list[int]:
         # One edge type at a time, so the tables hold one edge type.
         nodes = len(self.__ids)
@@ -334,31 +362,47 @@ class GraphBuilder:
         named.extend(rest)
         return named
 
+    def __empty_keys(self, edges: int) -> MutableSequence[int]:
+        """Return the edge key 0 for each edge index, in an array
+        unless a recorded edge key is too large for its items."""
+        if self.__key and max(self.__key.values()) > _MAX_ARRAY_KEY:
+            return [0] * edges
+        return array("I", [0]) * edges
+
     def __assign_keys(
         self,
-        start: int,
-        stop: int,
+        edges: range,
         old_of: array[int],
-        out_dst: array[int],
-        out_typ: array[int],
-        out_key: array[int],
+        targets: tuple[array[int], array[int]],
+        out_key: MutableSequence[int],
     ) -> None:
-        """Give the edges of one outgoing slice their edge keys, some
-        of which add_edge recorded."""
+        """Give the edges of one outgoing slice their edge keys: the
+        recorded ones first, then the smallest free ones."""
+        out_dst, out_typ = targets
+        recorded = self.__key
         held: dict[tuple[int, int], set[int]] = {}
-        for e in range(start, stop):
-            used = held.setdefault((out_dst[e], out_typ[e]), set())
-            key = self.__key.get(old_of[e], _NO_KEY)
-            if key == _NO_KEY:
-                key = 0
-                while key in used:
-                    key += 1
-            elif key in used:
-                source = self.__ids[self.__src[old_of[e]]]
-                raise ValueError(
-                    f"duplicate edge key {key} from '{source}'"
-                    f" to '{self.__ids[out_dst[e]]}' of type"
-                    f" '{self.__types[out_typ[e]]}'"
-                )
+        # Edges with no recorded key, by target and edge type.
+        free: dict[tuple[int, int], list[int]] = {}
+        for e in edges:
+            key = recorded.get(old_of[e])
+            group = (out_dst[e], out_typ[e])
+            if key is None:
+                free.setdefault(group, []).append(e)
+                continue
+            used = held.setdefault(group, set())
+            if key in used:
+                raise self.__duplicate_key(old_of[e])
             used.add(key)
             out_key[e] = key
+        _reserve_smallest_keys(free, held, out_key)
+
+    def __duplicate_key(self, old: int) -> ValueError:
+        """Return the error of an edge whose recorded key is held."""
+        source, target = self.__ids[self.__src[old]], self.__ids[self.__dst[old]]
+        key = self.__key[old]
+        # A key of very many digits has no decimal text; it is left out.
+        shown = f" {key}" if key <= _MAX_ARRAY_KEY else ""
+        return ValueError(
+            f"duplicate edge key{shown} from '{source}' to '{target}'"
+            f" of type '{self.__types[self.__typ[old]]}'"
+        )

@@ -15,8 +15,9 @@ test_cpg_graph_top_file_node_searches_depth_first:
     the second predecessor.
 test_cpg_graph_top_file_node_other_edge_type_is_not_followed:
     An edge of another type does not lead to a file.
-test_cpg_graph_top_file_node_without_file_raises_and_logs_error:
-    No file above raises TopFileNotFoundError, logged once at ERROR.
+test_cpg_graph_top_file_node_without_file_raises_and_logs_nothing:
+    No file above raises TopFileNotFoundError and writes no log
+    record.
 test_cpg_graph_top_file_node_cycle_without_file_raises:
     A cycle of PARENT_OF edges with no file ends in
     TopFileNotFoundError.
@@ -25,6 +26,9 @@ test_cpg_graph_top_file_node_removed_node_raises_node_not_found:
 test_cpg_graph_top_file_node_follows_storage_change:
     A call after a storage change gives the result of the changed
     storage.
+test_cpg_graph_top_file_node_of_another_storage_raises_value_error:
+    A node querier of another storage raises ValueError, also when it
+    is a file node and when both storages hold its node identifier.
 """
 
 from __future__ import annotations
@@ -130,18 +134,17 @@ def test_cpg_graph_top_file_node_other_edge_type_is_not_followed(
         graph.top_file_node(graph.node("leaf"))
 
 
-def test_cpg_graph_top_file_node_without_file_raises_and_logs_error(
+def test_cpg_graph_top_file_node_without_file_raises_and_logs_nothing(
     graph: CpgGraph, add_edge: AddEdge, caplog: pytest.LogCaptureFixture
 ) -> None:
     add_edge("n0", "n1", "PARENT_OF")
 
-    at_error = caplog.at_level(logging.ERROR, logger="cpg2py")
-    with at_error, pytest.raises(TopFileNotFoundError) as excinfo:
+    at_debug = caplog.at_level(logging.DEBUG, logger="cpg2py")
+    with at_debug, pytest.raises(TopFileNotFoundError) as excinfo:
         graph.top_file_node(graph.node("n1"))
 
     assert excinfo.value.node_id == "n1"
-    assert [r.levelno for r in caplog.records] == [logging.ERROR]
-    assert "n1" in caplog.records[0].getMessage()
+    assert caplog.records == []
 
 
 def test_cpg_graph_top_file_node_cycle_without_file_raises(
@@ -183,3 +186,26 @@ def test_cpg_graph_top_file_node_follows_storage_change(
     storage.set_node_properties("new", {"type": "File"})
 
     assert graph.top_file_node(leaf).node_id == "new"
+
+
+@pytest.mark.parametrize(
+    "held_by_both",
+    [
+        False,  # only the other storage holds the node identifier
+        True,  # both storages hold the node identifier
+    ],
+)
+def test_cpg_graph_top_file_node_of_another_storage_raises_value_error(
+    graph: CpgGraph, storage: Storage, held_by_both: bool
+) -> None:
+    other = Storage()
+    other.add_node("f")
+    other.set_node_properties("f", {"type": "File"})
+    if held_by_both:
+        storage.add_node("f")
+        storage.set_node_properties("f", {"type": "File"})
+
+    with pytest.raises(ValueError) as excinfo:
+        graph.top_file_node(CpgGraph(other).node("f"))
+
+    assert excinfo.value.args[0] == "node 'f' is a node querier of another storage"

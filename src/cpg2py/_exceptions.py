@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ._decimal import shown
+
 
 class CpgError(Exception):
     """Base class of every cpg2py exception."""
@@ -14,11 +16,9 @@ class NodeNotFoundError(CpgError):
         node_id: The missing node identifier.
     """
 
-    def __init__(self, node_id: str, message: str | None = None) -> None:
+    def __init__(self, node_id: str) -> None:
         self.node_id = node_id
-        if message is None:
-            message = f"Node with id '{node_id}' not found in graph"
-        super().__init__(message)
+        super().__init__(f"Node with id '{node_id}' not found in graph")
 
 
 class EdgeNotFoundError(CpgError):
@@ -28,7 +28,9 @@ class EdgeNotFoundError(CpgError):
         source: Source node identifier of the missing edge.
         target: Target node identifier of the missing edge.
         edge_type: Edge type of the missing edge.
-        key: Edge key of the missing edge.
+        key: Edge key of the missing edge. The message names a key
+            whose decimal text Python refuses to write by its type,
+            and writes every other key as format(key) does.
     """
 
     def __init__(
@@ -37,23 +39,24 @@ class EdgeNotFoundError(CpgError):
         target: str,
         edge_type: str,
         key: int = 0,
-        message: str | None = None,
     ) -> None:
         self.source = source
         self.target = target
         self.edge_type = edge_type
         self.key = key
-        if message is None:
-            message = (
-                f"Edge from '{source}' to '{target}' with type '{edge_type}' "
-                f"and key {key} not found in graph"
-            )
-        super().__init__(message)
+        try:
+            text = f"{key}"
+        except ValueError:
+            text = shown(key)
+        super().__init__(
+            f"Edge from '{source}' to '{target}' with type '{edge_type}' "
+            f"and key {text} not found in graph"
+        )
 
 
-class FormatError(CpgError):
+class FormatError(CpgError, ValueError):
     """Raised when a path matches no graph file format, or a file breaks
-    the layout of its format.
+    the layout of its format; also a ValueError.
 
     Attributes:
         path: The file or folder.
@@ -86,8 +89,6 @@ class TopFileNotFoundError(CpgError):
         node_id: Identifier of the node whose top file node is missing.
     """
 
-    def __init__(self, node_id: str, message: str | None = None) -> None:
+    def __init__(self, node_id: str) -> None:
         self.node_id = node_id
-        if message is None:
-            message = f"Cannot find top file node from node '{node_id}'"
-        super().__init__(message)
+        super().__init__(f"Cannot find top file node from node '{node_id}'")

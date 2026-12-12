@@ -9,6 +9,7 @@ from typing import Any, Tuple, Union
 
 from .._exceptions import EdgeNotFoundError, NodeNotFoundError
 from ._delta import DeltaProperties
+from ._edge_key import edge_key
 from .base import GraphBase, GraphBuilder
 
 EdgeId = Tuple[str, str, str, int]
@@ -18,9 +19,24 @@ _EdgeArg = Union[EdgeId, Tuple[str, str, str]]
 
 
 def _edge_id(edge_id: _EdgeArg | tuple[Any, ...]) -> EdgeId:
-    """Convert an edge identifier; a 3-tuple names edge key 0."""
-    key = int(edge_id[3]) if len(edge_id) > 3 else 0
-    return (str(edge_id[0]), str(edge_id[1]), str(edge_id[2]), key)
+    """Convert an edge identifier; a 3-tuple names edge key 0.
+
+    Raises:
+        ValueError: If edge_id is not a tuple of three or four items,
+            or the edge key check refuses its edge key.
+    """
+    if isinstance(edge_id, tuple):
+        if len(edge_id) == 4:
+            source, target, edge_type, key = edge_id
+            # An identifier a storage returned is used as it is.
+            if type(key) is not int or key < 0:
+                key = edge_key(key)
+            elif type(source) is type(target) is type(edge_type) is str:
+                return edge_id
+            return (str(source), str(target), str(edge_type), key)
+        if len(edge_id) == 3:
+            return (str(edge_id[0]), str(edge_id[1]), str(edge_id[2]), 0)
+    raise ValueError("an edge identifier is a tuple of three or four items")
 
 
 def _edge_not_found(edge: EdgeId) -> EdgeNotFoundError:
@@ -134,10 +150,14 @@ class Storage:
             of that edge is returned.
 
         Raises:
+            ValueError: If the edge key check refuses key.
             NodeNotFoundError: If source or target is not a node; the
                 storage stays unchanged.
         """
         source, target, edge_type = str(source), str(target), str(edge_type)
+        # A non-negative int is an edge key as it is, as in _edge_id.
+        if key is not None and (type(key) is not int or key < 0):
+            key = edge_key(key)
         for node_id in (source, target):
             if not self.contains_node(node_id):
                 raise NodeNotFoundError(node_id)
@@ -150,7 +170,7 @@ class Storage:
             key = 0
             while key in held:
                 key += 1
-        edge = (source, target, edge_type, int(key))
+        edge = (source, target, edge_type, key)
         if self.contains_edge(edge):
             return edge
         self.__added_edges[edge] = {}
@@ -281,8 +301,8 @@ class Storage:
         return self.__edge_delta.value(_edge_id(edge_id), str(name))
 
     def __repr__(self) -> str:
-        """Return a string representation of the graph."""
-        return f"MultiDiGraph(nodes={self.node_count()}, edges={self.edge_count()})"
+        """Return the class name with the node and edge counts."""
+        return f"Storage(nodes={self.node_count()}, edges={self.edge_count()})"
 
     # Graph contents
 

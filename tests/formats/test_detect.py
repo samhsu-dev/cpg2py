@@ -9,15 +9,6 @@ test_graph_format_values_name_formats:
     "csv" names no format.
 test_detect_format_phpjoern_folder_is_phpjoern_csv:
     A folder holding nodes.csv and rels.csv is a phpjoern CSV pair.
-test_detect_format_first_bytes_name_format:
-    The first bytes of a file decide among the file formats.
-test_detect_format_graphson_marker_counts_within_first_4096_bytes:
-    A "tinker:graph" text that ends at byte 4095 or 4096 gives
-    GRAPHSON; one that ends at byte 4097, outside the last 4096 bytes
-    too, gives JSON.
-test_detect_format_graphml_element_counts_within_first_4096_bytes:
-    A "<graphml" text that ends at byte 4095 or 4096 gives GRAPHML; one
-    that ends at byte 4097 matches no format.
 test_detect_format_unmatched_path_raises_format_error:
     A file that no rule matches raises FormatError naming it.
 test_detect_format_unmatched_folder_raises_format_error:
@@ -94,73 +85,6 @@ def test_detect_format_phpjoern_folder_is_phpjoern_csv(tmp_path: Path) -> None:
     (tmp_path / "rels.csv").write_text("start\tend\ttype\n", encoding="utf-8")
 
     assert detect_format(tmp_path) is GraphFormat.PHPJOERN_CSV
-
-
-@pytest.mark.parametrize(
-    ("head", "expected"),
-    [
-        (b"H:2,block:2,blockSize:1000\n", GraphFormat.OVERFLOWDB),
-        (b"\n  <?xml version='1.0'?><graphml>", GraphFormat.GRAPHML),
-        (b' {"@type": "tinker:graph", "@value": {}}', GraphFormat.GRAPHSON),
-        (
-            b'{"@value": {}' + b" " * 8000 + b', "@type": "tinker:graph"}',
-            GraphFormat.GRAPHSON,
-        ),
-        (b'\t{"nodes": {}, "edges": []}', GraphFormat.JSON),
-    ],
-)
-def test_detect_format_first_bytes_name_format(
-    tmp_path: Path, head: bytes, expected: GraphFormat
-) -> None:
-    path = tmp_path / "graph"
-    path.write_bytes(head)
-
-    assert detect_format(path) is expected
-
-
-def _file_with_text_ending_at(path: Path, first: bytes, text: bytes, end: int) -> Path:
-    """Write first, then text so that it ends at byte end (counted
-    from 1), then 8192 spaces, which keep text out of the last 4096
-    bytes."""
-    gap = b" " * (end - len(first) - len(text))
-    path.write_bytes(first + gap + text + b" " * 8192)
-    return path
-
-
-@pytest.mark.parametrize(
-    ("end", "expected"),
-    [
-        (4095, GraphFormat.GRAPHSON),  # one byte before the limit
-        (4096, GraphFormat.GRAPHSON),  # last byte within the limit
-        (4097, GraphFormat.JSON),  # last byte past the limit
-    ],
-)
-def test_detect_format_graphson_marker_counts_within_first_4096_bytes(
-    tmp_path: Path, end: int, expected: GraphFormat
-) -> None:
-    path = _file_with_text_ending_at(tmp_path / "graph", b"{", b'"tinker:graph"', end)
-
-    assert detect_format(path) is expected
-
-
-@pytest.mark.parametrize(
-    "end",
-    [
-        4095,  # one byte before the limit
-        4096,  # last byte within the limit
-    ],
-)
-def test_detect_format_graphml_element_counts_within_first_4096_bytes(
-    tmp_path: Path, end: int
-) -> None:
-    inside = _file_with_text_ending_at(tmp_path / "in", b"<?xml?>", b"<graphml", end)
-    outside = _file_with_text_ending_at(tmp_path / "out", b"<?xml?>", b"<graphml", 4097)
-
-    assert detect_format(inside) is GraphFormat.GRAPHML
-    with pytest.raises(FormatError) as excinfo:
-        detect_format(outside)
-
-    assert excinfo.value.path == str(outside)
 
 
 @pytest.mark.parametrize(

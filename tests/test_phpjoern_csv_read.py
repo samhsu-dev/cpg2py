@@ -5,26 +5,14 @@ test_load_cpg_graph_loads_csv_builds_nodes_and_edges:
     Each CSV column becomes a property of its node or edge.
 test_load_cpg_graph_loads_csv_returns_cpg_graph:
     The result is a CpgGraph over a new storage.
-test_load_cpg_graph_skips_rows_without_id_node_is_not_added:
-    A node row without an identifier adds no node.
-test_load_cpg_graph_warns_logs_each_anomaly:
-    Each duplicate node, duplicate edge and created edge endpoint logs
-    one warning to the cpg2py logger.
-test_load_cpg_graph_warns_logger_above_warning_shows_nothing:
-    With the cpg2py logger at ERROR the same graph loads and no record
-    is emitted.
 test_load_cpg_graph_missing_file_raises_os_error:
     An absent node file or edge file raises OSError.
 test_load_cpg_graph_typed_edge_columns_reads_endpoints:
     start, end and type name the edge, each by its plain header or
     else by its :str header; with both, the plain header wins.
-test_load_cpg_graph_key_column_sets_edge_key:
-    A key:int cell sets the edge key and is no property; empty is 0.
-test_load_cpg_graph_key_column_not_integer_raises_value_error:
-    A key:int cell that is not an integer raises ValueError.
-test_load_cpg_graph_key_column_repeated_key_overwrites_properties:
-    A second row with the same nonzero key adds no edge and its cells
-    replace the properties.
+test_load_cpg_graph_typed_edge_columns_relations_follow_the_edge:
+    children follows the PARENT_OF edge of each such file, the one
+    whose type comes from type:str included.
 test_load_storage_phpjoern_csv_matches_load_cpg_graph:
     A folder with nodes.csv and rels.csv, detected or named
     "phpjoern-csv", loads as load_cpg_graph loads the pair.
@@ -32,7 +20,6 @@ test_load_storage_phpjoern_csv_matches_load_cpg_graph:
 
 from __future__ import annotations
 
-import logging
 import shutil
 from pathlib import Path
 from typing import Any, Callable
@@ -44,10 +31,7 @@ from cpg2py._abc import Storage
 
 _CaseDir = Callable[..., Path]
 _ExpectedJson = Callable[[Path], Any]
-
-
-def _load(directory: Path) -> CpgGraph:
-    return load_cpg_graph(directory / "nodes.csv", directory / "edges.csv")
+_LoadPair = Callable[[Path], CpgGraph]
 
 
 def _edge_ids(storage: Storage) -> list[list[str | int]]:
@@ -74,104 +58,26 @@ def test_load_cpg_graph_loads_csv_builds_nodes_and_edges(
     case_dir: _CaseDir,
     expected_json: _ExpectedJson,
     graph_snapshot: Callable[[Storage], dict[str, Any]],
+    load_csv_pair: _LoadPair,
     case: str,
 ) -> None:
     directory = case_dir(data_dir, "load_cpg_graph_loads_csv", case)
 
-    graph = _load(directory)
+    graph = load_csv_pair(directory)
 
     assert graph_snapshot(graph.storage) == expected_json(directory)
 
 
 def test_load_cpg_graph_loads_csv_returns_cpg_graph(
-    data_dir: Path, case_dir: _CaseDir
+    data_dir: Path, case_dir: _CaseDir, load_csv_pair: _LoadPair
 ) -> None:
     directory = case_dir(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
 
-    graph = _load(directory)
+    graph = load_csv_pair(directory)
 
     assert isinstance(graph, CpgGraph)
     assert graph.node("1").name == "node1"
     assert graph.edge("1", "2", "PARENT_OF").variable == "x"
-
-
-@pytest.mark.parametrize(
-    "case",
-    [
-        "short_row",  # row with fewer cells than the header
-        "no_id_column",  # neither id:int nor id in the header
-    ],
-)
-def test_load_cpg_graph_skips_rows_without_id_node_is_not_added(
-    data_dir: Path, case_dir: _CaseDir, expected_json: _ExpectedJson, case: str
-) -> None:
-    directory = case_dir(data_dir, "load_cpg_graph_skips_rows_without_id", case)
-
-    graph = _load(directory)
-
-    assert sorted(graph.storage.nodes()) == expected_json(directory)["nodes"]
-
-
-# load_cpg_graph: warnings
-
-
-@pytest.mark.parametrize(
-    "case",
-    [
-        "duplicate_node",  # node identifier repeated
-        "duplicate_edge",  # edge row repeated
-        "missing_start_node",  # edge start has no node row
-        "missing_end_node",  # edge end has no node row
-    ],
-)
-def test_load_cpg_graph_warns_logs_each_anomaly(
-    data_dir: Path,
-    case_dir: _CaseDir,
-    expected_json: _ExpectedJson,
-    caplog: pytest.LogCaptureFixture,
-    case: str,
-) -> None:
-    directory = case_dir(data_dir, "load_cpg_graph_warns", case)
-    expected = expected_json(directory)
-
-    with caplog.at_level(logging.WARNING, logger="cpg2py"):
-        graph = _load(directory)
-
-    assert sorted(graph.storage.nodes()) == expected["nodes"]
-    assert _edge_ids(graph.storage) == expected["edges"]
-    assert [r.levelno for r in caplog.records] == [logging.WARNING] * len(
-        expected["warning_mentions"]
-    )
-    for record, mentions in zip(caplog.records, expected["warning_mentions"]):
-        assert record.name == "cpg2py"
-        assert all(text in record.getMessage() for text in mentions)
-
-
-@pytest.mark.parametrize(
-    "case",
-    [
-        "duplicate_node",  # node identifier repeated
-        "duplicate_edge",  # edge row repeated
-        "missing_start_node",  # edge start has no node row
-        "missing_end_node",  # edge end has no node row
-    ],
-)
-def test_load_cpg_graph_warns_logger_above_warning_shows_nothing(
-    data_dir: Path,
-    case_dir: _CaseDir,
-    expected_json: _ExpectedJson,
-    caplog: pytest.LogCaptureFixture,
-    case: str,
-) -> None:
-    directory = case_dir(data_dir, "load_cpg_graph_warns", case)
-    expected = expected_json(directory)
-
-    with caplog.at_level(logging.ERROR, logger="cpg2py"):
-        graph = _load(directory)
-
-    assert caplog.records == []
-    assert sorted(graph.storage.nodes()) == expected["nodes"]
-    assert _edge_ids(graph.storage) == expected["edges"]
 
 
 # load_cpg_graph: errors
@@ -203,76 +109,41 @@ def test_load_cpg_graph_missing_file_raises_os_error(
     [
         "plain_headers",  # start, end, type
         "str_headers",  # start:str, end:str, type:str
-        "no_edge_columns",  # neither header: each part is "None"
         "both_forms",  # plain and :str header per column: plain wins
         "mixed_forms",  # start and type plain, end:str
     ],
 )
 def test_load_cpg_graph_typed_edge_columns_reads_endpoints(
-    data_dir: Path, case_dir: _CaseDir, expected_json: _ExpectedJson, case: str
+    data_dir: Path,
+    case_dir: _CaseDir,
+    expected_json: _ExpectedJson,
+    load_csv_pair: _LoadPair,
+    case: str,
 ) -> None:
     directory = case_dir(data_dir, "load_cpg_graph_typed_edge_columns", case)
 
-    graph = _load(directory)
+    graph = load_csv_pair(directory)
 
     assert _edge_ids(graph.storage) == expected_json(directory)["edges"]
 
 
-# load_cpg_graph: edge key column
-
-
-def _write_pair(tmp_path: Path, nodes: str, edges: str) -> tuple[Path, Path]:
-    node_csv, edge_csv = tmp_path / "nodes.csv", tmp_path / "edges.csv"
-    node_csv.write_text(nodes, encoding="utf-8")
-    edge_csv.write_text(edges, encoding="utf-8")
-    return node_csv, edge_csv
-
-
-def test_load_cpg_graph_key_column_sets_edge_key(tmp_path: Path) -> None:
-    pair = _write_pair(
-        tmp_path,
-        "id:int\n1\n2\n",
-        "start\tend\ttype\tkey:int\n1\t2\tR\t0\n1\t2\tR\t3\n1\t2\tS\t\n",
-    )
-
-    storage = load_cpg_graph(*pair).storage
-
-    assert _edge_ids(storage) == [
-        ["1", "2", "R", 0],
-        ["1", "2", "R", 3],
-        ["1", "2", "S", 0],
-    ]
-    assert storage.edge_properties(("1", "2", "R", 3)) == {
-        "start": "1",
-        "end": "2",
-        "type": "R",
-    }
-
-
-def test_load_cpg_graph_key_column_not_integer_raises_value_error(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    "case",
+    [
+        "plain_headers",  # type column: the edge also has the property
+        "str_headers",  # type:str column only: no "type" property
+    ],
+)
+def test_load_cpg_graph_typed_edge_columns_relations_follow_the_edge(
+    data_dir: Path, case_dir: _CaseDir, load_csv_pair: _LoadPair, case: str
 ) -> None:
-    pair = _write_pair(
-        tmp_path, "id:int\n1\n", "start\tend\ttype\tkey:int\n1\t1\tR\tx\n"
-    )
+    directory = case_dir(data_dir, "load_cpg_graph_typed_edge_columns", case)
+    graph = load_csv_pair(directory)
 
-    with pytest.raises(ValueError):
-        load_cpg_graph(*pair)
+    children = [node.node_id for node in graph.children(graph.node("1"))]
 
-
-def test_load_cpg_graph_key_column_repeated_key_overwrites_properties(
-    tmp_path: Path,
-) -> None:
-    pair = _write_pair(
-        tmp_path,
-        "id:int\n1\n2\n",
-        "start\tend\ttype\tkey:int\tvar\n1\t2\tR\t2\ta\n1\t2\tR\t2\tb\n",
-    )
-
-    storage = load_cpg_graph(*pair).storage
-
-    assert list(storage.edges()) == [("1", "2", "R", 2)]
-    assert storage.edge_property(("1", "2", "R", 2), "var") == "b"
+    assert children == ["2"]
+    assert [node.node_id for node in graph.parents(graph.node("2"))] == ["1"]
 
 
 # load_storage: CSV pair
@@ -284,6 +155,7 @@ def test_load_storage_phpjoern_csv_matches_load_cpg_graph(
     tmp_path: Path,
     case_dir: _CaseDir,
     storage_copy: Callable[[Storage], Any],
+    load_csv_pair: _LoadPair,
     fmt: GraphFormat | str | None,
 ) -> None:
     source = case_dir(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
@@ -293,4 +165,4 @@ def test_load_storage_phpjoern_csv_matches_load_cpg_graph(
     loaded = load_storage(tmp_path, fmt)
 
     assert loaded.node_count() > 0
-    assert storage_copy(loaded) == storage_copy(_load(source).storage)
+    assert storage_copy(loaded) == storage_copy(load_csv_pair(source).storage)

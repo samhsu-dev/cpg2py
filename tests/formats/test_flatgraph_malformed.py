@@ -13,6 +13,10 @@ test_flatgraph_read_manifest_value_out_of_range_raises_format_error:
     A negative node count, a deleted position below 0 or past the node
     count, or an edge direction other than 0 and 1 raises FormatError
     naming the file.
+test_flatgraph_read_keeps_the_format_error_of_an_inner_step:
+    A FormatError raised while a manifest list entry or the string
+    pool is read leaves with its own message and cause, not inside
+    another FormatError.
 """
 
 from __future__ import annotations
@@ -72,6 +76,40 @@ def test_flatgraph_read_broken_file_raises_format_error(
         flatgraph.read(path, schema)
 
     assert excinfo.value.path == str(path)
+
+
+@pytest.mark.parametrize(
+    ("change", "message", "cause"),
+    [
+        (
+            lambda m: [e.update(inout=3) for e in m["edges"]],
+            "edge entry direction 3",
+            type(None),
+        ),  # raised inside a manifest list entry
+        (
+            lambda m: m["stringPoolLength"].pop("type"),
+            "stringPoolLength: bad descriptor",
+            KeyError,
+        ),  # raised inside the string pool
+    ],
+)
+def test_flatgraph_read_keeps_the_format_error_of_an_inner_step(
+    tiny_fg: Path,
+    tmp_path: Path,
+    schema: JoernSchema,
+    break_manifest: Callable[..., bytes],
+    change: Any,
+    message: str,
+    cause: type,
+) -> None:
+    path = tmp_path / "cpg.bin"
+    path.write_bytes(break_manifest(tiny_fg.read_bytes(), change))
+
+    with pytest.raises(FormatError) as excinfo:
+        flatgraph.read(path, schema)
+
+    assert excinfo.value.message.startswith(message)
+    assert type(excinfo.value.__cause__) is cause
 
 
 @pytest.mark.parametrize(

@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import logging
-import sys
 
-_logger: logging.Logger | None = None
+_NAME = "cpg2py"
+
+# The only handler the package attaches: it writes nothing, so the
+# caller's logging configuration decides what is shown.
+logging.getLogger(_NAME).addHandler(logging.NullHandler())
 
 
 def get_logger(name: str | None = None) -> logging.Logger:
     """Return the logger "cpg2py" or one of its child loggers.
 
-    The first call sets the logger "cpg2py" to level WARNING and gives
-    it one handler that writes to standard error.
+    The package sets no level and no formatter on it.
 
     Args:
         name: The name of a child logger, or None for the logger
@@ -22,35 +24,13 @@ def get_logger(name: str | None = None) -> logging.Logger:
         The logger "cpg2py" when name is None or empty, else its child
         logger "cpg2py.<name>".
     """
-    global _logger
-
-    if _logger is None:
-        _logger = logging.getLogger("cpg2py")
-        _logger.setLevel(logging.WARNING)
-
-        if not _logger.handlers:
-            handler = logging.StreamHandler(sys.stderr)
-            handler.setLevel(logging.WARNING)
-
-            formatter = logging.Formatter(
-                "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-                datefmt="%Y-%m-%d %H:%M:%S",
-            )
-            handler.setFormatter(formatter)
-            _logger.addHandler(handler)
-
-    if name:
-        return _logger.getChild(name)
-    return _logger
+    return logging.getLogger(f"{_NAME}.{name}" if name else _NAME)
 
 
 def set_log_level(level: int) -> None:
-    """Set the level of the logger "cpg2py" and of its handlers.
+    """Set the level of the logger "cpg2py"; no handler is changed.
 
     Args:
         level: A logging level, such as logging.DEBUG.
     """
-    logger = get_logger()
-    logger.setLevel(level)
-    for handler in logger.handlers:
-        handler.setLevel(level)
+    get_logger().setLevel(level)

@@ -9,11 +9,8 @@ from typing import Callable
 from .._abc import GraphQuerier
 from .._abc.graph import always_true
 from .._exceptions import TopFileNotFoundError
-from .._logger import get_logger
 from .edge import CpgEdge
 from .node import CpgNode
-
-logger = get_logger()
 
 _PARENT_OF = "PARENT_OF"
 _FLOWS_TO = "FLOWS_TO"
@@ -23,7 +20,7 @@ _TOP_FILE_FLAG = "TOPLEVEL_FILE"
 
 
 def _leads_to_top_file(edge: CpgEdge) -> bool:
-    return edge.type in _TOP_FILE_EDGE_TYPES
+    return edge.edge_type in _TOP_FILE_EDGE_TYPES
 
 
 class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
@@ -82,9 +79,11 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
             Top file node
 
         Raises:
+            ValueError: If node is a node querier of another storage
             NodeNotFoundError: If node is not in the storage
             TopFileNotFoundError: If the search reaches no top file node
         """
+        self._check_storage(node, "node")
         visited: set[str] = set()
         stack = [node]
         while stack:
@@ -97,7 +96,6 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
             above = list(self.predecessors(current, _leads_to_top_file))
             # Reversed, so the first predecessor is searched first.
             stack.extend(reversed(above))
-        logger.error("Cannot find top file node from node %s", node.node_id)
         raise TopFileNotFoundError(node.node_id)
 
     def children(
@@ -112,7 +110,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of child nodes
         """
-        return self.successors(node, lambda e: where(e) and e.type == _PARENT_OF)
+        return self.successors(node, lambda e: e.edge_type == _PARENT_OF and where(e))
 
     def parents(
         self, node: CpgNode, where: EdgeCondition = always_true
@@ -126,7 +124,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of parent nodes
         """
-        return self.predecessors(node, lambda e: where(e) and e.type == _PARENT_OF)
+        return self.predecessors(node, lambda e: e.edge_type == _PARENT_OF and where(e))
 
     def flows_to(
         self, node: CpgNode, where: EdgeCondition = always_true
@@ -140,7 +138,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of flow successor nodes
         """
-        return self.successors(node, lambda e: where(e) and e.type == _FLOWS_TO)
+        return self.successors(node, lambda e: e.edge_type == _FLOWS_TO and where(e))
 
     def flows_from(
         self, node: CpgNode, where: EdgeCondition = always_true
@@ -154,4 +152,4 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         Returns:
             Iterable of flow predecessor nodes
         """
-        return self.predecessors(node, lambda e: where(e) and e.type == _FLOWS_TO)
+        return self.predecessors(node, lambda e: e.edge_type == _FLOWS_TO and where(e))

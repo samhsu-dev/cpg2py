@@ -1,5 +1,7 @@
 {
   "nodes": ["1", "2"],
   "edges": [["1", "2", "T", 0]],
-  "warning_mentions": [["1", "2"]]
+  "warnings": [
+    ["edges.csv", "rows that repeat an edge: 1 (first: ('1', '2', 'T', 0))"]
+  ]
 }

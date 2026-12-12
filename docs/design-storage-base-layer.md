@@ -20,7 +20,7 @@ Module layout: `src/cpg2py/_abc/base.py` holds `GraphBase` and `GraphBuilder`.
 - **State** (read-only after creation):
   - `ids: list[str]`, the node identifiers in node index order; `index: dict[str, int]`, the inverse map.
   - `node_keys: list[tuple[str, ...]]`, for each node index the property keys it holds, one shared tuple per distinct key set; `node_cols: dict[str, dict[int, Any]]`, for each property key the values by node index.
-  - outgoing edges by source: `out_off: array('q')` of length node count + 1, and per edge index `out_dst: array('q')` (target node index), `out_typ: array('H')` (index into `types: list[str]`) and `out_key: array('I')` (edge key). The outgoing edges of node `i` are the edge indices `out_off[i]` to `out_off[i+1] - 1`; the source of an edge index is the node whose slice holds it.
+  - outgoing edges by source: `out_off: array('q')` of length node count + 1, and per edge index `out_dst: array('q')` (target node index), `out_typ` (index into `types: list[str]`; an `array('H')`, or an `array('q')` when the graph holds more than 65536 edge types) and `out_key` (edge key; an `array('I')`, or a `list[int]` when an edge key is 2³² or more, so that an edge key has no upper bound). The outgoing edges of node `i` are the edge indices `out_off[i]` to `out_off[i+1] - 1`; the source of an edge index is the node whose slice holds it.
   - incoming edges by target: `in_off: array('q')` and `in_edge: array('q')`, the edge indices whose target is each node, in the order `GraphBuilder.freeze` gives them; one entry per edge, so a supplied incoming order costs the base layer no extra array.
   - `edge_keys: list[tuple[str, ...]]` and `edge_cols: dict[str, dict[int, Any]]`, the edge properties by edge index in the layout of the node properties.
 - **Methods**: none beyond field access; `Storage` reads the fields. Field access is the interface because the base layer is a data holder that only `Storage` and `GraphBuilder` use.
@@ -35,7 +35,7 @@ Module layout: `src/cpg2py/_abc/base.py` holds `GraphBase` and `GraphBuilder`.
   - **Output:** the node index.
 - **`add_edge(src: str, dst: str, etype: str, props: Mapping[str, Any], key: int | None = None) -> None`**
   - **Behavior:** records the edge from `src` to `dst` with edge type `etype`, edge properties `props` and an optional edge key; `freeze` assigns its edge key when `key` is `None`.
-  - **Input:** `src` and `dst`, the source and target node identifiers; `etype`, the edge type; `props`, the edge properties; `key`, the edge key or `None`.
+  - **Input:** `src` and `dst`, the source and target node identifiers; `etype`, the edge type; `props`, the edge properties; `key`, the edge key, a non-negative `int` that the caller has checked, or `None`.
   - **Output:** none.
   - **Errors:** `KeyError` when `src` or `dst` names no added node.
 - **`add_in_edges(dst: str, etype: str, srcs: Iterable[str]) -> None`**
@@ -44,15 +44,15 @@ Module layout: `src/cpg2py/_abc/base.py` holds `GraphBase` and `GraphBuilder`.
   - **Output:** none.
   - **Errors:** `KeyError` when `dst` or a source names no added node.
 - **`freeze() -> GraphBase`**
-  - **Behavior:** orders the edges by source node index with a stable counting sort, so that edges of one source keep their addition order; visits the edges of each source in addition order and gives an edge without a recorded key the smallest edge key that no earlier edge with the same source, target and edge type holds, so that without recorded keys each edge key is the count of those earlier edges; matches each edge that `add_in_edges` named to an edge, one edge type at a time, where the k-th naming of a source, target and edge type takes the k-th such edge in edge index order; builds the incoming arrays with a second stable counting sort by target over the matched edges in call order and source order followed by the other edges in edge index order, so that each node lists first the incoming edges its `add_in_edges` calls named and then its other incoming edges in edge index order; shares one key tuple among nodes, and among edges, with the same property key set.
+  - **Behavior:** orders the edges by source node index with a stable counting sort, so that edges of one source keep their addition order; keeps every recorded edge key; visits the edges of each source in addition order and gives an edge without a recorded key the smallest edge key that no recorded key of an edge with the same source, target and edge type and no earlier edge without a recorded key holds, so that without recorded keys each edge key is the count of the earlier edges with the same source, target and edge type; matches each edge that `add_in_edges` named to an edge, one edge type at a time, where the k-th naming of a source, target and edge type takes the k-th such edge in edge index order; builds the incoming arrays with a second stable counting sort by target over the matched edges in call order and source order followed by the other edges in edge index order, so that each node lists first the incoming edges its `add_in_edges` calls named and then its other incoming edges in edge index order; shares one key tuple among nodes, and among edges, with the same property key set.
   - **Input:** none.
   - **Output:** the `GraphBase`. The builder is not used afterwards.
-  - **Errors:** `ValueError` when a recorded key is held by an earlier edge with the same source, target and edge type, or when `add_in_edges` names more edges from a source of an edge type than the node has.
+  - **Errors:** `ValueError` when two edges with the same source, target and edge type have the same recorded key, or when `add_in_edges` names more edges from a source of an edge type than the node has.
 
 ## Exception / Error Types
 
 - `KeyError` — `GraphBuilder.add_edge` or `add_in_edges` names a node it does not hold.
-- `ValueError` — `GraphBuilder.freeze` meets a recorded edge key held by an earlier edge of the same source, target and edge type, or an `add_in_edges` source with no edge left to name.
+- `ValueError` — `GraphBuilder.freeze` meets two edges of the same source, target and edge type with the same recorded edge key, or an `add_in_edges` source with no edge left to name.
 
 ## Caller Examples
 

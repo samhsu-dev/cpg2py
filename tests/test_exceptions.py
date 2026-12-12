@@ -7,29 +7,39 @@ test_exceptions_cpg_error_derives_from_exception:
 test_exceptions_concrete_error_is_caught_as_cpg_error:
     An except CpgError clause catches the NodeNotFoundError a storage
     raises for an absent node.
-test_exceptions_node_not_found_default_message_names_node:
-    The default message names the node and node_id is set.
-test_exceptions_node_not_found_custom_message_replaces_default:
-    A given message replaces the default one.
-test_exceptions_edge_not_found_default_message_names_edge:
-    The default message names the edge parts, edge key included, and
-    they are set.
+test_exceptions_node_not_found_message_names_node:
+    The message names the node and node_id is set.
+test_exceptions_edge_not_found_message_names_edge:
+    The message names the edge parts, edge key included, and they are
+    set.
 test_exceptions_edge_not_found_takes_edge_identifier_by_position:
     The four components of an edge identifier are the first four
     positional arguments.
-test_exceptions_edge_not_found_custom_message_replaces_default:
-    A given message replaces the default one.
-test_exceptions_top_file_not_found_default_message_names_node:
-    The default message names the node and node_id is set.
-test_exceptions_top_file_not_found_custom_message_replaces_default:
-    A given message replaces the default one.
+test_exceptions_edge_not_found_names_a_key_above_the_digit_limit:
+    A key of more digits than Python writes as decimal text is kept
+    and named by its type in the message.
+test_exceptions_edge_not_found_writes_a_key_as_format_does:
+    A text key stands in the message without quotes and an IntEnum
+    key as its number.
+test_exceptions_top_file_not_found_message_names_node:
+    The message names the node and node_id is set.
+test_exceptions_not_found_error_takes_no_message:
+    A message argument, by position or by keyword, raises TypeError
+    for each of the three not-found errors.
 test_exceptions_format_error_names_path_and_message:
     FormatError keeps the path and message and names both.
+test_exceptions_format_error_is_value_error:
+    FormatError derives from ValueError; the other concrete
+    exceptions do not.
 test_exceptions_schema_error_lists_problems:
     SchemaError keeps the problem list and its message names each one.
 """
 
 from __future__ import annotations
+
+from collections.abc import Callable
+from enum import IntEnum
+from typing import Any
 
 import pytest
 
@@ -63,6 +73,13 @@ def test_exceptions_cpg_error_derives_from_exception() -> None:
     assert issubclass(CpgError, Exception)
 
 
+def test_exceptions_format_error_is_value_error() -> None:
+    others = (NodeNotFoundError, EdgeNotFoundError, TopFileNotFoundError, SchemaError)
+
+    assert issubclass(FormatError, ValueError)
+    assert [issubclass(error, ValueError) for error in others] == [False] * 4
+
+
 def test_exceptions_concrete_error_is_caught_as_cpg_error() -> None:
     caught = None
 
@@ -81,20 +98,11 @@ def test_exceptions_concrete_error_is_caught_as_cpg_error() -> None:
         "",  # empty identifier
     ],
 )
-def test_exceptions_node_not_found_default_message_names_node(
-    node_id: str,
-) -> None:
+def test_exceptions_node_not_found_message_names_node(node_id: str) -> None:
     error = NodeNotFoundError(node_id)
 
     assert str(error) == f"Node with id '{node_id}' not found in graph"
     assert error.node_id == node_id
-
-
-def test_exceptions_node_not_found_custom_message_replaces_default() -> None:
-    error = NodeNotFoundError("node1", "Custom error message")
-
-    assert str(error) == "Custom error message"
-    assert error.node_id == "node1"
 
 
 @pytest.mark.parametrize(
@@ -104,7 +112,7 @@ def test_exceptions_node_not_found_custom_message_replaces_default() -> None:
         2,  # key of a parallel edge
     ],
 )
-def test_exceptions_edge_not_found_default_message_names_edge(key: int) -> None:
+def test_exceptions_edge_not_found_message_names_edge(key: int) -> None:
     error = EdgeNotFoundError("node1", "node2", "TYPE", key=key)
 
     assert str(error) == (
@@ -131,30 +139,61 @@ def test_exceptions_edge_not_found_takes_edge_identifier_by_position() -> None:
     assert "key 2" in str(error)
 
 
-def test_exceptions_edge_not_found_custom_message_replaces_default() -> None:
-    error = EdgeNotFoundError("node1", "node2", "TYPE", message="Custom message")
+def test_exceptions_edge_not_found_names_a_key_above_the_digit_limit() -> None:
+    error = EdgeNotFoundError("node1", "node2", "TYPE", 10**4300)
 
-    assert str(error) == "Custom message"
-    assert (error.source, error.target, error.edge_type, error.key) == (
-        "node1",
-        "node2",
-        "TYPE",
-        0,
+    assert str(error) == (
+        "Edge from 'node1' to 'node2' with type 'TYPE' and key"
+        " <int too long to write> not found in graph"
     )
+    assert error.key == 10**4300
 
 
-def test_exceptions_top_file_not_found_default_message_names_node() -> None:
+class _Slot(IntEnum):
+    FOURTH = 4
+
+
+@pytest.mark.parametrize(
+    ("key", "text"),
+    [
+        pytest.param("x", "key x not", id="text"),
+        pytest.param(_Slot.FOURTH, "key 4 not", id="int-enum"),
+    ],
+)
+def test_exceptions_edge_not_found_writes_a_key_as_format_does(
+    key: Any, text: str
+) -> None:
+    error = EdgeNotFoundError("node1", "node2", "TYPE", key)
+
+    assert text in str(error)
+    assert error.key is key
+
+
+def test_exceptions_top_file_not_found_message_names_node() -> None:
     error = TopFileNotFoundError("node1")
 
     assert str(error) == "Cannot find top file node from node 'node1'"
     assert error.node_id == "node1"
 
 
-def test_exceptions_top_file_not_found_custom_message_replaces_default() -> None:
-    error = TopFileNotFoundError("node1", "Custom message")
+@pytest.mark.parametrize(
+    ("error_type", "arguments"),
+    [
+        (NodeNotFoundError, ("node1",)),  # one identifier
+        (EdgeNotFoundError, ("node1", "node2", "TYPE", 0)),  # four components
+        (TopFileNotFoundError, ("node1",)),  # one identifier
+    ],
+)
+def test_exceptions_not_found_error_takes_no_message(
+    error_type: Callable[..., CpgError], arguments: tuple[Any, ...]
+) -> None:
+    with pytest.raises(TypeError) as by_position:
+        error_type(*arguments, "Custom message")
+    with pytest.raises(TypeError) as by_keyword:
+        error_type(*arguments, message="Custom message")
 
-    assert str(error) == "Custom message"
-    assert error.node_id == "node1"
+    assert "positional argument" in by_position.value.args[0]
+    assert "'message'" in by_keyword.value.args[0]
 
 
 def test_exceptions_format_error_names_path_and_message() -> None:

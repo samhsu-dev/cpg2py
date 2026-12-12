@@ -2,46 +2,22 @@
 
 from __future__ import annotations
 
-import enum
 import json
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Iterator, Mapping
 
 from .._abc.storage import EdgeId, Storage
+from .._decimal import shown
 from .._exceptions import SchemaError
+from ._schema_property import PropertyQuantity as PropertyQuantity
+from ._schema_property import PropertySpec as PropertySpec
+from ._schema_property import PropertyType as PropertyType
+from ._schema_property import value_problem
 from ._schema_reading import Reading, typed
 
 _BUNDLED = "schema-4.0.655.json"
-
-
-class PropertyType(str, enum.Enum):
-    """The value type of a Joern node property."""
-
-    INT = "int"
-    STRING = "string"
-    BOOL = "bool"
-    REF = "ref"
-
-
-class PropertyQuantity(str, enum.Enum):
-    """How many values a Joern node property holds."""
-
-    ONE = "one"
-    OPTION = "option"
-    MULTI = "multi"
-
-
-@dataclass(frozen=True)
-class PropertySpec:
-    """The type and quantity of one property of one node label."""
-
-    type: PropertyType
-    quantity: PropertyQuantity
-
-
 _NO_PROPERTIES: dict[str, PropertySpec] = {}
 
 
@@ -68,6 +44,16 @@ class JoernSchema:
         }
         self.__edges = dict(edges)
         self.__defaults = dict(defaults)
+        # Per node label, the properties every node of it must hold.
+        self.__required = {
+            label: tuple(
+                name
+                for name, spec in props.items()
+                if spec.quantity is PropertyQuantity.ONE
+                and self.__defaults.get(name) is None
+            )
+            for label, props in self.__nodes.items()
+        }
 
     @property
     def version(self) -> str:
@@ -90,8 +76,11 @@ class JoernSchema:
         return _bundled()
 
     @classmethod
-    def from_json(cls, path: Path) -> JoernSchema:
+    def from_json(cls, path: Path | str) -> JoernSchema:
         """Load a schema file written by tools/dump_schema.sc.
+
+        Args:
+            path: The schema file, as a Path or as its text.
 
         Raises:
             SchemaError: If the file is not JSON, a key is missing, a
@@ -161,9 +150,13 @@ class JoernSchema:
         """Check every node and edge of storage against the schema.
 
         Raises:
+            ValueError: If limit is not a positive int, or is a bool;
+                nothing is checked then.
             SchemaError: Whose problems name at most limit problems,
                 each with its node identifier or edge identifier.
         """
+        if type(limit) is not int or limit < 1:
+            raise ValueError(f"limit must be a positive int, not {limit!r}")
         problems: list[str] = []
         for found in self.__problems(storage):
             problems.extend(found)
@@ -185,7 +178,20 @@ class JoernSchema:
         if label is None:
             return [f"node '{nid}': no label property"]
         if not isinstance(label, str) or label not in self.__kinds:
-            return [f"node '{nid}': unknown node label {_shown(label)}"]
+            return [f"node '{nid}': unknown node label {shown(label)}"]
+        problems = self.__held_problems(storage, nid, props)
+        for name in self.__required[label]:
+            if name not in props:
+                problems.append(
+                    f"node '{nid}': property '{name}' of {label} is absent"
+                    " and has no schema default"
+                )
+        return problems
+
+    def __held_problems(
+        self, storage: Storage, nid: str, props: Mapping[str, Any]
+    ) -> list[str]:
+        label = props["label"]
         problems = []
         for name, value in props.items():
             if name == "label":
@@ -196,79 +202,31 @@ class JoernSchema:
                     f"node '{nid}': property '{name}' is not a property of {label}"
                 )
                 continue
-            wrong = _value_problem(storage, spec, value)
+            wrong = value_problem(storage, spec, value)
             if wrong is not None:
                 problems.append(f"node '{nid}': property '{name}' {wrong}")
         return problems
 
     def __edge_problems(self, storage: Storage, eid: EdgeId) -> list[str]:
-        etype, edge = eid[2], _shown(eid)
+        # The text of eid is built only where a problem names it.
+        etype = eid[2]
         if etype not in self.__edges:
-            return [f"edge {edge}: unknown edge type '{etype}'"]
+            return [f"edge {shown(eid)}: unknown edge type '{etype}'"]
         expected = self.__edges[etype]
         allowed = f"'{expected}'" if expected is not None else "none"
         problems = []
         for name, value in storage.edge_properties(eid).items():
             if name != expected:
                 problems.append(
-                    f"edge {edge}: edge property '{name}' is not the edge"
-                    f" property of {etype}, which is {allowed}"
+                    f"edge {shown(eid)}: edge property '{name}' is not the"
+                    f" edge property of {etype}, which is {allowed}"
                 )
             elif not isinstance(value, str):
                 problems.append(
-                    f"edge {edge}: edge property '{name}' must be string,"
-                    f" got {_shown(value)}"
+                    f"edge {shown(eid)}: edge property '{name}' must be"
+                    f" string, got {shown(value)}"
                 )
         return problems
-
-
-_INT_MIN, _INT_MAX = -(2**31), 2**31 - 1
-
-
-def _type_ok(storage: Storage, ptype: PropertyType, value: Any) -> bool:
-    if ptype is PropertyType.INT:
-        return (
-            isinstance(value, int)
-            and not isinstance(value, bool)
-            and _INT_MIN <= value <= _INT_MAX
-        )
-    if ptype is PropertyType.BOOL:
-        return isinstance(value, bool)
-    if ptype is PropertyType.STRING:
-        return isinstance(value, str)
-    return isinstance(value, str) and storage.contains_node(value)
-
-
-def _value_problem(storage: Storage, spec: PropertySpec, value: Any) -> str | None:
-    """Return why value breaks spec, or None."""
-    expected = spec.type.value
-    if spec.type is PropertyType.REF:
-        expected = "node identifier of the storage"
-    elif spec.type is PropertyType.INT:
-        expected = "int of 32 bits"
-    if spec.quantity is PropertyQuantity.MULTI:
-        if not isinstance(value, list):
-            return f"must be a list of {expected}, got {_shown(value)}"
-        for item in value:
-            if not _type_ok(storage, spec.type, item):
-                return f"must hold {expected} values, got {_shown(item)}"
-        return None
-    if not _type_ok(storage, spec.type, value):
-        return f"must be {expected}, got {_shown(value)}"
-    return None
-
-
-def _shown(value: Any) -> str:
-    """The text of value in a problem. Python refuses the decimal text
-    of an int of more digits than sys.get_int_max_str_digits, alone or
-    inside a list; such a value is named by its type, and an edge
-    identifier with such an edge key keeps its other components."""
-    try:
-        return repr(value)
-    except ValueError:
-        if isinstance(value, tuple):
-            return f"({', '.join(_shown(part) for part in value)})"
-        return f"a {type(value).__name__} too long to write"
 
 
 _cache: dict[str, JoernSchema] = {}
