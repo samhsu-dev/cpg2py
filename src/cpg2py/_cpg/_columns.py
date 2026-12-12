@@ -1,4 +1,4 @@
-"""Conversion of phpjoern CSV column texts."""
+"""Conversion of the property texts of a phpjoern CSV pair."""
 
 from __future__ import annotations
 

@@ -21,7 +21,7 @@ class NodeQuerier(abc.ABC):  # noqa: B024
     """
 
     def __init__(self, storage: Storage, node_id: str) -> None:
-        """Initialize node querier and validates node existence.
+        """Initialize the node querier and check that the node exists.
 
         Args:
             storage: Storage that holds the node.

@@ -27,7 +27,8 @@ def _leads_to_top_file(edge: CpgEdge) -> bool:
 
 
 class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
-    """Graph querier over the Object Property Graph (OPG) of ODgen/FAST.
+    """Graph querier over a code property graph (CPG) read from a
+    phpjoern CSV pair.
 
     Every query returns CpgNode and CpgEdge instances.
 

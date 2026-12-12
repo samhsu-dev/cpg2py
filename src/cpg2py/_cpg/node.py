@@ -8,29 +8,29 @@ from ._columns import decimal
 
 
 class CpgNode(NodeQuerier):
-    """Node of a code property graph with accessors for its columns.
+    """Node of a code property graph with accessors for its properties.
 
-    An accessor that names several columns returns the first present
-    one.
-    An integer accessor returns None when the column is absent or
-    str.isdecimal rejects its text.
+    An accessor that names several property keys returns the first of
+    their values that is not None. An integer accessor returns None
+    when every value is None or str.isdecimal rejects the text of the
+    value.
 
     Attributes:
-        code: Column "code".
-        label: Column "labels:label" or "labels".
-        flags: Column "flags:string_array", "flags:string[]" or "flags"
-            split at spaces; empty when absent.
-        line_number: Column "lineno:int" or "lineno" as an integer.
-        child_index: Column "childnum:int" or "childnum" as an integer,
-            the child index of the node.
-        func_id: Column "funcid:int" or "funcid" as an integer.
-        class_name: Column "classname".
-        namespace: Column "namespace".
-        name: Column "name".
-        end_line_number: Column "endlineno:int" or "endlineno" as an
+        code: Property "code".
+        label: Property "labels:label" or "labels".
+        flags: Property "flags:string_array", "flags:string[]" or
+            "flags", split at spaces; empty when every value is None.
+        line_number: Property "lineno:int" or "lineno" as an integer.
+        child_index: Property "childnum:int" or "childnum" as an
+            integer, the child index of the node.
+        func_id: Property "funcid:int" or "funcid" as an integer.
+        class_name: Property "classname".
+        namespace: Property "namespace".
+        name: Property "name".
+        end_line_number: Property "endlineno:int" or "endlineno" as an
             integer.
-        comment: Column "doccomment".
-        type: Column "type".
+        comment: Property "doccomment".
+        type: Property "type".
     """
 
     def __integer(self, *names: str) -> int | None:

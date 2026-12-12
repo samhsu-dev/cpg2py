@@ -1,14 +1,15 @@
-"""Reader of OverflowDB files, the ``cpg.bin`` of Joern 2 and earlier.
+"""Reader of OverflowDB files, the ``cpg.bin`` of Joern before
+version 4.
 
 The file is an H2 MVStore file (``_mvstore``). Its map
-``stringToIntMappings`` gives the index of every node label, edge label
+``stringToIntMappings`` gives the index of every node label, edge type
 and property key; its map ``nodes`` holds, under each OverflowDB node
 identifier, the MessagePack record of the node:
 
-- the node identifier, the label index and a map from property key
-  index to the property value;
+- the node identifier, the node label index and a map from property
+  key index to the property value;
 - the outgoing edges, then the incoming edges: each a group count,
-  then per group the edge label index, the edge count and per edge the
+  then per group the edge type index, the edge count and per edge the
   adjacent node identifier and a map from property key index to the
   edge property value.
 
@@ -129,9 +130,9 @@ def _int(found: Any, nid: Any, what: str) -> int:
 
 
 def _record(key: Any, data: Any, names: _Names, schema: JoernSchema) -> Any:
-    """Decode one node record into (node identifier, label, property
-    values, outgoing edges as (target, edge type, edge properties),
-    incoming edges as (edge type, sources) per edge label group)."""
+    """Decode one node record into (node identifier, node label,
+    property values, outgoing edges as (target, edge type, edge
+    properties), incoming edges as (edge type, sources) per group)."""
     if not isinstance(data, bytes):
         raise DecodeError(f"node {key}: the record is not a byte array")
     unpacker = _msgpack.Unpacker(data)

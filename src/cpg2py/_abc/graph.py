@@ -56,7 +56,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Args:
             storage: Storage instance containing the graph
         """
-        self.__graph: Storage = storage
+        self.__storage: Storage = storage
 
     @property
     def storage(self) -> Storage:
@@ -65,7 +65,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Returns:
             Storage instance
         """
-        return self.__graph
+        return self.__storage
 
     @abc.abstractmethod
     def node(self, node_id: str) -> _GenericNode:
@@ -114,7 +114,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             Nodes matching the condition
         """
-        for node_id in self.__graph.nodes():
+        for node_id in self.__storage.nodes():
             node = self.node(node_id)
             if where(node):
                 yield node
@@ -145,7 +145,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             Edges matching the condition
         """
-        for source, target, edge_type, key in self.__graph.edges():
+        for source, target, edge_type, key in self.__storage.edges():
             edge = self.edge(source, target, edge_type, key)
             if where(edge):
                 yield edge
@@ -164,7 +164,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             The target of each edge the condition accepts
         """
-        for source, target, edge_type, key in self.__graph.out_edges(node.node_id):
+        for source, target, edge_type, key in self.__storage.out_edges(node.node_id):
             if where(self.edge(source, target, edge_type, key)):
                 yield self.node(target)
 
@@ -182,7 +182,7 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
         Yields:
             The source of each edge the condition accepts
         """
-        for source, target, edge_type, key in self.__graph.in_edges(node.node_id):
+        for source, target, edge_type, key in self.__storage.in_edges(node.node_id):
             if where(self.edge(source, target, edge_type, key)):
                 yield self.node(source)
 
