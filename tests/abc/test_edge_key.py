@@ -6,6 +6,9 @@ test_edge_key_accepted_value_gives_its_integer:
     digits and an object with __index__ give their integer.
 test_edge_key_long_decimal_text_gives_its_integer:
     A text of more digits than the digit limit of Python is read.
+test_edge_key_str_subclass_of_decimal_digits_gives_its_integer:
+    An instance of a subclass of str that holds decimal digits, few
+    or more than the digit limit, gives its integer as an int.
 test_edge_key_refused_value_raises_value_error:
     A bool, a negative number, a float that is no integer, any other
     text and any other value raise ValueError.
@@ -98,6 +101,26 @@ def test_edge_key_long_decimal_text_gives_its_integer() -> None:
 
     assert key % 10**6 == 777777
     assert key // 10**4300 == 7
+
+
+class _Text(str):
+    """A subclass of str."""
+
+
+@pytest.mark.parametrize(
+    "digits",
+    [
+        pytest.param("042", id="short"),
+        pytest.param(_MANY_DIGITS, id="above-the-digit-limit"),
+    ],
+)
+def test_edge_key_str_subclass_of_decimal_digits_gives_its_integer(
+    digits: str,
+) -> None:
+    key = edge_key(_Text(digits))
+
+    assert type(key) is int
+    assert key == edge_key(digits)
 
 
 @pytest.mark.parametrize("value", _REFUSED)
