@@ -1,5 +1,5 @@
-"""Tests for writing the JSON file of a storage: save_json, alone and
-followed by load_storage.
+"""Tests of the JSON file writer (cpg2py._json_file), through
+save_json, alone and followed by load_storage.
 
 Test index:
 

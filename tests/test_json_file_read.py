@@ -1,4 +1,5 @@
-"""Tests for reading the JSON file of a storage: load_storage.
+"""Tests of the JSON file reader (cpg2py._json_file), through
+load_storage.
 
 Test index:
 

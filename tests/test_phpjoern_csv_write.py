@@ -1,4 +1,5 @@
-"""Tests of the TSV writer of the graph loaders (cpg2py._loaders).
+"""Tests of the phpjoern CSV writer (cpg2py._phpjoern_csv), through
+save_tsv.
 
 test_save_tsv_round_trip_keeps_graph_as_text:
     load_cpg_graph reads back the nodes, edges and keys; values as text.

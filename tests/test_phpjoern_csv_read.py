@@ -1,4 +1,5 @@
-"""Tests of the phpjoern CSV reader (cpg2py._loaders).
+"""Tests of the phpjoern CSV reader (cpg2py._phpjoern_csv), through
+load_cpg_graph and load_storage.
 
 test_load_cpg_graph_loads_csv_builds_nodes_and_edges:
     Each CSV column becomes a property of its node or edge.
