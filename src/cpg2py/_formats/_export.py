@@ -73,21 +73,27 @@ class NodeTable:
         """Return a GraphBuilder holding every recorded node."""
         builder = GraphBuilder()
         for nid, label, values in self.__nodes:
-            props: dict[str, Any] = {"label": label}
-            for name, held in values.items():
-                spec = self.schema.property(label, name)
-                if spec is not None and spec.type is PropertyType.REF:
-                    held = [str(v) for v in held]
-                if spec is not None:
-                    as_list = spec.quantity is PropertyQuantity.MULTI
-                else:
-                    as_list = name in self.__lists
-                if as_list:
-                    props[name] = held
-                elif held:
-                    props[name] = held[0]
-            builder.add_node(nid, props)
+            builder.add_node(nid, self.__properties(label, values))
         return builder
+
+    def __properties(self, label: str, values: dict[str, list[Any]]) -> dict[str, Any]:
+        """Return the node properties of a node of label: a list for a
+        property that holds several values by its property quantity or
+        in some node of the file, else the one value held."""
+        props: dict[str, Any] = {"label": label}
+        for name, held in values.items():
+            spec = self.schema.property(label, name)
+            if spec is None:
+                as_list = name in self.__lists
+            else:
+                as_list = spec.quantity is PropertyQuantity.MULTI
+                if spec.type is PropertyType.REF:
+                    held = [str(v) for v in held]
+            if as_list:
+                props[name] = held
+            elif held:
+                props[name] = held[0]
+        return props
 
 
 class FileEdges:
