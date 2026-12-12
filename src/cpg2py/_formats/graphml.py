@@ -85,15 +85,23 @@ class _ElementReader:
         props = {edge_property_name(self.schema, etype): v for v in values}
         self.edges.append((src, dst, etype, props))
 
+    def element(self, elem: ET.Element) -> None:
+        """Read one closed element; a node or edge element is cleared
+        once read."""
+        tag = _local(elem.tag)
+        if tag == "key":
+            self.key(elem)
+        elif tag == "node":
+            self.node(elem)
+            elem.clear()
+        elif tag == "edge":
+            self.edge(elem)
+            elem.clear()
+
     def read(self) -> GraphBase:
-        handlers = {"key": self.key, "node": self.node, "edge": self.edge}
         try:
             for _, elem in ET.iterparse(self.path, events=("end",)):
-                handler = handlers.get(_local(elem.tag))
-                if handler is not None:
-                    handler(elem)
-                    if handler != self.key:
-                        elem.clear()
+                self.element(elem)
         except ET.ParseError as error:
             raise self.fail(f"malformed XML: {error}") from error
         file_edges = FileEdges(self.table.builder(), self.path)
