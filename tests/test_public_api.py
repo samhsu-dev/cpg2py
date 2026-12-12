@@ -30,7 +30,7 @@ PUBLIC_NAMES = {
     "JoernSchema",
     "PropertySpec",
     "PropertyType",
-    "Quantity",
+    "PropertyQuantity",
     "CpgError",
     "NodeNotFoundError",
     "EdgeNotFoundError",

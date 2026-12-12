@@ -271,21 +271,22 @@ class Storage:
             self.__props(idx, self.__node_props, base.node_keys, base.node_cols)
         )
 
-    def set_node_property(self, node_id: str, key: str, value: Any) -> None:
-        """Set one node property.
+    def set_node_property(self, node_id: str, name: str, value: Any) -> None:
+        """Set the node property with property key name.
 
         Raises:
             NodeNotFoundError: If the node is absent.
         """
-        self.__writable_node(str(node_id))[str(key)] = value
+        self.__writable_node(str(node_id))[str(name)] = value
 
-    def node_property(self, node_id: str, key: str) -> Any | None:
-        """Return one node property; None if the node lacks the key.
+    def node_property(self, node_id: str, name: str) -> Any | None:
+        """Return the node property with property key name; None if
+        the node lacks it.
 
         Raises:
             NodeNotFoundError: If the node is absent.
         """
-        node_id, key = str(node_id), str(key)
+        node_id, key = str(node_id), str(name)
         props = self.__added_nodes.get(node_id)
         if props is not None:
             return props.get(key)
@@ -326,21 +327,22 @@ class Storage:
             self.__props(idx, self.__edge_props, base.edge_keys, base.edge_cols)
         )
 
-    def set_edge_property(self, edge_id: _EdgeArg, key: str, value: Any) -> None:
-        """Set one edge property.
+    def set_edge_property(self, edge_id: _EdgeArg, name: str, value: Any) -> None:
+        """Set the edge property with property key name.
 
         Raises:
             EdgeNotFoundError: If the edge is absent.
         """
-        self.__writable_edge(_edge_id(edge_id))[str(key)] = value
+        self.__writable_edge(_edge_id(edge_id))[str(name)] = value
 
-    def edge_property(self, edge_id: _EdgeArg, key: str) -> Any | None:
-        """Return one edge property; None if the edge lacks the key.
+    def edge_property(self, edge_id: _EdgeArg, name: str) -> Any | None:
+        """Return the edge property with property key name; None if
+        the edge lacks it.
 
         Raises:
             EdgeNotFoundError: If the edge is absent.
         """
-        edge, key = _edge_id(edge_id), str(key)
+        edge, key = _edge_id(edge_id), str(name)
         props = self.__added_edges.get(edge)
         if props is not None:
             return props.get(key)

@@ -4,8 +4,8 @@ from .._abc import EdgeQuerier
 
 
 def _decimal(*texts: str) -> int | None:
-    """Return the first text of digits as an integer, else None."""
-    return next((int(text) for text in texts if text.isnumeric()), None)
+    """Return the first text of decimal digits as an int, else None."""
+    return next((int(text) for text in texts if text.isdecimal()), None)
 
 
 class CpgEdge(EdgeQuerier):
@@ -17,10 +17,10 @@ class CpgEdge(EdgeQuerier):
     Attributes:
         start: Column "start" or "start:START_ID" as an integer; the
             source node identifier as an integer when that is absent or
-            not a decimal number; None when neither is a decimal number.
+            str.isdecimal rejects it; None when it rejects both.
         end: Column "end" or "end:END_ID" as an integer; the target
-            node identifier as an integer when that is absent or not a
-            decimal number; None when neither is a decimal number.
+            node identifier as an integer when that is absent or
+            str.isdecimal rejects it; None when it rejects both.
         type: Column "type" or "type:TYPE".
         variable: Column "var".
     """

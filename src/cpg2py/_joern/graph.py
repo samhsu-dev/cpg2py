@@ -31,10 +31,10 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
 
     EdgeCondition = Callable[[JoernEdge], bool]
 
-    def __init__(self, target: Storage, schema: JoernSchema | None = None) -> None:
-        """Initialize over target with the Joern schema that save
+    def __init__(self, storage: Storage, *, schema: JoernSchema | None = None) -> None:
+        """Initialize over storage with the Joern schema that save
         checks and writes with; None takes the bundled schema."""
-        super().__init__(target)
+        super().__init__(storage)
         self.__schema = schema or JoernSchema.bundled()
 
     @property
@@ -119,7 +119,7 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
                 nothing is written.
             OSError: If the file cannot be written.
         """
-        return save_flatgraph(self.storage, path, self.schema)
+        return save_flatgraph(self.storage, path, schema=self.schema)
 
 
 def load_joern_graph(
@@ -143,4 +143,4 @@ def load_joern_graph(
         OSError: If the path cannot be read.
     """
     schema = schema or JoernSchema.bundled()
-    return JoernGraph(load_storage(path, format, schema=schema), schema)
+    return JoernGraph(load_storage(path, format, schema=schema), schema=schema)

@@ -30,8 +30,8 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
 
     EdgeCondition = Callable[[CpgEdge], bool]
 
-    def __init__(self, target: Storage) -> None:
-        super().__init__(target)
+    def __init__(self, storage: Storage) -> None:
+        super().__init__(storage)
 
     def node(self, node_id: str) -> CpgNode:
         """Return a node by its identifier.
@@ -77,6 +77,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
             Top file node
 
         Raises:
+            NodeNotFoundError: If node is not in the storage
             TopFileNotFoundError: If the search reaches no top file node
         """
         visited: set[str] = set()

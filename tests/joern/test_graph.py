@@ -34,6 +34,9 @@ test_load_joern_graph_reads_with_schema_and_keeps_it:
     read, and the JoernGraph holds that schema.
 test_joern_graph_without_schema_holds_bundled_schema:
     A JoernGraph created without a schema holds the bundled one.
+test_joern_graph_positional_schema_raises_type_error:
+    The schema is a keyword argument; a second positional argument
+    raises TypeError.
 test_save_checks_with_held_schema:
     save checks the storage against the schema the JoernGraph holds:
     a schema without the label FILE raises SchemaError, writes nothing.
@@ -221,8 +224,14 @@ def test_joern_graph_without_schema_holds_bundled_schema() -> None:
     assert graph.schema.node_labels == JoernSchema.bundled().node_labels
 
 
+def test_joern_graph_positional_schema_raises_type_error() -> None:
+    with pytest.raises(TypeError):
+        JoernGraph(Storage(), JoernSchema.bundled())  # type: ignore[misc]
+
+
 def test_save_checks_with_held_schema(tiny: JoernGraph, tmp_path: Path) -> None:
-    graph = JoernGraph(tiny.storage, _schema_without(node_label=FILE_NODE_LABEL))
+    schema = _schema_without(node_label=FILE_NODE_LABEL)
+    graph = JoernGraph(tiny.storage, schema=schema)
     out = tmp_path / "cpg.bin"
 
     with pytest.raises(SchemaError):

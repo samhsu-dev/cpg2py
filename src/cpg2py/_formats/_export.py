@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 from .._abc.base import GraphBuilder
 from .._exceptions import FormatError
-from .schema import JoernSchema, PropertyType, Quantity
+from .schema import JoernSchema, PropertyQuantity, PropertyType
 
 UNKNOWN_EDGE_PROPERTY = "PROPERTY"
 
@@ -39,7 +39,7 @@ class NodeTable:
             if spec is None:
                 if len(held) > 1:
                     self.__lists.add(name)
-            elif spec.quantity is not Quantity.MULTI and len(held) > 1:
+            elif spec.quantity is not PropertyQuantity.MULTI and len(held) > 1:
                 raise FormatError(
                     self.path, f"node {nid}: {label}.{name} holds {len(held)} values"
                 )
@@ -50,7 +50,7 @@ class NodeTable:
         schema default when the property quantity of the property is
         ONE, else None (model.md, neo4jcsv and OverflowDB rules)."""
         spec = self.schema.property(label, name)
-        if spec is None or spec.quantity is not Quantity.ONE:
+        if spec is None or spec.quantity is not PropertyQuantity.ONE:
             return None
         return self.schema.default(name)
 
@@ -64,7 +64,7 @@ class NodeTable:
                 if spec is not None and spec.type is PropertyType.REF:
                     held = [str(v) for v in held]
                 if spec is not None:
-                    as_list = spec.quantity is Quantity.MULTI
+                    as_list = spec.quantity is PropertyQuantity.MULTI
                 else:
                     as_list = name in self.__lists
                 if as_list:

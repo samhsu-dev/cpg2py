@@ -23,7 +23,7 @@ __all__ = [
     "JoernSchema",
     "PropertySpec",
     "PropertyType",
-    "Quantity",
+    "PropertyQuantity",
     "CpgError",
     "NodeNotFoundError",
     "EdgeNotFoundError",
@@ -42,7 +42,13 @@ from ._exceptions import (
     SchemaError,
     TopFileNotFoundError,
 )
-from ._formats import GraphFormat, JoernSchema, PropertySpec, PropertyType, Quantity
+from ._formats import (
+    GraphFormat,
+    JoernSchema,
+    PropertyQuantity,
+    PropertySpec,
+    PropertyType,
+)
 from ._joern import JoernEdge, JoernGraph, JoernNode, load_joern_graph
 from ._loaders import (
     load_cpg_graph,

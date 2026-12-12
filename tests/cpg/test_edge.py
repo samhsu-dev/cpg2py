@@ -7,8 +7,8 @@ test_cpg_edge_end_point_prefers_first_listed_column:
 test_cpg_edge_end_point_without_number_falls_back_to_node_id:
     A missing or non-digit column gives the endpoint node id.
 test_cpg_edge_end_point_non_numeric_node_id_returns_none:
-    Without a column of digits and with a node id that is not all
-    digits, start and end are None.
+    When str.isdecimal rejects both the column and the node id, a
+    superscript digit included, start and end are None.
 test_cpg_edge_type_reads_first_present_column:
     type reads "type", else "type:TYPE", else None.
 test_cpg_edge_variable_returns_column_value:
@@ -74,9 +74,11 @@ def test_cpg_edge_end_point_prefers_first_listed_column(
         ("start", None, 1),  # column absent
         ("start", "abc", 1),  # letters
         ("start", "-3", 1),  # sign is not a digit
+        ("start", "²", 1),  # superscript two: a digit int() rejects
         ("end", None, 2),  # column absent
         ("end", "abc", 2),  # letters
         ("end", "-3", 2),  # sign is not a digit
+        ("end", "²", 2),  # superscript two: a digit int() rejects
     ],
 )
 def test_cpg_edge_end_point_without_number_falls_back_to_node_id(
@@ -94,6 +96,8 @@ def test_cpg_edge_end_point_without_number_falls_back_to_node_id(
         ("end", ("1", "b")),  # target id is letters
         ("start", ("-1", "2")),  # sign is not a digit
         ("end", ("1", "")),  # empty target id
+        ("start", ("²", "2")),  # superscript two: a digit int() rejects
+        ("end", ("1", "²")),  # superscript two: a digit int() rejects
     ],
 )
 def test_cpg_edge_end_point_non_numeric_node_id_returns_none(

@@ -8,8 +8,8 @@ class CpgNode(NodeQuerier):
 
     An accessor that names several columns returns the first present
     one.
-    An integer accessor returns None when the column is absent or not a
-    decimal number.
+    An integer accessor returns None when the column is absent or
+    str.isdecimal rejects its text.
 
     Attributes:
         code: Column "code".
@@ -45,17 +45,17 @@ class CpgNode(NodeQuerier):
     @property
     def line_number(self) -> int | None:
         line_str = str(self.first_property("lineno:int", "lineno"))
-        return int(line_str) if line_str.isnumeric() else None
+        return int(line_str) if line_str.isdecimal() else None
 
     @property
     def child_index(self) -> int | None:
         index_str = str(self.first_property("childnum:int", "childnum"))
-        return int(index_str) if index_str.isnumeric() else None
+        return int(index_str) if index_str.isdecimal() else None
 
     @property
     def func_id(self) -> int | None:
         fid_str = str(self.first_property("funcid:int", "funcid"))
-        return int(fid_str) if fid_str.isnumeric() else None
+        return int(fid_str) if fid_str.isdecimal() else None
 
     @property
     def class_name(self) -> str | None:
@@ -72,7 +72,7 @@ class CpgNode(NodeQuerier):
     @property
     def end_line_number(self) -> int | None:
         end_str = str(self.first_property("endlineno:int", "endlineno"))
-        return int(end_str) if end_str.isnumeric() else None
+        return int(end_str) if end_str.isdecimal() else None
 
     @property
     def comment(self) -> str | None:

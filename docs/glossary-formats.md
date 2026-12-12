@@ -73,7 +73,7 @@ Routing file: [glossary.md](glossary.md).
 ### Property quantity
 - **Definition:** The number of values that one Joern version allows a node to hold for one property.
 - **Example:** property `OVERLAYS` of node label `META_DATA` in Joern 4.0.655 → `MULTI`.
-- **Source:** `src/cpg2py/_formats/schema.py` `Quantity`
+- **Source:** `src/cpg2py/_formats/schema.py` `PropertyQuantity`
 
 | Member | Definition | Reference | Literature | Tools |
 |--------|------------|-----------|------------|-------|

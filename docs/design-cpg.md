@@ -23,9 +23,9 @@ The [graph querier](glossary-graph.md#graph-querier) for a [code property graph 
 
 Methods:
 
-- **`__init__(target: Storage) -> None`**
+- **`__init__(storage: Storage) -> None`**
   - **Behavior:** wraps the storage.
-  - **Input:** `target`, the storage.
+  - **Input:** `storage`, the storage.
   - **Output:** none.
 - **`node(node_id: str) -> CpgNode`**
   - **Behavior:** creates the `CpgNode`.
@@ -57,7 +57,7 @@ Methods:
   - **Behavior:** finds the [top file node](glossary-graph.md#top-file-node) of `node` by a depth-first search that reads the storage at each call and keeps no result between calls, so a call after a storage change gives the result of the changed storage. A node is the result when its `type` is `File` or its `flags` contain `TOPLEVEL_FILE`; otherwise the search continues with its predecessors over edges with `CpgEdge.type` in `PARENT_OF`, `ENTRY`, `EXIT`, in incidence order, and returns the first result. It visits each node once, so it ends on a cycle. It logs the failure at level `ERROR`.
   - **Input:** `node`, the node to start from.
   - **Output:** the top file node.
-  - **Errors:** `TopFileNotFoundError` when the search reaches no top file node.
+  - **Errors:** `NodeNotFoundError` when `node` is not in the storage; `TopFileNotFoundError` when the search reaches no top file node.
 
 ### CpgNode
 
@@ -69,7 +69,7 @@ Methods:
 | `code -> str \| None` | `code` | value |
 | `label -> str \| None` | `labels:label`, `labels` | value |
 | `flags -> list[str]` | `flags:string_array`, `flags:string[]`, `flags` | value split on single spaces; `[]` when absent, `['']` for an empty cell |
-| `line_number -> int \| None` | `lineno:int`, `lineno` | `int` when the text is all digits, else `None` |
+| `line_number -> int \| None` | `lineno:int`, `lineno` | `int` when `str.isdecimal` accepts the text, so that `"12"` gives `12` and `"²"`, `"-1"` and `""` give `None` |
 | `child_index -> int \| None` | `childnum:int`, `childnum` | the [child index](glossary-graph.md#child-index), same conversion |
 | `func_id -> int \| None` | `funcid:int`, `funcid` | same conversion |
 | `class_name -> str \| None` | `classname` | value |
@@ -86,7 +86,7 @@ Methods:
 
 | Accessor | Behavior (keys tried) | Output |
 |----------|-----------------------|--------|
-| `start -> int \| None` | `start`, `start:START_ID` | `int` when the text is all digits; else `source_id` as an `int` when that is all digits; else `None` |
+| `start -> int \| None` | `start`, `start:START_ID` | `int` when `str.isdecimal` accepts the text; else `source_id` as an `int` when `str.isdecimal` accepts that; else `None` |
 | `end -> int \| None` | `end`, `end:END_ID` | same, with `target_id` |
 | `type -> str \| None` | `type`, `type:TYPE` | value |
 | `variable -> str \| None` | `var` | value |
@@ -98,9 +98,9 @@ Methods:
   - **Input:** `nodes`, the node file; `edges`, the edge file.
   - **Output:** the `CpgGraph` over the new storage.
   - **Errors:** `OSError` when a file cannot be read; `ValueError` for a `key:int` cell that is not an integer.
-- **`save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> None`** (`cpg2py`) — Responsibility: writes a storage as a [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) that `load_cpg_graph` reads back.
+- **`save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None`** (`cpg2py`) — Responsibility: writes a storage as a [phpjoern CSV pair](glossary-formats.md#phpjoern-csv-pair) that `load_cpg_graph` reads back.
   - **Behavior:** first checks every node and edge and collects the header of each file, then writes the node file and the edge file under [model.md](model.md) Cross-Structure Contracts "Storage → phpjoern CSV pair", with the nodes in `Storage.nodes` order and the edges in `Storage.edges` order. A cell holds a `str` value as is, the `str()` text of an `int`, `float` or `bool` value, the `json.dumps` text of any other value, and nothing for `None`. Each pass reads every node and edge once.
-  - **Input:** `storage`, the graph, which `save_tsv` leaves unchanged; `node_csv`, the node file; `edge_csv`, the edge file. Existing files are replaced.
+  - **Input:** `storage`, the graph, which `save_tsv` leaves unchanged; `nodes`, the node file; `edges`, the edge file. Existing files are replaced.
   - **Output:** none.
   - **Errors:** `ValueError` for an identifier property that differs from its identifier and `TypeError` for a value that is not JSON-serializable, both before a file is opened; `OSError` when a file cannot be written.
 - **`get_logger(name: str | None = None) -> logging.Logger`** (`cpg2py._logger`) — Responsibility: gives the package logger.

@@ -80,16 +80,16 @@ All names are imported from `cpg2py`.
 |------|-------------------|
 | `load_joern_graph` | `load_joern_graph(path: Path \| str, format: GraphFormat \| str \| None = None, *, schema: JoernSchema \| None = None) -> JoernGraph` — loads any Joern graph file format |
 | `load_storage` | `load_storage(path: Path \| str, format: GraphFormat \| str \| None = None, *, schema: JoernSchema \| None = None) -> Storage` — reads any graph file format, detected when `format` is `None` |
-| `save_flatgraph` | `save_flatgraph(storage: Storage, path: Path \| str, schema: JoernSchema \| None = None) -> dict[str, str]` — writes a flatgraph file that Joern 4 loads; returns the changed node identifiers |
-| `JoernGraph` | `JoernGraph(target: Storage, schema: JoernSchema \| None = None)` — `schema`, `nodes_by_label`, `calls`, `methods`, `callees`, `callers`, `add_call_edge`, `save`, and the queries of `GraphQuerier` |
+| `save_flatgraph` | `save_flatgraph(storage: Storage, path: Path \| str, *, schema: JoernSchema \| None = None) -> dict[str, str]` — writes a flatgraph file that Joern 4 loads; returns the changed node identifiers |
+| `JoernGraph` | `JoernGraph(storage: Storage, *, schema: JoernSchema \| None = None)` — `schema`, `nodes_by_label`, `calls`, `methods`, `callees`, `callers`, `add_call_edge`, `save`, and the queries of `GraphQuerier` |
 | `JoernNode` | node view — `label`, `name`, `full_name`, `method_full_name`, `signature`, `code`, `filename`, `line_number` |
 | `JoernEdge` | edge view — `variable`, `edge_id`, `source_id`, `target_id`, `edge_type`, `edge_key` |
 | `GraphFormat`, `JoernSchema` | graph file format enum; the Joern schema, `JoernSchema.bundled()` for Joern 4.0.655 |
-| `PropertySpec`, `PropertyType`, `Quantity` | the type and quantity `JoernSchema.property` gives for one property of a node label |
+| `PropertySpec`, `PropertyType`, `PropertyQuantity` | the property type and property quantity `JoernSchema.property` gives for one property of a node label |
 | `load_cpg_graph` | `load_cpg_graph(nodes: Path \| str, edges: Path \| str) -> CpgGraph` — loads a phpjoern CSV pair |
-| `save_tsv` | `save_tsv(storage: Storage, node_csv: Path \| str, edge_csv: Path \| str) -> None` — writes a phpjoern CSV pair |
+| `save_tsv` | `save_tsv(storage: Storage, nodes: Path \| str, edges: Path \| str) -> None` — writes a phpjoern CSV pair |
 | `save_json` | `save_json(storage: Storage, path: Path \| str) -> None` — writes a JSON file that `load_storage` reads back |
-| `CpgGraph` | `CpgGraph(target: Storage)` — `node`, `edge`, `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `children`, `parents`, `flows_to`, `flows_from`, `descendants`, `ancestors`, `top_file_node` |
+| `CpgGraph` | `CpgGraph(storage: Storage)` — `node`, `edge`, `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `children`, `parents`, `flows_to`, `flows_from`, `descendants`, `ancestors`, `top_file_node` |
 | `CpgNode` | node view — `node_id`, `code`, `label`, `flags`, `line_number`, `child_index`, `func_id`, `class_name`, `namespace`, `name`, `end_line_number`, `comment`, `type` |
 | `CpgEdge` | edge view — `edge_id`, `start`, `end`, `type`, `variable`, `source_id`, `target_id`, `edge_type`, `edge_key` |
 | `Storage` | `Storage()` — in-memory directed multigraph with node and edge properties |

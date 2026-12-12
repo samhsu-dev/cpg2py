@@ -9,7 +9,8 @@ test_cpg_node_accessor_absent_column_returns_none:
 test_cpg_node_int_accessor_converts_decimal_text:
     An integer accessor converts a text of digits to int.
 test_cpg_node_int_accessor_non_decimal_text_returns_none:
-    Text that is not all digits gives None.
+    Text that str.isdecimal rejects gives None, a superscript digit
+    included.
 test_cpg_node_flags_splits_value_at_spaces:
     flags splits the column value at single spaces.
 test_cpg_node_flags_absent_column_returns_empty_list:
@@ -139,6 +140,7 @@ def test_cpg_node_int_accessor_converts_decimal_text(
         "",  # empty cell
         "-1",  # sign is not a digit
         "1.5",  # decimal point is not a digit
+        "²",  # superscript two: a digit that int() rejects
     ],
 )
 def test_cpg_node_int_accessor_non_decimal_text_returns_none(

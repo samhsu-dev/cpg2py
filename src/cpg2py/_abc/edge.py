@@ -109,25 +109,25 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
         values = (self.get_property(name) for name in names)
         return next((value for value in values if value is not None), None)
 
-    def set_property(self, key: str, value: Any) -> None:
+    def set_property(self, name: str, value: Any) -> None:
         """Set single edge property value.
 
         Args:
-            key: Property key.
+            name: Property key.
             value: Property value.
 
         Raises:
             EdgeNotFoundError: If the edge was removed.
         """
-        self.__storage.set_edge_property(self.__edge_id, key, value)
+        self.__storage.set_edge_property(self.__edge_id, name, value)
 
-    def set_properties(self, props: dict[str, Any]) -> None:
+    def set_properties(self, properties: dict[str, Any]) -> None:
         """Update multiple edge properties at once.
 
         Args:
-            props: Dictionary of property key-value pairs.
+            properties: Dictionary of property key-value pairs.
 
         Raises:
             EdgeNotFoundError: If the edge was removed.
         """
-        self.__storage.set_edge_properties(self.__edge_id, props)
+        self.__storage.set_edge_properties(self.__edge_id, properties)

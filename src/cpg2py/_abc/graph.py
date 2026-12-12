@@ -47,13 +47,13 @@ class GraphQuerier(abc.ABC, Generic[_GenericNode, _GenericEdge]):
     NodeCondition = _NodeCondition
     EdgeCondition = _EdgeCondition
 
-    def __init__(self, target: Storage) -> None:
+    def __init__(self, storage: Storage) -> None:
         """Initialize a graph querier.
 
         Args:
-            target: Storage instance containing the graph
+            storage: Storage instance containing the graph
         """
-        self.__graph: Storage = target
+        self.__graph: Storage = storage
 
     @property
     def storage(self) -> Storage:

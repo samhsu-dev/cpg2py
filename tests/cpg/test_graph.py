@@ -54,6 +54,8 @@ test_cpg_graph_top_file_node_without_file_raises_and_logs_error:
 test_cpg_graph_top_file_node_cycle_without_file_raises:
     A cycle of PARENT_OF edges with no file ends in
     TopFileNotFoundError.
+test_cpg_graph_top_file_node_removed_node_raises_node_not_found:
+    A start node removed from the storage raises NodeNotFoundError.
 test_cpg_graph_top_file_node_follows_storage_change:
     A call after a storage change gives the result of the changed
     storage.
@@ -432,6 +434,20 @@ def test_cpg_graph_top_file_node_cycle_without_file_raises(
         graph.top_file_node(graph.node("a"))
 
     assert excinfo.value.node_id == "a"
+
+
+def test_cpg_graph_top_file_node_removed_node_raises_node_not_found(
+    graph: CpgGraph, storage: Storage, add_edge: AddEdge
+) -> None:
+    add_edge("file", "leaf", "PARENT_OF")
+    storage.set_node_properties("file", {"type": "File"})
+    leaf = graph.node("leaf")
+    storage.remove_node("leaf")
+
+    with pytest.raises(NodeNotFoundError) as excinfo:
+        graph.top_file_node(leaf)
+
+    assert excinfo.value.node_id == "leaf"
 
 
 def test_cpg_graph_top_file_node_follows_storage_change(

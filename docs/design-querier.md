@@ -24,9 +24,9 @@ The generic [graph querier](glossary-graph.md#graph-querier), [node querier](glo
 
 Methods:
 
-- **`__init__(target: Storage) -> None`**
+- **`__init__(storage: Storage) -> None`**
   - **Behavior:** stores the storage.
-  - **Input:** `target`, the storage.
+  - **Input:** `storage`, the storage.
   - **Output:** none.
 - **`storage -> Storage`** (property)
   - **Behavior:** returns the storage.
@@ -105,14 +105,14 @@ Methods:
   - **Input:** `names`, the property keys to try.
   - **Output:** the first value that is not `None`; `None` when no name gives one or no name is given.
   - **Errors:** `NodeNotFoundError` once the node is removed, when at least one name is given.
-- **`set_property(key: str, value: Any) -> None`**
+- **`set_property(name: str, value: Any) -> None`**
   - **Behavior:** sets one property.
-  - **Input:** `key`, the property key; `value`, the property value.
+  - **Input:** `name`, the property key; `value`, the property value.
   - **Output:** none.
   - **Errors:** `NodeNotFoundError` once the node is removed.
-- **`set_properties(props: dict[str, Any]) -> None`**
-  - **Behavior:** merges `props` into the properties.
-  - **Input:** `props`, the properties to merge.
+- **`set_properties(properties: dict[str, Any]) -> None`**
+  - **Behavior:** merges `properties` into the properties of the node.
+  - **Input:** `properties`, the properties to merge.
   - **Output:** none.
   - **Errors:** `NodeNotFoundError` once the node is removed.
 

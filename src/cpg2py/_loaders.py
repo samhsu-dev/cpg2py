@@ -243,7 +243,7 @@ def _write_rows(path: Path | str, header: list[str], rows: Iterable[list[str]]) 
         out.writerows(rows)
 
 
-def save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> None:
+def save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None:
     """Write a storage as the tab-separated node and edge files.
 
     load_cpg_graph reads the two files back with the same nodes, edges
@@ -251,8 +251,8 @@ def save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> No
 
     Args:
         storage: Graph to write; left unchanged.
-        node_csv: Node file, replaced if present.
-        edge_csv: Edge file, replaced if present.
+        nodes: Node file, replaced if present.
+        edges: Edge file, replaced if present.
 
     Raises:
         ValueError: If an identifier property differs from its part.
@@ -281,7 +281,7 @@ def save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> No
 
     node_rest = list(node_cols)
     _write_rows(
-        node_csv,
+        nodes,
         [_NODE_ID_COLUMN, *node_rest],
         (
             [nid, *(_cell(props.get(k)) for k in node_rest)]
@@ -292,7 +292,7 @@ def save_tsv(storage: Storage, node_csv: Path | str, edge_csv: Path | str) -> No
     edge_rest = list(edge_cols)
     id_count = 4 if keyed else 3
     _write_rows(
-        edge_csv,
+        edges,
         [*_EDGE_ID_COLUMNS, *((_KEY_COLUMN,) if keyed else ()), *edge_rest],
         (
             [
@@ -345,7 +345,7 @@ def load_storage(
 
 
 def save_flatgraph(
-    storage: Storage, path: Path | str, schema: JoernSchema | None = None
+    storage: Storage, path: Path | str, *, schema: JoernSchema | None = None
 ) -> dict[str, str]:
     """Write a storage to a flatgraph file that Joern 4 loads.
 

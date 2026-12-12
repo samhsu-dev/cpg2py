@@ -12,7 +12,7 @@ Rules the [storage](glossary-graph.md#storage) obeys: [model.md](model.md). `Gra
 
 Module layout: `src/cpg2py/_abc/storage.py` holds `Storage` and `EdgeId`.
 
-The type alias `EdgeId = tuple[str, str, str, int]` names an [edge identifier](glossary-graph.md#edge-identifier) ([source](glossary-graph.md#source), [target](glossary-graph.md#target), [edge type](glossary-graph.md#edge-type), [edge key](glossary-graph.md#edge-key)). Every `Storage` method with a parameter `edge_id` also accepts the 3-tuple `(source, target, edge type)`, which names edge key `0`; every method that returns edge identifiers returns 4-tuples.
+The type alias `EdgeId = tuple[str, str, str, int]` names an [edge identifier](glossary-graph.md#edge-identifier) ([source](glossary-graph.md#source), [target](glossary-graph.md#target), [edge type](glossary-graph.md#edge-type), [edge key](glossary-graph.md#edge-key)). Every `Storage` method with a parameter `edge_id` also accepts the 3-tuple `(source, target, edge type)`, which names edge key `0`; every method that returns edge identifiers returns 4-tuples. `add_edge` takes the source, target, edge type and edge key as separate arguments, because the edge key may be left for the storage to choose; every other method takes the edge identifier that `add_edge` returned. A parameter `name` of a property method is the property key; `key` names only the edge key.
 
 ## Class / Type Specifications
 
@@ -100,14 +100,14 @@ Property methods:
   - **Input:** `node_id`, the node identifier.
   - **Output:** the dictionary.
   - **Errors:** `NodeNotFoundError` when the node is absent.
-- **`set_node_property(node_id: str, key: str, value: Any) -> None`**
+- **`set_node_property(node_id: str, name: str, value: Any) -> None`**
   - **Behavior:** sets one property, as `set_node_properties` does for one key.
-  - **Input:** `node_id`, the node identifier; `key`, the property key; `value`, the property value.
+  - **Input:** `node_id`, the node identifier; `name`, the property key; `value`, the property value.
   - **Output:** none.
   - **Errors:** `NodeNotFoundError` when the node is absent.
-- **`node_property(node_id: str, key: str) -> Any | None`**
+- **`node_property(node_id: str, name: str) -> Any | None`**
   - **Behavior:** reads one property without building the dictionary.
-  - **Input:** `node_id`, the node identifier; `key`, the property key.
+  - **Input:** `node_id`, the node identifier; `name`, the property key.
   - **Output:** the value, or `None` when the node lacks the key.
   - **Errors:** `NodeNotFoundError` when the node is absent.
 - **`set_edge_properties`, `edge_properties`, `set_edge_property`, `edge_property`**

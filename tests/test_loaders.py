@@ -2,7 +2,7 @@
 
 test_load_cpg_graph_loads_csv_builds_nodes_and_edges:
     Each CSV column becomes a property of its node or edge.
-test_load_cpg_graph_loads_csv_returns_load_cpg_graph:
+test_load_cpg_graph_loads_csv_returns_cpg_graph:
     The result is a CpgGraph over a new storage.
 test_load_cpg_graph_skips_rows_without_id_node_is_not_added:
     A node row without an identifier adds no node.
@@ -47,21 +47,24 @@ test_load_storage_json_reads_graph:
     a new Storage with its nodes, edges and properties.
 test_load_storage_json_missing_file_raises_os_error:
     An absent JSON file raises OSError.
-test_load_storage_phpjoern_csv_reads_pair_as_load_cpg_graph:
+test_load_storage_phpjoern_csv_matches_load_cpg_graph:
     A folder with nodes.csv and rels.csv, detected or named
     "phpjoern-csv", loads as load_cpg_graph loads the pair.
 test_load_storage_passes_schema_to_reader:
     The schema argument, not the bundled schema, names the edge
     property of the reader.
 test_load_storage_unknown_format_name_raises_value_error:
-    A format name no GraphFormat has, the retired "csv" included,
-    raises ValueError.
+    A format name no GraphFormat has, "csv" included, raises
+    ValueError.
 test_load_storage_undetectable_raises_format_error:
     A file that matches no format raises FormatError.
 test_save_flatgraph_round_trip_keeps_storage:
     save_flatgraph of a read flatgraph, with the bundled or a given
     schema, writes a file that reads back with the same nodes, edges
     and properties, and returns an empty map.
+test_save_flatgraph_positional_schema_raises_type_error:
+    The schema is a keyword argument; a third positional argument
+    raises TypeError and writes no file.
 test_save_flatgraph_new_node_returns_changed_identifier:
     A node added under an identifier of no position appears in the
     returned map.
@@ -140,7 +143,7 @@ def test_load_cpg_graph_loads_csv_builds_nodes_and_edges(
     assert graph_snapshot(graph.storage) == _expected(directory)
 
 
-def test_load_cpg_graph_loads_csv_returns_load_cpg_graph(data_dir: Path) -> None:
+def test_load_cpg_graph_loads_csv_returns_cpg_graph(data_dir: Path) -> None:
     directory = _case(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
 
     graph = _load(directory)
@@ -391,7 +394,7 @@ def test_save_tsv_key_property_writes_key_column(tmp_path: Path) -> None:
     edge_header = (tmp_path / "e.csv").read_text(encoding="utf-8").split("\n")[0]
     assert edge_header == "start\tend\ttype\tkey:int\tvar"
     assert list(back.edges()) == list(storage.edges())
-    assert "key:int" not in (back.edge_properties(("2", "3", "FLOWS_TO")) or {})
+    assert "key:int" not in back.edge_properties(("2", "3", "FLOWS_TO"))
 
 
 def test_save_tsv_empty_storage_writes_header_rows(tmp_path: Path) -> None:
@@ -501,7 +504,7 @@ def test_load_storage_json_missing_file_raises_os_error(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("fmt", [None, "phpjoern-csv", GraphFormat.PHPJOERN_CSV])
-def test_load_storage_phpjoern_csv_reads_pair_as_load_cpg_graph(
+def test_load_storage_phpjoern_csv_matches_load_cpg_graph(
     data_dir: Path, tmp_path: Path, fmt: GraphFormat | str | None
 ) -> None:
     source = _case(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
@@ -531,15 +534,15 @@ def test_load_storage_passes_schema_to_reader(data_dir: Path) -> None:
     default = load_storage(_tiny_fg(data_dir))
     given = load_storage(_tiny_fg(data_dir), schema=without_reaching_def)
 
-    assert list(default.edge_properties(eid) or {}) == ["VARIABLE"]
-    assert list(given.edge_properties(eid) or {}) == ["PROPERTY"]
+    assert list(default.edge_properties(eid)) == ["VARIABLE"]
+    assert list(given.edge_properties(eid)) == ["PROPERTY"]
 
 
 @pytest.mark.parametrize(
     "name",
     [
         "no-such-format",  # never a format name
-        "csv",  # the retired value of PHPJOERN_CSV
+        "csv",  # names neither PHPJOERN_CSV nor NEO4J_CSV
     ],
 )
 def test_load_storage_unknown_format_name_raises_value_error(
@@ -567,10 +570,22 @@ def test_save_flatgraph_round_trip_keeps_storage(
     loaded = load_storage(_tiny_fg(data_dir))
     out = tmp_path / "cpg.bin"
 
-    changed = save_flatgraph(loaded, str(out), schema)
+    changed = save_flatgraph(loaded, str(out), schema=schema)
 
     assert changed == {}
     assert _snapshot(load_storage(out)) == _snapshot(loaded)
+
+
+def test_save_flatgraph_positional_schema_raises_type_error(
+    data_dir: Path, tmp_path: Path
+) -> None:
+    loaded = load_storage(_tiny_fg(data_dir))
+    out = tmp_path / "cpg.bin"
+
+    with pytest.raises(TypeError):
+        save_flatgraph(loaded, out, JoernSchema.bundled())  # type: ignore[misc]
+
+    assert not out.exists()
 
 
 def test_save_flatgraph_new_node_returns_changed_identifier(

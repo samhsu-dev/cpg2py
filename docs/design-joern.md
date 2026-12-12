@@ -17,7 +17,7 @@ Module layout: `src/cpg2py/_joern/` holds `graph.py`, `node.py` and `edge.py`.
 ### JoernGraph
 
 - **Responsibility**: queries a Joern CPG by [node label](glossary-graph.md#node-label), follows its `CALL` edges and adds `CALL` edges.
-- **Construction**: `JoernGraph(target: Storage, schema: JoernSchema | None = None)`; without `schema` the graph querier holds `JoernSchema.bundled()`.
+- **Construction**: `JoernGraph(storage: Storage, *, schema: JoernSchema | None = None)`, with `schema` passed by keyword; without `schema` the graph querier holds `JoernSchema.bundled()`.
 - **State**: the storage; the [Joern schema](glossary-formats.md#joern-schema) it was created with, read through the property `schema`.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 
@@ -43,7 +43,7 @@ Methods:
   - **Output:** the `CALL` edge between them.
   - **Errors:** `ValueError` when `call` is not labelled `CALL` or `method` is not labelled `METHOD`.
 - **`save(path: Path | str) -> dict[str, str]`**
-  - **Behavior:** `save_flatgraph(self.storage, path, self.schema)`: the file is checked and written with the schema the graph querier holds.
+  - **Behavior:** `save_flatgraph(self.storage, path, schema=self.schema)`: the file is checked and written with the schema the graph querier holds.
   - **Output:** the map of changed node identifiers.
   - **Errors:** what `save_flatgraph` raises.
 
@@ -74,7 +74,7 @@ Methods:
 ## Function Specifications
 
 - **`load_joern_graph(path: Path | str, format: GraphFormat | str | None = None, *, schema: JoernSchema | None = None) -> JoernGraph`** (`cpg2py`) — Responsibility: loads a Joern graph file into a `JoernGraph`.
-  - **Behavior:** takes `schema` or `JoernSchema.bundled()`, reads the file with `load_storage(path, format, schema=schema)` and returns `JoernGraph(storage, schema)`, so that `JoernGraph.save` writes with the schema the file was read with.
+  - **Behavior:** takes `schema` or `JoernSchema.bundled()`, reads the file with `load_storage(path, format, schema=schema)` and returns `JoernGraph(storage, schema=schema)`, so that `JoernGraph.save` writes with the schema the file was read with.
   - **Input:** `path`, the graph file or folder; `format`, a `GraphFormat` or its value, or `None` to detect it; `schema`, the Joern schema.
   - **Output:** the graph querier.
   - **Errors:** what `load_storage` raises.

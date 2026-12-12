@@ -39,7 +39,12 @@ import pytest
 from cpg2py._abc import Storage
 from cpg2py._exceptions import SchemaError
 from cpg2py._formats import flatgraph
-from cpg2py._formats.schema import JoernSchema, PropertySpec, PropertyType, Quantity
+from cpg2py._formats.schema import (
+    JoernSchema,
+    PropertyQuantity,
+    PropertySpec,
+    PropertyType,
+)
 
 _SMALL: dict[str, Any] = {
     "version": "test",
@@ -77,12 +82,24 @@ def test_schema_bundled_is_joern_4_0_655(schema: JoernSchema) -> None:
 @pytest.mark.parametrize(
     ("label", "name", "expected"),
     [
-        ("CALL", "NAME", PropertySpec(PropertyType.STRING, Quantity.ONE)),
-        ("CALL", "LINE_NUMBER", PropertySpec(PropertyType.INT, Quantity.OPTION)),
-        ("METHOD", "IS_EXTERNAL", PropertySpec(PropertyType.BOOL, Quantity.ONE)),
-        ("META_DATA", "OVERLAYS", PropertySpec(PropertyType.STRING, Quantity.MULTI)),
-        ("TAG_NODE_PAIR", "node", PropertySpec(PropertyType.REF, Quantity.ONE)),
-        ("FINDING", "evidence", PropertySpec(PropertyType.REF, Quantity.MULTI)),
+        ("CALL", "NAME", PropertySpec(PropertyType.STRING, PropertyQuantity.ONE)),
+        (
+            "CALL",
+            "LINE_NUMBER",
+            PropertySpec(PropertyType.INT, PropertyQuantity.OPTION),
+        ),
+        (
+            "METHOD",
+            "IS_EXTERNAL",
+            PropertySpec(PropertyType.BOOL, PropertyQuantity.ONE),
+        ),
+        (
+            "META_DATA",
+            "OVERLAYS",
+            PropertySpec(PropertyType.STRING, PropertyQuantity.MULTI),
+        ),
+        ("TAG_NODE_PAIR", "node", PropertySpec(PropertyType.REF, PropertyQuantity.ONE)),
+        ("FINDING", "evidence", PropertySpec(PropertyType.REF, PropertyQuantity.MULTI)),
         ("CALL", "IS_EXTERNAL", None),  # property of another label
         ("NO_LABEL", "NAME", None),  # unknown label
     ],
@@ -106,7 +123,7 @@ def test_schema_from_json_reads_layout(tmp_path: Path) -> None:
     assert schema.edge_types == ("CALL", "REACHING_DEF")
     assert schema.kind("METHOD") == 1
     assert schema.property("CALL", "LINE_NUMBER") == PropertySpec(
-        PropertyType.INT, Quantity.OPTION
+        PropertyType.INT, PropertyQuantity.OPTION
     )
     assert schema.default("NAME") == "<empty>"
 

@@ -40,7 +40,7 @@ graph = MyGraph(storage)
 
 Constructors:
 
-- **`GraphQuerier(target: Storage)`** — Wraps a storage.
+- **`GraphQuerier(storage: Storage)`** — Wraps a storage.
 - **`NodeQuerier(storage: Storage, node_id: str)`** — Views one node. Raises `NodeNotFoundError` when it is absent.
 - **`EdgeQuerier(storage: Storage, source: str, target: str, edge_type: str, key: int = 0)`** — Views one edge. Raises `EdgeNotFoundError` when it is absent.
 
@@ -51,7 +51,7 @@ Abstract methods of `GraphQuerier` (implement both):
 
 Inherited methods of `GraphQuerier`: `storage`, `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants`, `ancestors`; signatures as on [CPG graph](cpg-graph.md).
 
-Inherited members of `NodeQuerier`: `node_id`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(key, value)`, `set_properties(props)`. `EdgeQuerier` adds `edge_id`, `source_id`, `target_id`, `edge_type`, `edge_key`.
+Inherited members of `NodeQuerier`: `node_id`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(name, value)`, `set_properties(properties)`. `EdgeQuerier` adds `edge_id`, `source_id`, `target_id`, `edge_type`, `edge_key`.
 
 ```python
 print([n.node_id for n in graph.descendants(graph.node("1"))])  # ['2', '3']

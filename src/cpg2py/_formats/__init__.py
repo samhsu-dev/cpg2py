@@ -10,7 +10,7 @@ from typing import Callable
 from .._abc.base import GraphBase
 from .._exceptions import FormatError
 from . import flatgraph, graphml, graphson, neo4jcsv, overflowdb
-from .schema import JoernSchema, PropertySpec, PropertyType, Quantity
+from .schema import JoernSchema, PropertyQuantity, PropertySpec, PropertyType
 
 _PROBE = 4096
 
@@ -101,9 +101,9 @@ __all__ = [
     "FormatError",
     "GraphFormat",
     "JoernSchema",
+    "PropertyQuantity",
     "PropertySpec",
     "PropertyType",
-    "Quantity",
     "detect_format",
     "read_graph",
 ]

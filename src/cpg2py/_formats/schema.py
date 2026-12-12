@@ -24,7 +24,7 @@ class PropertyType(str, enum.Enum):
     REF = "ref"
 
 
-class Quantity(str, enum.Enum):
+class PropertyQuantity(str, enum.Enum):
     """How many values a Joern node property holds."""
 
     ONE = "one"
@@ -37,7 +37,7 @@ class PropertySpec:
     """The type and quantity of one property of one node label."""
 
     type: PropertyType
-    quantity: Quantity
+    quantity: PropertyQuantity
 
 
 class JoernSchema:
@@ -91,7 +91,7 @@ class JoernSchema:
             nodes = {
                 label: {
                     name: PropertySpec(
-                        PropertyType(spec["type"]), Quantity(spec["quantity"])
+                        PropertyType(spec["type"]), PropertyQuantity(spec["quantity"])
                     )
                     for name, spec in props.items()
                 }
@@ -219,7 +219,7 @@ def _value_problem(storage: Storage, spec: PropertySpec, value: Any) -> str | No
         expected = "node identifier of the storage"
     elif spec.type is PropertyType.INT:
         expected = "int of 32 bits"
-    if spec.quantity is Quantity.MULTI:
+    if spec.quantity is PropertyQuantity.MULTI:
         if not isinstance(value, list):
             return f"must be a list of {expected}, got {value!r}"
         for item in value:

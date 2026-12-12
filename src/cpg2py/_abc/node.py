@@ -75,25 +75,25 @@ class NodeQuerier(abc.ABC):  # noqa: B024
         values = (self.get_property(name) for name in names)
         return next((value for value in values if value is not None), None)
 
-    def set_property(self, key: str, value: Any) -> None:
+    def set_property(self, name: str, value: Any) -> None:
         """Set single node property value.
 
         Args:
-            key: Property key.
+            name: Property key.
             value: Property value.
 
         Raises:
             NodeNotFoundError: If the node was removed.
         """
-        self.__storage.set_node_property(self.__node_id, key, value)
+        self.__storage.set_node_property(self.__node_id, name, value)
 
-    def set_properties(self, props: dict[str, Any]) -> None:
+    def set_properties(self, properties: dict[str, Any]) -> None:
         """Update multiple node properties at once.
 
         Args:
-            props: Dictionary of property key-value pairs.
+            properties: Dictionary of property key-value pairs.
 
         Raises:
             NodeNotFoundError: If the node was removed.
         """
-        self.__storage.set_node_properties(self.__node_id, props)
+        self.__storage.set_node_properties(self.__node_id, properties)

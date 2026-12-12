@@ -21,7 +21,7 @@ from .._abc.storage import Storage
 from .._exceptions import FormatError
 from . import zstd
 from ._export import UNKNOWN_EDGE_PROPERTY
-from .schema import JoernSchema, PropertySpec, PropertyType, Quantity
+from .schema import JoernSchema, PropertyQuantity, PropertySpec, PropertyType
 
 MAGIC = b"FLT GRPH"
 INCOMING = 0
@@ -211,7 +211,7 @@ class _Reader:
         if spec is None:
             self.unknown.append((what, name, kind, list(by_seq)))
             return
-        self.assign(what, name, kind, by_seq, spec.quantity is Quantity.MULTI)
+        self.assign(what, name, kind, by_seq, spec.quantity is PropertyQuantity.MULTI)
 
     def values_by_seq(
         self, ftype: str, qty: array[Any], values: array[Any]
@@ -485,7 +485,7 @@ class FlatgraphWriter:
             held = {k for p in props if p is not None for k in p}
             for name, spec in schema.properties(label).items():
                 default = schema.default(name)
-                if spec.quantity is not Quantity.ONE:
+                if spec.quantity is not PropertyQuantity.ONE:
                     default = None
                 if name not in held and default is None:
                     continue

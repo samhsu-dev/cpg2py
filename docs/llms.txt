@@ -8,7 +8,7 @@
 
 - Import every name from the top-level package `cpg2py`; never import from `cpg2py._abc`, `cpg2py._cpg`, `cpg2py._formats`, `cpg2py._joern` or `cpg2py._loaders`.
 - Call `load_joern_graph(path)` or `load_storage(path)` for a Joern `cpg.bin` or export; pass `format=` only when detection fails with `FormatError`.
-- Call `load_cpg_graph(nodes, edges)` to load a phpjoern CSV pair, and `save_tsv(storage, node_csv, edge_csv)` to write one.
+- Call `load_cpg_graph(nodes, edges)` to load a phpjoern CSV pair, and `save_tsv(storage, nodes, edges)` to write one.
 - Pass node identifiers as `str` values, such as `graph.node("2")`.
 - An edge identifier is `(source, target, edge type, edge key)`; a 3-tuple means edge key `0`. `Storage.add_edge(source, target, edge_type)` adds a parallel edge under the next free edge key; pass `key=` to name the edge key.
 - Catch `SchemaError` around `save_flatgraph` and `JoernGraph.save`; its `problems` list names each node or edge Joern would reject.

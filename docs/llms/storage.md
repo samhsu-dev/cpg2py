@@ -41,8 +41,8 @@ Properties (each raises `NodeNotFoundError` when the node is absent):
 
 - **`set_node_properties(node_id: str, properties: dict[str, Any]) -> None`** — Merges properties into the node.
 - **`node_properties(node_id: str) -> dict[str, Any]`** — Returns a copy of the node's property dictionary.
-- **`set_node_property(node_id: str, key: str, value: Any) -> None`** — Sets one property.
-- **`node_property(node_id: str, key: str) -> Any | None`** — Returns one property value; `None` when the node lacks the key.
+- **`set_node_property(node_id: str, name: str, value: Any) -> None`** — Sets the property with property key `name`.
+- **`node_property(node_id: str, name: str) -> Any | None`** — Returns the value of the property with property key `name`; `None` when the node lacks it.
 - **`set_edge_properties`**, **`edge_properties`**, **`set_edge_property`**, **`edge_property`** — Same, keyed by an edge identifier; each raises `EdgeNotFoundError` when the edge is absent.
 
 Persistence:
