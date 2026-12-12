@@ -130,13 +130,13 @@ def test_cpg_graph_query_methods_return_concrete_types(
 
     assert isinstance(node, CpgNode)
     assert isinstance(graph.edge("1", "2", "PARENT_OF"), CpgEdge)
-    assert all(isinstance(n, CpgNode) for n in graph.nodes())
-    assert all(isinstance(e, CpgEdge) for e in graph.edges())
-    assert all(isinstance(n, CpgNode) for n in graph.successors(node))
-    assert all(isinstance(n, CpgNode) for n in graph.predecessors(graph.node("2")))
-    assert all(isinstance(n, CpgNode) for n in graph.descendants(node))
-    assert all(isinstance(n, CpgNode) for n in graph.ancestors(graph.node("2")))
-    assert isinstance(graph.first_node(), CpgNode)
+    assert [type(n) for n in graph.nodes()] == [CpgNode, CpgNode]
+    assert [type(e) for e in graph.edges()] == [CpgEdge]
+    assert [type(n) for n in graph.successors(node)] == [CpgNode]
+    assert [type(n) for n in graph.predecessors(graph.node("2"))] == [CpgNode]
+    assert [type(n) for n in graph.descendants(node)] == [CpgNode]
+    assert [type(n) for n in graph.ancestors(graph.node("2"))] == [CpgNode]
+    assert type(graph.first_node()) is CpgNode
 
 
 def test_cpg_graph_node_existing_id_returns_cpg_node(

@@ -127,7 +127,10 @@ def test_node_querier_first_property_falsy_value_is_returned(
 ) -> None:
     storage.set_node_properties("1", {"a": value, "b": "later"})
 
-    assert node.first_property("a", "b") == value
+    found = node.first_property("a", "b")
+
+    assert found == value
+    assert type(found) is type(value)
 
 
 def test_node_querier_first_property_removed_node_raises_node_not_found(

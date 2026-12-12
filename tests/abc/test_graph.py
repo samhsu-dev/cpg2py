@@ -334,7 +334,7 @@ def test_graph_querier_conditions_are_accepted_by_keyword_where(
     two, five = tree.node("2"), tree.node("5")
 
     assert _ids(tree.nodes(where=is_five)) == ["5"]
-    assert tree.first_node(where=is_five) is not None
+    assert _ids([tree.first_node(where=is_five)]) == ["5"]
     assert [e.edge_id for e in tree.edges(where=is_u)] == [("2", "5", "U", 0)]
     assert _ids(tree.successors(two, where=is_u)) == ["5"]
     assert _ids(tree.predecessors(five, where=is_u)) == ["2"]

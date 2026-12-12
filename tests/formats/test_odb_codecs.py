@@ -144,7 +144,10 @@ def test_lzf_expand_broken_stream_raises_decode_error(
 def test_msgpack_value_decodes_each_type(data: bytes, expected: Any) -> None:
     unpacker = Unpacker(data)
 
-    assert unpacker.value() == expected
+    value = unpacker.value()
+
+    assert value == expected
+    assert type(value) is type(expected)
     assert unpacker.at == len(data)
 
 
@@ -203,7 +206,10 @@ def test_msgpack_value_broken_data_raises_decode_error(
 def test_mvstore_object_value_decodes_each_tag(data: bytes, expected: Any) -> None:
     buf = Buffer(data)
 
-    assert object_value(buf) == expected
+    value = object_value(buf)
+
+    assert value == expected
+    assert type(value) is type(expected)
     assert buf.at == len(data)
 
 

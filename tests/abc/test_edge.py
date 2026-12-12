@@ -164,7 +164,10 @@ def test_edge_querier_first_property_falsy_value_is_returned(
         ("1", "2", "T"), {"a": value, "b": "later"}
     )
 
-    assert edge.first_property("a", "b") == value
+    found = edge.first_property("a", "b")
+
+    assert found == value
+    assert type(found) is type(value)
 
 
 def test_edge_querier_first_property_removed_edge_raises_edge_not_found(
