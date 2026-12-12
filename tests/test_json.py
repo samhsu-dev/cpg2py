@@ -207,9 +207,9 @@ def test_load_storage_json_endpoint_without_node_creates_node(
 
     snapshot = graph_snapshot(loaded)
     assert snapshot["nodes"] == expected["nodes"]
-    assert [[e["from"], e["to"], e["type"]] for e in snapshot["edges"]] == expected[
-        "edges"
-    ]
+    assert [
+        [e["from"], e["to"], e["type"], e["key"]] for e in snapshot["edges"]
+    ] == expected["edges"]
     assert list(loaded.out_edges("8")) == [("8", "9", "T", 0)]
     assert list(loaded.in_edges("9")) == [("1", "9", "T", 0), ("8", "9", "T", 0)]
 

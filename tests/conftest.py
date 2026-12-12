@@ -46,7 +46,11 @@ def data_dir() -> Path:
 
 @pytest.fixture
 def graph_snapshot() -> Callable[[Storage], dict[str, Any]]:
-    """Return a function that lists the nodes and edges of a storage."""
+    """Return a function that lists the nodes and edges of a storage.
+
+    Each edge carries its edge key. Nodes and edges are sorted by
+    identifier, since the readers decide no order among them.
+    """
 
     def snapshot(storage: Storage) -> dict[str, Any]:
         nodes = {nid: storage.node_properties(nid) for nid in sorted(storage.nodes())}
@@ -55,6 +59,7 @@ def graph_snapshot() -> Callable[[Storage], dict[str, Any]]:
                 "from": eid[0],
                 "to": eid[1],
                 "type": eid[2],
+                "key": eid[3],
                 "props": storage.edge_properties(eid),
             }
             for eid in sorted(storage.edges())

@@ -2,24 +2,28 @@
   "empty_graph": {"nodes": {}, "edges": []},
   "edge_without_props": {
     "nodes": {"1": {}, "2": {}},
-    "edges": [{"from": "1", "to": "2", "type": "T", "props": {}}]
+    "edges": [
+      {"from": "1", "to": "2", "type": "T", "key": 0, "props": {}}
+    ]
   },
   "node_and_edge_props": {
     "nodes": {"1": {"name": "a"}, "2": {}},
     "edges": [
-      {"from": "1", "to": "2", "type": "CONNECTS",
+      {"from": "1", "to": "2", "type": "CONNECTS", "key": 0,
        "props": {"k": "v", "w": 1}}
     ]
   },
   "parallel_typed_edges": {
     "nodes": {"1": {}, "2": {}},
     "edges": [
-      {"from": "1", "to": "2", "type": "T1", "props": {}},
-      {"from": "1", "to": "2", "type": "T2", "props": {}}
+      {"from": "1", "to": "2", "type": "T1", "key": 0, "props": {}},
+      {"from": "1", "to": "2", "type": "T2", "key": 0, "props": {}}
     ]
   },
   "integer_edge_endpoints": {
     "nodes": {"1": {}, "2": {}},
-    "edges": [{"from": "1", "to": "2", "type": "T", "props": {}}]
+    "edges": [
+      {"from": "1", "to": "2", "type": "T", "key": 0, "props": {}}
+    ]
   }
 }

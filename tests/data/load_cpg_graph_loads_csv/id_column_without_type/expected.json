@@ -4,7 +4,7 @@
     "2": {"id": "2", "name": "node2"}
   },
   "edges": [
-    {"from": "1", "to": "2", "type": "FLOWS_TO",
+    {"from": "1", "to": "2", "type": "FLOWS_TO", "key": 0,
      "props": {"start": "1", "end": "2", "type": "FLOWS_TO"}}
   ]
 }

@@ -4,7 +4,7 @@
     "2": {"id:int": "2", "name": "c", "code": "x"}
   },
   "edges": [
-    {"from": "1", "to": "2", "type": "T",
+    {"from": "1", "to": "2", "type": "T", "key": 0,
      "props": {"start": "1", "end": "2", "type": "T", "var": "y"}}
   ]
 }
