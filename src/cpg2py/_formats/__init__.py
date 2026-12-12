@@ -46,6 +46,13 @@ _READERS: dict[GraphFormat, _ReadFunction] = {
     GraphFormat.GRAPHSON: graphson.read,
 }
 
+# The file that holds the graph in a folder joern-export wrote, for
+# each format whose reader reads one file.
+_EXPORT_FILES = {
+    GraphFormat.GRAPHML: "export.xml",
+    GraphFormat.GRAPHSON: "export.json",
+}
+
 
 def detect_format(path: Path) -> GraphFormat:
     """Name the graph file format of a file or folder.
@@ -83,7 +90,7 @@ def _detect_folder(path: Path) -> GraphFormat:
         return GraphFormat.PHPJOERN_CSV
     if any(path.glob("nodes_*_header.csv")):
         return GraphFormat.NEO4J_CSV
-    found = [p for p in (path / "export.xml", path / "export.json") if p.is_file()]
+    found = [p for p in map(path.joinpath, _EXPORT_FILES.values()) if p.is_file()]
     if len(found) == 1:
         return detect_format(found[0])
     raise FormatError(str(path), "folder matches no graph file format")
@@ -91,6 +98,9 @@ def _detect_folder(path: Path) -> GraphFormat:
 
 def read_graph(path: Path, fmt: GraphFormat | str, schema: JoernSchema) -> GraphBase:
     """Run the reader of fmt, a GraphFormat or its value, on path.
+
+    A folder given as GRAPHML or GRAPHSON is read from the file
+    joern-export writes into it, export.xml or export.json.
 
     Raises:
         FormatError: If fmt has no reader here (load_storage reads JSON
@@ -103,7 +113,11 @@ def read_graph(path: Path, fmt: GraphFormat | str, schema: JoernSchema) -> Graph
     reader = _READERS.get(fmt)
     if reader is None:
         raise FormatError(str(path), f"no reader for format '{fmt.value}'")
-    return reader(Path(path), schema)
+    path = Path(path)
+    name = _EXPORT_FILES.get(fmt)
+    if name is not None and path.is_dir():
+        path = path / name
+    return reader(path, schema)
 
 
 __all__ = [

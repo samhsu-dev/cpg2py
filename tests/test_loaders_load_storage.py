@@ -17,9 +17,12 @@ test_load_storage_unknown_format_name_raises_value_error:
 test_load_storage_undetectable_raises_format_error:
     A file that matches no format raises FormatError.
 test_load_storage_export_folder_reads_its_export_file:
-    Disabled reproduction: load_storage of a folder whose only graph
-    file is export.xml or export.json reads the 193 nodes and 910
-    edges of that file.
+    load_storage of a folder whose only graph file is export.xml or
+    export.json reads the 193 nodes and 910 edges of that file, with
+    a detected and with a given format.
+test_load_storage_export_folder_without_its_file_raises_os_error:
+    A folder given as graphml that holds no export.xml raises
+    OSError naming that file.
 """
 
 from __future__ import annotations
@@ -122,16 +125,28 @@ def test_load_storage_undetectable_raises_format_error(tmp_path: Path) -> None:
         load_storage(path)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="load_storage passes an export folder, not its export file, "
-    "to the GraphML and GraphSON readers and raises IsADirectoryError",
+@pytest.mark.parametrize(
+    ("folder", "fmt"),
+    [
+        ("graphml", None),  # detected by export.xml
+        ("graphson", None),  # detected by export.json
+        ("graphml", "graphml"),  # given format, export.xml
+        ("graphson", GraphFormat.GRAPHSON),  # given format, export.json
+    ],
 )
-@pytest.mark.parametrize("folder", ["graphml", "graphson"])
 def test_load_storage_export_folder_reads_its_export_file(
-    data_dir: Path, folder: str
+    data_dir: Path, folder: str, fmt: GraphFormat | str | None
 ) -> None:
-    loaded = load_storage(data_dir / "tiny-exp" / folder)
+    loaded = load_storage(data_dir / "tiny-exp" / folder, fmt)
 
     assert loaded.node_count() == 193
     assert loaded.edge_count() == 910
+
+
+def test_load_storage_export_folder_without_its_file_raises_os_error(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(OSError) as excinfo:
+        load_storage(tmp_path, "graphml")
+
+    assert excinfo.value.filename == str(tmp_path / "export.xml")
