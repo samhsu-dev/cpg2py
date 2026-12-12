@@ -65,10 +65,12 @@ def _build(data: Any) -> GraphBase:
             raise ValueError(f'no top-level "{name}"')
     builder = GraphBuilder()
     for nid, props in _check(data["nodes"], dict, '"nodes"').items():
-        builder.add_node(nid, _check(props, dict, f"node {nid!r}"))
+        if type(props) is not dict:
+            _check(props, dict, f"node {nid!r}")
+        builder.add_node(nid, props)
     for at, obj in enumerate(_check(data["edges"], list, '"edges"')):
         try:
-            _add_edge(builder, _check(obj, dict, "the edge"))
+            _add_edge(builder, obj)
         except ValueError as error:
             raise ValueError(f"edge {at}: {error}") from error
     _add_incoming(builder, data.get("incoming", {}))
@@ -93,17 +95,28 @@ def _text(value: Any, what: str) -> str:
     raise ValueError(f"{what} is neither a string nor an integer: {kind}")
 
 
-def _add_edge(builder: GraphBuilder, obj: dict[str, Any]) -> None:
-    """Add the edge of one edge object and its two nodes."""
-    for name in ("from", "to", "type"):
-        if name not in obj:
-            raise ValueError(f'no "{name}"')
-    src, dst = _text(obj["from"], '"from"'), _text(obj["to"], '"to"')
-    etype = _text(obj["type"], '"type"')
+def _add_edge(builder: GraphBuilder, obj: Any) -> None:
+    """Add the edge of one edge object and its two nodes.
+
+    A value of the exact type the layout states, which is what the
+    JSON parser gives for a well-formed file, skips the call that
+    checks it or names what it breaks.
+    """
+    if type(obj) is not dict:
+        _check(obj, dict, "the edge")
+    try:
+        src, dst, etype = obj["from"], obj["to"], obj["type"]
+    except KeyError as error:
+        raise ValueError(f'no "{error.args[0]}"') from None
+    if not (type(src) is str and type(dst) is str and type(etype) is str):
+        src, dst = _text(src, '"from"'), _text(dst, '"to"')
+        etype = _text(etype, '"type"')
     builder.add_node(src, {})
     builder.add_node(dst, {})
     key = obj.get("key")
-    props = _check(obj.get("props", {}), dict, '"props"')
+    props = obj.get("props", {})
+    if type(props) is not dict:
+        _check(props, dict, '"props"')
     builder.add_edge(src, dst, etype, props, None if key is None else edge_key(key))
 
 
