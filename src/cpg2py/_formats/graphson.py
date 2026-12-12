@@ -35,14 +35,19 @@ def _values(path: str, prop: Any) -> list[Any]:
     return [_value(path, held)]
 
 
-def _read(path: str, document: Any, schema: JoernSchema) -> GraphBase:
+def _lists(path: str, document: Any) -> tuple[list[Any], list[Any]]:
+    """Return the vertices and the edges of a GraphSON document."""
     with Malformed(path, "document"):
         if document["@type"] != _GRAPH:
             raise FormatError(
                 path, f"document type {document['@type']!r}, not {_GRAPH}"
             )
         graph = document["@value"]
-        vertices, edges = list(graph["vertices"]), list(graph["edges"])
+        return list(graph["vertices"]), list(graph["edges"])
+
+
+def _read(path: str, document: Any, schema: JoernSchema) -> GraphBase:
+    vertices, edges = _lists(path, document)
     table = NodeTable(path, schema)
     _add_vertices(table, vertices)
     file_edges = FileEdges(table.builder(), path)
