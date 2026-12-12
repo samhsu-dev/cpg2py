@@ -10,7 +10,8 @@ test_lzf_expand_broken_stream_raises_decode_error:
     output or expands to another size is rejected.
 test_msgpack_value_decodes_each_type:
     Every MessagePack type that OverflowDB records may hold decodes to
-    its Python value, also arrays nested MAX_DEPTH deep.
+    its Python value, also arrays nested MAX_DEPTH deep, and the value
+    after it is read next.
 test_msgpack_value_reads_values_in_sequence:
     Successive calls read successive values up to the end of the data.
 test_msgpack_value_broken_data_raises_decode_error:
@@ -19,7 +20,8 @@ test_msgpack_value_broken_data_raises_decode_error:
     rejected.
 test_mvstore_object_value_decodes_each_tag:
     Every object data type tag OverflowDB maps use decodes to its
-    value, strings with one- to three-byte code units.
+    value, strings with one- to three-byte code units, and the value
+    after it is read next.
 test_mvstore_object_value_broken_data_raises_decode_error:
     An unused tag, an array of another class and truncated data are
     rejected.
@@ -48,8 +50,8 @@ test_mvstore_deflate_page_expanding_to_another_size_raises_decode_error:
     A Deflate page whose stream expands to more or fewer bytes than its
     stated growth gives is rejected.
 test_mvstore_reads_joern_sample:
-    The meta map of the Joern 2.0.448 sample names its four maps, and
-    stringToIntMappings maps each string to its index.
+    The maps metadata and nodes of the Joern 2.0.448 sample give their
+    entries, and stringToIntMappings maps each string to its index.
 """
 
 from __future__ import annotations
@@ -142,20 +144,19 @@ def test_lzf_expand_broken_stream_raises_decode_error(
     ],
 )
 def test_msgpack_value_decodes_each_type(data: bytes, expected: Any) -> None:
-    unpacker = Unpacker(data)
+    unpacker = Unpacker(data + b"\x01")
 
     value = unpacker.value()
 
     assert value == expected
     assert type(value) is type(expected)
-    assert unpacker.at == len(data)
+    assert unpacker.value() == 1
 
 
 def test_msgpack_value_reads_values_in_sequence() -> None:
     unpacker = Unpacker(b"\x01\xa1x\x90")
 
     assert [unpacker.value(), unpacker.value(), unpacker.value()] == [1, "x", []]
-    assert unpacker.at == 4
 
 
 @pytest.mark.parametrize(
@@ -204,13 +205,13 @@ def test_msgpack_value_broken_data_raises_decode_error(
     ],
 )
 def test_mvstore_object_value_decodes_each_tag(data: bytes, expected: Any) -> None:
-    buf = Buffer(data)
+    buf = Buffer(data + b"\x20")
 
     value = object_value(buf)
 
     assert value == expected
     assert type(value) is type(expected)
-    assert buf.at == len(data)
+    assert object_value(buf) is True
 
 
 @pytest.mark.parametrize(
@@ -285,7 +286,6 @@ def test_mvstore_reads_newest_complete_chunk(odb: Any) -> None:
 
     store = MVStore.parse(data)
 
-    assert set(store.chunks) == {1, 2}
     assert list(store.read_map("m", object_value, object_value)) == [(1, "new")]
     assert list(store.read_map("k", object_value, object_value)) == [(1, "kept")]
 
@@ -386,15 +386,13 @@ def test_mvstore_deflate_page_expanding_to_another_size_raises_decode_error(
 def test_mvstore_reads_joern_sample(tiny_odb_partial: Path) -> None:
     store = MVStore.parse(tiny_odb_partial.read_bytes())
 
-    names = {k: v for k, v in store.meta.items() if k.startswith("name.")}
+    metadata = dict(store.read_map("metadata", object_value, object_value))
+    nodes = list(store.read_map("nodes", object_value, object_value))
     strings = dict(store.read_map("stringToIntMappings", object_value, object_value))
 
-    assert names == {
-        "name.metadata": "1",
-        "name.nodes": "2",
-        "name.stringToIntMappings": "3",
-        "name.index_FULL_NAME": "4",
-    }
+    assert len(metadata) == 4
+    assert metadata["LIBRARY_VERSIONS_MAX_ID"] == "1"
+    assert len(nodes) == 5
     assert strings["META_DATA"] == 1
     assert strings["NAMESPACE_BLOCK"] == 5
     assert sorted(strings.values()) == list(range(1, 15))

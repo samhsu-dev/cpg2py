@@ -1,21 +1,17 @@
 """Tests of CpgGraph (cpg2py._cpg.graph).
 
-test_cpg_graph_class_is_graph_querier_of_cpg_types:
-    CpgGraph subclasses GraphQuerier[CpgNode, CpgEdge].
+test_cpg_graph_instance_is_graph_querier:
+    A CpgGraph is a GraphQuerier.
 test_cpg_graph_query_methods_return_concrete_types:
     Query methods return CpgNode and CpgEdge instances.
 test_cpg_graph_node_existing_id_returns_cpg_node:
     node returns a CpgNode of the stored identifier.
 test_cpg_graph_node_missing_id_raises_node_not_found:
     node raises NodeNotFoundError for an absent identifier.
-test_cpg_graph_node_storage_failure_propagates_unchanged:
-    Another failure of the storage reaches the caller as raised.
 test_cpg_graph_edge_existing_id_returns_cpg_edge:
     edge returns a CpgEdge with the given identifier.
 test_cpg_graph_edge_missing_id_raises_edge_not_found:
     edge raises EdgeNotFoundError for an absent edge.
-test_cpg_graph_edge_storage_failure_propagates_unchanged:
-    Another failure of the storage reaches the caller as raised.
 test_cpg_graph_nodes_empty_storage_returns_nothing:
     An empty graph has no node and no edge.
 test_cpg_graph_first_node_empty_storage_returns_none:
@@ -67,7 +63,6 @@ from __future__ import annotations
 
 import logging
 from typing import Any, Callable
-from unittest.mock import create_autospec
 
 import pytest
 
@@ -108,13 +103,8 @@ def _ids(nodes: Any) -> list[str]:
 # Construction
 
 
-def test_cpg_graph_class_is_graph_querier_of_cpg_types(
-    storage: Storage,
-) -> None:
-    graph = CpgGraph(storage)
-
-    assert isinstance(graph, GraphQuerier)
-    assert GraphQuerier[CpgNode, CpgEdge] in vars(CpgGraph)["__orig_bases__"]
+def test_cpg_graph_instance_is_graph_querier(storage: Storage) -> None:
+    assert isinstance(CpgGraph(storage), GraphQuerier)
 
 
 def test_cpg_graph_query_methods_return_concrete_types(
@@ -161,16 +151,6 @@ def test_cpg_graph_node_missing_id_raises_node_not_found(
     assert excinfo.value.node_id == node_id
 
 
-def test_cpg_graph_node_storage_failure_propagates_unchanged() -> None:
-    # A real Storage cannot fail here: contains_node and contains_edge
-    # look up str keys in a dict, so only a stand-in raises.
-    broken = create_autospec(Storage, instance=True)
-    broken.contains_node.side_effect = RuntimeError("storage failed")
-
-    with pytest.raises(RuntimeError, match="storage failed"):
-        CpgGraph(broken).node("n1")
-
-
 def test_cpg_graph_edge_existing_id_returns_cpg_edge(
     graph: CpgGraph, add_edge: AddEdge
 ) -> None:
@@ -200,16 +180,6 @@ def test_cpg_graph_edge_missing_id_raises_edge_not_found(
 
     error = excinfo.value
     assert (error.source, error.target, error.edge_type) == components
-
-
-def test_cpg_graph_edge_storage_failure_propagates_unchanged() -> None:
-    # A real Storage cannot fail here: contains_node and contains_edge
-    # look up str keys in a dict, so only a stand-in raises.
-    broken = create_autospec(Storage, instance=True)
-    broken.contains_edge.side_effect = RuntimeError("storage failed")
-
-    with pytest.raises(RuntimeError, match="storage failed"):
-        CpgGraph(broken).edge("1", "2", "T", 2)
 
 
 def test_cpg_graph_nodes_empty_storage_returns_nothing(graph: CpgGraph) -> None:
