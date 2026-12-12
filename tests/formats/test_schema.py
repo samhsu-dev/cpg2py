@@ -34,10 +34,14 @@ test_schema_check_default_limit_collects_at_most_20_problems:
 test_schema_check_limit_keeps_first_problems_nodes_before_edges:
     A limit keeps the first problems, those of the nodes in storage
     order before those of the edges.
+test_schema_bundled_properties_write_leaves_bundled_schema_unchanged:
+    Disabled reproduction: a write to the mapping that properties
+    returns, refused or not, leaves the bundled schema as it was.
 """
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import json
 from pathlib import Path
@@ -330,3 +334,23 @@ def test_schema_check_limit_keeps_first_problems_nodes_before_edges(
     assert len(problems) == limit
     for problem, word in zip(problems, in_order):
         assert word in problem
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="JoernSchema.properties returns the dictionary the schema holds, "
+    "so a write to it changes the cached bundled schema",
+)
+def test_schema_bundled_properties_write_leaves_bundled_schema_unchanged() -> None:
+    properties: Any = JoernSchema.bundled().properties("CALL")
+    name, order = properties["NAME"], properties["ORDER"]
+
+    try:
+        with contextlib.suppress(TypeError):
+            properties["NAME"] = order
+
+        assert JoernSchema.bundled().property("CALL", "NAME") == name
+    finally:
+        # The other tests read the bundled schema of this process.
+        with contextlib.suppress(TypeError):
+            properties["NAME"] = name
