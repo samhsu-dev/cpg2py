@@ -74,10 +74,10 @@ def test_decimal_int_decimal_digits_of_another_script_convert(
     [
         pytest.param("a", "'a'", id="text"),
         pytest.param(("a", 7), "('a', 7)", id="tuple"),
-        pytest.param(10**4300, "a int too long to write", id="long-int"),
-        pytest.param([10**4300], "a list too long to write", id="list-of-long-int"),
+        pytest.param(10**4300, "<int too long to write>", id="long-int"),
+        pytest.param([10**4300], "<list too long to write>", id="list-of-long-int"),
         pytest.param(
-            ("a", 10**4300), "('a', a int too long to write)", id="tuple-of-long-int"
+            ("a", 10**4300), "('a', <int too long to write>)", id="tuple-of-long-int"
         ),
     ],
 )

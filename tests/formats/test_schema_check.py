@@ -229,5 +229,5 @@ def test_schema_check_edge_key_of_4301_digits_raises_schema_error(
         schema.check(storage)
 
     (problem,) = excinfo.value.problems
-    assert problem.startswith(f"edge ('c1', 'c2', '{edge_type}', a int too long")
+    assert problem.startswith(f"edge ('c1', 'c2', '{edge_type}', <int too long")
     assert word in problem

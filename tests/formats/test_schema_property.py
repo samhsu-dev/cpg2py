@@ -74,7 +74,7 @@ def test_value_problem_value_of_the_type_and_quantity_gives_none(
             PropertyType.INT,
             _ONE,
             10**4300,
-            "must be int of 32 bits, got a int too long to write",
+            "must be int of 32 bits, got <int too long to write>",
             id="int-above-the-digit-limit",
         ),
         pytest.param(

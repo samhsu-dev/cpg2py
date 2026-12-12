@@ -144,7 +144,7 @@ def test_exceptions_edge_not_found_names_a_key_above_the_digit_limit() -> None:
 
     assert str(error) == (
         "Edge from 'node1' to 'node2' with type 'TYPE' and key"
-        " a int too long to write not found in graph"
+        " <int too long to write> not found in graph"
     )
     assert error.key == 10**4300
 
