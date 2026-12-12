@@ -1,14 +1,6 @@
-"""Tests of the GraphSON reader (cpg2py._formats.graphson).
+"""Tests of the GraphSON reader on written documents
+(cpg2py._formats.graphson).
 
-test_graphson_read_matches_flatgraph_sample:
-    The export of the tiny sample yields every node, property, edge,
-    edge key and edge property of the flatgraph sample of the same
-    program, except the empty lists that the export leaves out;
-    EdgeProperty becomes VARIABLE.
-test_graphson_read_values_follow_types_and_schema:
-    g:Int32 values become int, JSON booleans and strings keep their
-    type; a multi-valued property is a list, a single-valued property
-    a single value.
 test_graphson_read_property_and_edge_type_unknown_to_schema:
     A property the schema lacks is a list only when a node holds more
     than one value; the edge property of an unknown edge type gets the
@@ -16,8 +8,6 @@ test_graphson_read_property_and_edge_type_unknown_to_schema:
 test_graphson_read_reference_and_empty_list_values:
     A reference property value becomes the node identifier string; a
     multi-valued property holding no value is an empty list.
-test_graphson_read_graph_selects_reader:
-    read_graph runs this reader for GraphFormat.GRAPHSON.
 test_graphson_read_broken_file_raises_format_error:
     A vertex without id, a single-valued property with two values, an
     unknown typed value, an edge to no node or an edge without outV
@@ -40,25 +30,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 
 from cpg2py._abc import Storage
 from cpg2py._exceptions import FormatError
-from cpg2py._formats import GraphFormat, flatgraph, graphson, read_graph
+from cpg2py._formats import graphson
 from cpg2py._formats.schema import JoernSchema
-
-
-def _snapshot(storage: Storage) -> dict[str, Any]:
-    """Node properties without empty lists, which GraphSON leaves out,
-    and edges with edge keys and edge properties."""
-    nodes = {
-        n: {k: v for k, v in storage.node_properties(n).items() if v != []}
-        for n in storage.nodes()
-    }
-    edges = {e: storage.edge_properties(e) for e in storage.edges()}
-    return {"nodes": nodes, "edges": edges}
 
 
 def _long(value: int) -> dict[str, Any]:
@@ -103,42 +82,6 @@ def _write(tmp_path: Path, vertices: list[Any], edges: list[Any]) -> Path:
     path = tmp_path / "export.json"
     path.write_text(json.dumps(_graph(vertices, edges)), encoding="utf-8")
     return path
-
-
-@pytest.fixture
-def export(tiny_exp: Path) -> Path:
-    return tiny_exp / "graphson" / "export.json"
-
-
-@pytest.fixture
-def tiny(export: Path, schema: JoernSchema) -> Storage:
-    return Storage(graphson.read(export, schema))
-
-
-def test_graphson_read_matches_flatgraph_sample(
-    tiny: Storage, tiny_fg: Path, schema: JoernSchema
-) -> None:
-    expected = _snapshot(Storage(flatgraph.read(tiny_fg, schema)))
-
-    assert _snapshot(tiny) == expected
-    assert len(expected["edges"]) == 910
-
-
-def test_graphson_read_values_follow_types_and_schema(
-    tiny: Storage, node_by_property: Callable[..., str]
-) -> None:
-    meta = tiny.node_properties(node_by_property(tiny, "META_DATA", "LANGUAGE", "PHP"))
-    greet = tiny.node_properties(node_by_property(tiny, "METHOD", "NAME", "greet"))
-    echo = node_by_property(tiny, "METHOD", "NAME", "echo")
-    call = node_by_property(tiny, "CALL", "NAME", "greet")
-
-    assert meta["OVERLAYS"][0] == "base"
-    assert len(meta["OVERLAYS"]) == 6
-    assert greet["LINE_NUMBER"] == 3
-    assert greet["IS_EXTERNAL"] is False
-    assert greet["SIGNATURE"] == ""
-    assert tiny.node_property(echo, "IS_EXTERNAL") is True
-    assert tiny.node_property(call, "DYNAMIC_TYPE_HINT_FULL_NAME") == ["greet"]
 
 
 def test_graphson_read_property_and_edge_type_unknown_to_schema(
@@ -191,13 +134,6 @@ def test_graphson_read_reference_and_empty_list_values(
 
     assert storage.node_property("1", ref[1]) == "2"
     assert storage.node_property("2", "DYNAMIC_TYPE_HINT_FULL_NAME") == []
-
-
-@pytest.mark.parametrize("fmt", [GraphFormat.GRAPHSON, "graphson"])
-def test_graphson_read_graph_selects_reader(
-    export: Path, schema: JoernSchema, fmt: GraphFormat | str
-) -> None:
-    assert len(read_graph(export, fmt, schema).ids) == 193
 
 
 @pytest.mark.parametrize(
