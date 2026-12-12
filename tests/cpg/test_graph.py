@@ -98,7 +98,7 @@ def add_edge(storage: Storage) -> AddEdge:
 
 
 def _ids(nodes: Any) -> list[str]:
-    return [n.id for n in nodes]
+    return [n.node_id for n in nodes]
 
 
 # Construction
@@ -138,7 +138,7 @@ def test_cpg_graph_node_existing_id_returns_cpg_node(
     node = graph.node("n1")
 
     assert isinstance(node, CpgNode)
-    assert node.id == "n1"
+    assert node.node_id == "n1"
 
 
 @pytest.mark.parametrize(
@@ -175,7 +175,7 @@ def test_cpg_graph_edge_existing_id_returns_cpg_edge(
     edge = graph.edge("1", "2", "PARENT_OF")
 
     assert isinstance(edge, CpgEdge)
-    assert edge.id == ("1", "2", "PARENT_OF", 0)
+    assert edge.edge_id == ("1", "2", "PARENT_OF", 0)
 
 
 @pytest.mark.parametrize(
@@ -195,7 +195,7 @@ def test_cpg_graph_edge_missing_id_raises_edge_not_found(
         graph.edge(*components)
 
     error = excinfo.value
-    assert (error.from_id, error.to_id, error.edge_type) == components
+    assert (error.source, error.target, error.edge_type) == components
 
 
 def test_cpg_graph_edge_storage_failure_propagates_unchanged() -> None:
@@ -283,7 +283,7 @@ def test_cpg_graph_relation_where_condition_filters_edges(
     graph: CpgGraph, relations: None, method: str, nid: str, expected: list[str]
 ) -> None:
     def to_three_or_five(edge: CpgEdge) -> bool:
-        return edge.to_nid in ("3", "5")
+        return edge.target_id in ("3", "5")
 
     found = getattr(graph, method)(graph.node(nid), where=to_three_or_five)
 
@@ -328,7 +328,7 @@ def test_cpg_graph_top_file_node_file_node_returns_itself(
     storage.add_node("f")
     storage.set_node_properties("f", {"type": "File"})
 
-    assert graph.top_file_node(graph.node("f")).id == "f"
+    assert graph.top_file_node(graph.node("f")).node_id == "f"
 
 
 @pytest.mark.parametrize(
@@ -344,7 +344,7 @@ def test_cpg_graph_top_file_node_toplevel_flag_returns_itself(
     storage.add_node("t")
     storage.set_node_properties("t", {"flags": flags})
 
-    assert graph.top_file_node(graph.node("t")).id == "t"
+    assert graph.top_file_node(graph.node("t")).node_id == "t"
 
 
 @pytest.mark.parametrize(
@@ -362,7 +362,7 @@ def test_cpg_graph_top_file_node_follows_ancestor_edges(
     add_edge("mid", "leaf", edge_type)
     storage.set_node_properties("file", {"type": "File"})
 
-    assert graph.top_file_node(graph.node("leaf")).id == "file"
+    assert graph.top_file_node(graph.node("leaf")).node_id == "file"
 
 
 def test_cpg_graph_top_file_node_skips_dead_end_predecessor(
@@ -372,7 +372,7 @@ def test_cpg_graph_top_file_node_skips_dead_end_predecessor(
     add_edge("file", "leaf", "PARENT_OF")
     storage.set_node_properties("file", {"type": "File"})
 
-    assert graph.top_file_node(graph.node("leaf")).id == "file"
+    assert graph.top_file_node(graph.node("leaf")).node_id == "file"
 
 
 def test_cpg_graph_top_file_node_returns_first_in_incidence_order(
@@ -383,7 +383,7 @@ def test_cpg_graph_top_file_node_returns_first_in_incidence_order(
     storage.set_node_properties("file_a", {"type": "File"})
     storage.set_node_properties("file_b", {"type": "File"})
 
-    assert graph.top_file_node(graph.node("leaf")).id == "file_b"
+    assert graph.top_file_node(graph.node("leaf")).node_id == "file_b"
 
 
 def test_cpg_graph_top_file_node_searches_depth_first(
@@ -395,7 +395,7 @@ def test_cpg_graph_top_file_node_searches_depth_first(
     storage.set_node_properties("near", {"type": "File"})
     storage.set_node_properties("far", {"type": "File"})
 
-    assert graph.top_file_node(graph.node("leaf")).id == "far"
+    assert graph.top_file_node(graph.node("leaf")).node_id == "far"
 
 
 def test_cpg_graph_top_file_node_other_edge_type_is_not_followed(
@@ -440,10 +440,10 @@ def test_cpg_graph_top_file_node_follows_storage_change(
     add_edge("old", "leaf", "PARENT_OF")
     storage.set_node_properties("old", {"type": "File"})
     leaf = graph.node("leaf")
-    assert graph.top_file_node(leaf).id == "old"
+    assert graph.top_file_node(leaf).node_id == "old"
 
     storage.set_node_properties("old", {"type": "AST"})
     add_edge("new", "old", "PARENT_OF")
     storage.set_node_properties("new", {"type": "File"})
 
-    assert graph.top_file_node(leaf).id == "new"
+    assert graph.top_file_node(leaf).node_id == "new"

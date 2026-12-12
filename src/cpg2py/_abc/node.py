@@ -17,25 +17,25 @@ class NodeQuerier(abc.ABC):  # noqa: B024
         properties: Property dictionary of the node.
     """
 
-    def __init__(self, graph: Storage, nid: str) -> None:
+    def __init__(self, storage: Storage, node_id: str) -> None:
         """Initialize node querier and validates node existence.
 
         Args:
-            graph: Storage instance containing the graph.
-            nid: Node identifier.
+            storage: Storage that holds the node.
+            node_id: Node identifier.
 
         Raises:
-            NodeNotFoundError: If node does not exist in the graph.
+            NodeNotFoundError: If the storage holds no such node.
         """
-        self.__nid: str = str(nid)
-        self.__graph: Storage = graph
-        if not graph.contains_node(self.__nid):
-            raise NodeNotFoundError(str(nid))
+        self.__node_id: str = str(node_id)
+        self.__storage: Storage = storage
+        if not storage.contains_node(self.__node_id):
+            raise NodeNotFoundError(self.__node_id)
 
     @property
     def node_id(self) -> str:
         """Return the node identifier."""
-        return self.__nid
+        return self.__node_id
 
     @property
     def properties(self) -> dict[str, Any]:
@@ -44,24 +44,36 @@ class NodeQuerier(abc.ABC):  # noqa: B024
         Raises:
             NodeNotFoundError: If the node was removed.
         """
-        return self.__graph.node_properties(self.__nid)
+        return self.__storage.node_properties(self.__node_id)
 
-    def get_property(self, *prop_names: str) -> Any | None:
-        """Return the first non-None value of the given property names.
+    def get_property(self, name: str) -> Any | None:
+        """Return the value of one property.
 
         Args:
-            prop_names: Property name alternatives to try.
+            name: Property key.
 
         Returns:
-            First found value, or None if none found.
+            The value, or None when the node lacks the key.
 
         Raises:
             NodeNotFoundError: If the node was removed.
         """
-        prop_values = (
-            self.__graph.node_property(self.__nid, p_name) for p_name in prop_names
-        )
-        return next((value for value in prop_values if value is not None), None)
+        return self.__storage.node_property(self.__node_id, name)
+
+    def first_property(self, *names: str) -> Any | None:
+        """Return the first non-None value of the given property keys.
+
+        Args:
+            names: Property keys to try in order.
+
+        Returns:
+            First value that is not None, or None when no key gives one.
+
+        Raises:
+            NodeNotFoundError: If the node was removed.
+        """
+        values = (self.get_property(name) for name in names)
+        return next((value for value in values if value is not None), None)
 
     def set_property(self, key: str, value: Any) -> None:
         """Set single node property value.
@@ -73,7 +85,7 @@ class NodeQuerier(abc.ABC):  # noqa: B024
         Raises:
             NodeNotFoundError: If the node was removed.
         """
-        self.__graph.set_node_property(self.__nid, key, value)
+        self.__storage.set_node_property(self.__node_id, key, value)
 
     def set_properties(self, props: dict[str, Any]) -> None:
         """Update multiple node properties at once.
@@ -84,4 +96,4 @@ class NodeQuerier(abc.ABC):  # noqa: B024
         Raises:
             NodeNotFoundError: If the node was removed.
         """
-        self.__graph.set_node_properties(self.__nid, props)
+        self.__storage.set_node_properties(self.__node_id, props)

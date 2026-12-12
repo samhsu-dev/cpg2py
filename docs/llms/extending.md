@@ -13,7 +13,7 @@ from cpg2py import EdgeQuerier, GraphQuerier, NodeQuerier, Storage
 class MyNode(NodeQuerier):
     @property
     def name(self) -> str | None:
-        return self.get_property("name", "name:str")
+        return self.first_property("name", "name:str")
 
 
 class MyEdge(EdgeQuerier):
@@ -41,8 +41,8 @@ graph = MyGraph(storage)
 Constructors:
 
 - **`GraphQuerier(target: Storage)`** — Wraps a storage.
-- **`NodeQuerier(graph: Storage, nid: str)`** — Views one node. Raises `NodeNotFoundError` when it is absent.
-- **`EdgeQuerier(graph: Storage, f_nid: str, t_nid: str, e_type: str, key: int = 0)`** — Views one edge. Raises `EdgeNotFoundError` when it is absent.
+- **`NodeQuerier(storage: Storage, node_id: str)`** — Views one node. Raises `NodeNotFoundError` when it is absent.
+- **`EdgeQuerier(storage: Storage, source: str, target: str, edge_type: str, key: int = 0)`** — Views one edge. Raises `EdgeNotFoundError` when it is absent.
 
 Abstract methods of `GraphQuerier` (implement both):
 
@@ -51,7 +51,7 @@ Abstract methods of `GraphQuerier` (implement both):
 
 Inherited methods of `GraphQuerier`: `storage`, `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants`, `ancestors`; signatures as on [CPG graph](cpg-graph.md).
 
-Inherited members of `NodeQuerier`: `node_id`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`. `EdgeQuerier` adds `edge_id`, `from_nid`, `to_nid`, `edge_type`, `edge_key`.
+Inherited members of `NodeQuerier`: `node_id`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(key, value)`, `set_properties(props)`. `EdgeQuerier` adds `edge_id`, `source_id`, `target_id`, `edge_type`, `edge_key`.
 
 ```python
 print([n.node_id for n in graph.descendants(graph.node("1"))])  # ['2', '3']
@@ -69,5 +69,5 @@ print([n.node_id for n in graph.descendants(graph.node("1"), max_depth=1)])  # [
 - `node` and `edge` overrides return a querier or raise `NodeNotFoundError` / `EdgeNotFoundError`; they never return `None`.
 - The inherited methods pass the node identifier, and all four parts of an edge identifier, by position.
 - An exception raised by `node` or `edge` propagates out of `nodes`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors`.
-- `get_property(*names)` returns the first value that is not `None`; list schema variants such as `"lineno:int", "lineno"` in priority order.
+- `get_property(name)` reads one property key; `first_property(*names)` returns the first value that is not `None`, so list schema variants such as `"lineno:int", "lineno"` in priority order.
 - `NodeQuerier` and `EdgeQuerier` declare no abstract methods; subclass them only to add accessors.

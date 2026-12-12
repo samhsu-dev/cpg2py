@@ -235,7 +235,7 @@ def test_graph_querier_parallel_edges_pass_their_edge_keys(
     eid = tree_storage.add_edge("1", "2", "T")
     tree_storage.set_edge_property(eid, "w", 1)
 
-    assert [e.edge_key for e in tree.edges(lambda e: e.from_nid == "1")] == [
+    assert [e.edge_key for e in tree.edges(lambda e: e.source_id == "1")] == [
         0,
         0,
         1,

@@ -43,7 +43,7 @@ from cpg2py import load_cpg_graph, save_tsv
 
 graph = load_cpg_graph(Path("nodes.csv"), Path("rels.csv"))
 func = graph.first_node(lambda n: n.type == "AST_FUNC_DECL")
-print(func.id, func.name, func.line_num)  # 2 main 3
+print(func.node_id, func.name, func.line_number)  # 2 main 3
 print([c.name for c in graph.children(func)])  # ['x']
 save_tsv(graph.storage, "out/nodes.csv", "out/rels.csv")
 ```
@@ -72,14 +72,14 @@ Constructors and writer:
 - **`flows_to(node: CpgNode, where=...)`** / **`flows_from(node: CpgNode, where=...)`** — Same, over `FLOWS_TO` edges.
 - **`descendants(node: CpgNode, where=..., max_depth: int | None = None)`** / **`ancestors(node: CpgNode, where=..., max_depth: int | None = None)`** — Every node reachable over outgoing / incoming edges the condition accepts, nearest first, excluding `node`; `max_depth=k` keeps the nodes at most `k` edges away, and a negative `max_depth` raises `ValueError`.
 
-`CpgNode` accessors: `id`, `code`, `label`, `flags` (`list[str]`), `line_num`, `children_num`, `func_id`, `end_num` (`int | None`), `class_name`, `namespace`, `name`, `comment`, `type`; plus `node_id`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
+`CpgNode` accessors: `code`, `label`, `flags` (`list[str]`), `line_number`, `child_index`, `func_id`, `end_line_number` (`int | None`), `class_name`, `namespace`, `name`, `comment`, `type`; plus `node_id`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
 
-`CpgEdge` accessors: `id` (the 4-tuple `(from, to, type, key)`), `start`, `end` (`int | None`), `type`, `var`; plus `edge_id`, `from_nid`, `to_nid`, `edge_type`, `edge_key`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
+`CpgEdge` accessors: `start`, `end` (`int | None`), `type`, `variable` (property `var`); plus `edge_id` (the 4-tuple `(source, target, edge type, edge key)`), `source_id`, `target_id`, `edge_type`, `edge_key`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
 
 ```python
 var = graph.node("3")
-print([p.id for p in graph.flows_to(var)], graph.top_file_node(var).name)  # ['2'] f.php
-print([e.var for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
+print([p.node_id for p in graph.flows_to(var)], graph.top_file_node(var).name)  # ['2'] f.php
+print([e.variable for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 ```
 
 ## Configuration
@@ -94,8 +94,8 @@ print([e.var for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 ## Gotchas
 
 - `CpgNode.flags` returns `[]` for a missing column and `['']` for an empty cell.
-- `CpgNode.line_num` and the other `int` accessors return `None` for a value that is not all digits.
-- `CpgEdge.start` and `CpgEdge.end` raise `ValueError` when the edge has no `start` or `end` property and its node identifier is not numeric.
+- `CpgNode.line_number` and the other `int` accessors return `None` for a value that is not all digits.
+- `CpgEdge.start` and `CpgEdge.end` return `None` when the edge has no all-digit `start` or `end` property and its source or target node identifier is not all digits.
 - `CpgEdge.type` reads the `type` property; `CpgEdge.edge_type` reads the edge identifier.
 - A second CSV row with an existing node identifier or edge overwrites the properties of the same keys.
 - The traversal methods return generators; wrap them in `list()` to iterate twice.
@@ -115,7 +115,7 @@ from cpg2py import EdgeQuerier, GraphQuerier, NodeQuerier, Storage
 class MyNode(NodeQuerier):
     @property
     def name(self) -> str | None:
-        return self.get_property("name", "name:str")
+        return self.first_property("name", "name:str")
 
 
 class MyEdge(EdgeQuerier):
@@ -143,8 +143,8 @@ graph = MyGraph(storage)
 Constructors:
 
 - **`GraphQuerier(target: Storage)`** — Wraps a storage.
-- **`NodeQuerier(graph: Storage, nid: str)`** — Views one node. Raises `NodeNotFoundError` when it is absent.
-- **`EdgeQuerier(graph: Storage, f_nid: str, t_nid: str, e_type: str, key: int = 0)`** — Views one edge. Raises `EdgeNotFoundError` when it is absent.
+- **`NodeQuerier(storage: Storage, node_id: str)`** — Views one node. Raises `NodeNotFoundError` when it is absent.
+- **`EdgeQuerier(storage: Storage, source: str, target: str, edge_type: str, key: int = 0)`** — Views one edge. Raises `EdgeNotFoundError` when it is absent.
 
 Abstract methods of `GraphQuerier` (implement both):
 
@@ -153,7 +153,7 @@ Abstract methods of `GraphQuerier` (implement both):
 
 Inherited methods of `GraphQuerier`: `storage`, `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants`, `ancestors`; signatures as on [CPG graph](cpg-graph.md).
 
-Inherited members of `NodeQuerier`: `node_id`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`. `EdgeQuerier` adds `edge_id`, `from_nid`, `to_nid`, `edge_type`, `edge_key`.
+Inherited members of `NodeQuerier`: `node_id`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(key, value)`, `set_properties(props)`. `EdgeQuerier` adds `edge_id`, `source_id`, `target_id`, `edge_type`, `edge_key`.
 
 ```python
 print([n.node_id for n in graph.descendants(graph.node("1"))])  # ['2', '3']
@@ -171,7 +171,7 @@ print([n.node_id for n in graph.descendants(graph.node("1"), max_depth=1)])  # [
 - `node` and `edge` overrides return a querier or raise `NodeNotFoundError` / `EdgeNotFoundError`; they never return `None`.
 - The inherited methods pass the node identifier, and all four parts of an edge identifier, by position.
 - An exception raised by `node` or `edge` propagates out of `nodes`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors`.
-- `get_property(*names)` returns the first value that is not `None`; list schema variants such as `"lineno:int", "lineno"` in priority order.
+- `get_property(name)` reads one property key; `first_property(*names)` returns the first value that is not `None`, so list schema variants such as `"lineno:int", "lineno"` in priority order.
 - `NodeQuerier` and `EdgeQuerier` declare no abstract methods; subclass them only to add accessors.
 # Joern graph
 
@@ -215,9 +215,9 @@ Constructors and writer:
 - **`add_call_edge(call: JoernNode, method: JoernNode) -> JoernEdge`** — Adds the edge `(call, method, "CALL", 0)` and returns it; returns the existing `CALL` edge between them and adds nothing when one exists. Raises `ValueError` when `call` is not labelled `CALL` or `method` is not labelled `METHOD`.
 - **`save(path: Path | str) -> dict[str, str]`** — `save_flatgraph(self.storage, path, self.schema)`.
 
-`JoernNode` accessors (each `None` when the property is absent): `label` (property `label`), `name` (`NAME`), `full_name` (`FULL_NAME`), `method_full_name` (`METHOD_FULL_NAME`), `signature` (`SIGNATURE`), `code` (`CODE`), `filename` (`FILENAME`), `line_number` (`LINE_NUMBER`, `int`); plus `node_id`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
+`JoernNode` accessors (each `None` when the property is absent): `label` (property `label`), `name` (`NAME`), `full_name` (`FULL_NAME`), `method_full_name` (`METHOD_FULL_NAME`), `signature` (`SIGNATURE`), `code` (`CODE`), `filename` (`FILENAME`), `line_number` (`LINE_NUMBER`, `int`); plus `node_id`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
 
-`JoernEdge` accessors: `variable` (property `VARIABLE` of a `REACHING_DEF` edge, else `None`); plus `edge_id`, `from_nid`, `to_nid`, `edge_type`, `edge_key`, `properties`, `get_property(*names)`.
+`JoernEdge` accessors: `variable` (property `VARIABLE` of a `REACHING_DEF` edge, else `None`); plus `edge_id`, `source_id`, `target_id`, `edge_type`, `edge_key`, `properties`, `get_property(name)`, `first_property(*names)`.
 
 ```python
 call = next(iter(graph.calls()))

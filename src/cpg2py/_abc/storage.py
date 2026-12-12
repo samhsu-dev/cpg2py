@@ -23,7 +23,7 @@ def _edge_id(edge_id: _EdgeArg | tuple[Any, ...]) -> EdgeId:
 
 
 def _edge_not_found(edge: EdgeId) -> EdgeNotFoundError:
-    return EdgeNotFoundError(edge[0], edge[1], edge[2], key=edge[3])
+    return EdgeNotFoundError(*edge)
 
 
 class Storage:

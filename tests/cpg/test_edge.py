@@ -1,19 +1,18 @@
 """Tests of the CpgEdge column accessors (cpg2py._cpg.edge).
 
-test_cpg_edge_id_returns_edge_identifier:
-    id is the edge identifier tuple of strings.
 test_cpg_edge_end_point_reads_column_as_int:
     start and end convert their columns of digits to int.
 test_cpg_edge_end_point_prefers_first_listed_column:
     The plain column wins over the suffixed column.
 test_cpg_edge_end_point_without_number_falls_back_to_node_id:
     A missing or non-digit column gives the endpoint node id.
-test_cpg_edge_end_point_non_numeric_node_id_raises_value_error:
-    The fallback raises ValueError for a non-numeric node id.
+test_cpg_edge_end_point_non_numeric_node_id_returns_none:
+    Without a column of digits and with a node id that is not all
+    digits, start and end are None.
 test_cpg_edge_type_reads_first_present_column:
     type reads "type", else "type:TYPE", else None.
-test_cpg_edge_var_returns_column_value:
-    var reads the "var" column, or None when absent.
+test_cpg_edge_variable_returns_column_value:
+    variable reads the "var" column, or None when absent.
 """
 
 from __future__ import annotations
@@ -35,10 +34,6 @@ def make_edge(storage_with_single_edge: Storage) -> Any:
         return CpgGraph(storage_with_single_edge).edge("1", "2", "T")
 
     return make
-
-
-def test_cpg_edge_id_returns_edge_identifier(make_edge: Any) -> None:
-    assert make_edge({}).id == ("1", "2", "T", 0)
 
 
 @pytest.mark.parametrize(
@@ -95,11 +90,13 @@ def test_cpg_edge_end_point_without_number_falls_back_to_node_id(
 @pytest.mark.parametrize(
     "accessor,node_ids",
     [
-        ("start", ("a", "2")),  # source id is not numeric
-        ("end", ("1", "b")),  # target id is not numeric
+        ("start", ("a", "2")),  # source id is letters
+        ("end", ("1", "b")),  # target id is letters
+        ("start", ("-1", "2")),  # sign is not a digit
+        ("end", ("1", "")),  # empty target id
     ],
 )
-def test_cpg_edge_end_point_non_numeric_node_id_raises_value_error(
+def test_cpg_edge_end_point_non_numeric_node_id_returns_none(
     storage: Storage, accessor: str, node_ids: tuple[str, str]
 ) -> None:
     for nid in node_ids:
@@ -107,8 +104,7 @@ def test_cpg_edge_end_point_non_numeric_node_id_raises_value_error(
     storage.add_edge(node_ids[0], node_ids[1], "T")
     edge = CpgGraph(storage).edge(node_ids[0], node_ids[1], "T")
 
-    with pytest.raises(ValueError):
-        getattr(edge, accessor)
+    assert getattr(edge, accessor) is None
 
 
 @pytest.mark.parametrize(
@@ -133,7 +129,7 @@ def test_cpg_edge_type_reads_first_present_column(
         ({}, None),  # absent
     ],
 )
-def test_cpg_edge_var_returns_column_value(
+def test_cpg_edge_variable_returns_column_value(
     make_edge: Any, props: dict[str, str], expected: str | None
 ) -> None:
-    assert make_edge(props).var == expected
+    assert make_edge(props).variable == expected

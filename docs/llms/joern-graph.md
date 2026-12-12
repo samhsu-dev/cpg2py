@@ -40,9 +40,9 @@ Constructors and writer:
 - **`add_call_edge(call: JoernNode, method: JoernNode) -> JoernEdge`** — Adds the edge `(call, method, "CALL", 0)` and returns it; returns the existing `CALL` edge between them and adds nothing when one exists. Raises `ValueError` when `call` is not labelled `CALL` or `method` is not labelled `METHOD`.
 - **`save(path: Path | str) -> dict[str, str]`** — `save_flatgraph(self.storage, path, self.schema)`.
 
-`JoernNode` accessors (each `None` when the property is absent): `label` (property `label`), `name` (`NAME`), `full_name` (`FULL_NAME`), `method_full_name` (`METHOD_FULL_NAME`), `signature` (`SIGNATURE`), `code` (`CODE`), `filename` (`FILENAME`), `line_number` (`LINE_NUMBER`, `int`); plus `node_id`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
+`JoernNode` accessors (each `None` when the property is absent): `label` (property `label`), `name` (`NAME`), `full_name` (`FULL_NAME`), `method_full_name` (`METHOD_FULL_NAME`), `signature` (`SIGNATURE`), `code` (`CODE`), `filename` (`FILENAME`), `line_number` (`LINE_NUMBER`, `int`); plus `node_id`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
 
-`JoernEdge` accessors: `variable` (property `VARIABLE` of a `REACHING_DEF` edge, else `None`); plus `edge_id`, `from_nid`, `to_nid`, `edge_type`, `edge_key`, `properties`, `get_property(*names)`.
+`JoernEdge` accessors: `variable` (property `VARIABLE` of a `REACHING_DEF` edge, else `None`); plus `edge_id`, `source_id`, `target_id`, `edge_type`, `edge_key`, `properties`, `get_property(name)`, `first_property(*names)`.
 
 ```python
 call = next(iter(graph.calls()))

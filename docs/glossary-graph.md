@@ -43,7 +43,7 @@ Routing file: [glossary.md](glossary.md).
 ### Edge identifier
 - **Definition:** The 4-tuple of source node identifier, target node identifier, edge type and edge key that names one edge of a storage; a triple names the edge with edge key `0`.
 - **Example:** edge CSV row `1	2	PARENT_OF` under header `start	end	type` → `("1", "2", "PARENT_OF", 0)`.
-- **Source:** `src/cpg2py/_abc/storage.py` `EdgeId`; `src/cpg2py/_abc/edge.py` `edge_id`
+- **Source:** `src/cpg2py/_abc/storage.py` `EdgeId`; `src/cpg2py/_abc/edge.py` `edge_id`, `source_id`, `target_id`
 
 ### Node label
 - **Definition:** The Joern node type of a node, stored as its property `label`.
@@ -83,6 +83,11 @@ Routing file: [glossary.md](glossary.md).
 - **Definition:** For a given node, the first node reached by following `PARENT_OF`, `ENTRY` and `EXIT` edges from target to source, starting at the node itself, whose `type` property is `File` or whose `flags` include `TOPLEVEL_FILE`.
 - **Example:** nodes `1` (type `File`), `2`, `3` with `PARENT_OF` edges `1→2` and `2→3` → the top file node of `3` is `1`.
 - **Source:** `src/cpg2py/_cpg/graph.py` `top_file_node`
+
+### Child index
+- **Definition:** The position of a node among the child nodes of its abstract syntax tree parent, as the exporter numbers it, stored as the node property `childnum`.
+- **Example:** node CSV row `3	x	AST_VAR	0` under header `id:int	name	type	childnum:int` → child index `0`.
+- **Source:** `src/cpg2py/_cpg/node.py` `child_index`
 
 ### CPG graph querier
 - **Is a:** Graph querier

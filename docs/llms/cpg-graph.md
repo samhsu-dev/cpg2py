@@ -11,7 +11,7 @@ from cpg2py import load_cpg_graph, save_tsv
 
 graph = load_cpg_graph(Path("nodes.csv"), Path("rels.csv"))
 func = graph.first_node(lambda n: n.type == "AST_FUNC_DECL")
-print(func.id, func.name, func.line_num)  # 2 main 3
+print(func.node_id, func.name, func.line_number)  # 2 main 3
 print([c.name for c in graph.children(func)])  # ['x']
 save_tsv(graph.storage, "out/nodes.csv", "out/rels.csv")
 ```
@@ -40,14 +40,16 @@ Constructors and writer:
 - **`flows_to(node: CpgNode, where=...)`** / **`flows_from(node: CpgNode, where=...)`** — Same, over `FLOWS_TO` edges.
 - **`descendants(node: CpgNode, where=..., max_depth: int | None = None)`** / **`ancestors(node: CpgNode, where=..., max_depth: int | None = None)`** — Every node reachable over outgoing / incoming edges the condition accepts, nearest first, excluding `node`; `max_depth=k` keeps the nodes at most `k` edges away, and a negative `max_depth` raises `ValueError`.
 
-`CpgNode` accessors: `id`, `code`, `label`, `flags` (`list[str]`), `line_num`, `children_num`, `func_id`, `end_num` (`int | None`), `class_name`, `namespace`, `name`, `comment`, `type`; plus `node_id`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
+`CpgNode` accessors: `code`, `label`, `flags` (`list[str]`), `line_number`, `child_index`, `func_id`, `end_line_number` (`int | None`), `class_name`, `namespace`, `name`, `comment`, `type`; plus `node_id`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
 
-`CpgEdge` accessors: `id` (the 4-tuple `(from, to, type, key)`), `start`, `end` (`int | None`), `type`, `var`; plus `edge_id`, `from_nid`, `to_nid`, `edge_type`, `edge_key`, `properties`, `get_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
+`CpgEdge` accessors: `start`, `end` (`int | None`), `type`, `variable` (property `var`); plus `edge_id` (the 4-tuple `(source, target, edge type, edge key)`), `source_id`, `target_id`, `edge_type`, `edge_key`, `properties`, `get_property(name)`, `first_property(*names)`, `set_property(key, value)`, `set_properties(props)`.
 
 ```python
 var = graph.node("3")
-print([p.id for p in graph.flows_to(var)], graph.top_file_node(var).name)  # ['2'] f.php
-print([e.var for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
+print(
+    [p.node_id for p in graph.flows_to(var)], graph.top_file_node(var).name
+)  # ['2'] f.php
+print([e.variable for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 ```
 
 ## Configuration
@@ -62,8 +64,8 @@ print([e.var for e in graph.edges(lambda e: e.type == "FLOWS_TO")])  # ['x']
 ## Gotchas
 
 - `CpgNode.flags` returns `[]` for a missing column and `['']` for an empty cell.
-- `CpgNode.line_num` and the other `int` accessors return `None` for a value that is not all digits.
-- `CpgEdge.start` and `CpgEdge.end` raise `ValueError` when the edge has no `start` or `end` property and its node identifier is not numeric.
+- `CpgNode.line_number` and the other `int` accessors return `None` for a value that is not all digits.
+- `CpgEdge.start` and `CpgEdge.end` return `None` when the edge has no all-digit `start` or `end` property and its source or target node identifier is not all digits.
 - `CpgEdge.type` reads the `type` property; `CpgEdge.edge_type` reads the edge identifier.
 - A second CSV row with an existing node identifier or edge overwrites the properties of the same keys.
 - The traversal methods return generators; wrap them in `list()` to iterate twice.

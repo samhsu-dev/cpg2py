@@ -59,9 +59,9 @@ from cpg2py import load_cpg_graph
 
 graph = load_cpg_graph("nodes.csv", "rels.csv")
 func = graph.node("2")
-print(func.name, func.line_num)
+print(func.name, func.line_number)
 print([child.name for child in graph.children(func)])
-print([node.id for node in graph.flows_to(graph.node("3"))])
+print([node.node_id for node in graph.flows_to(graph.node("3"))])
 print(graph.top_file_node(graph.node("3")).name)
 ```
 
@@ -83,17 +83,18 @@ All names are imported from `cpg2py`.
 | `save_flatgraph` | `save_flatgraph(storage: Storage, path: Path \| str, schema: JoernSchema \| None = None) -> dict[str, str]` — writes a flatgraph file that Joern 4 loads; returns the changed node identifiers |
 | `JoernGraph` | `JoernGraph(target: Storage, schema: JoernSchema \| None = None)` — `schema`, `nodes_by_label`, `calls`, `methods`, `callees`, `callers`, `add_call_edge`, `save`, and the queries of `GraphQuerier` |
 | `JoernNode` | node view — `label`, `name`, `full_name`, `method_full_name`, `signature`, `code`, `filename`, `line_number` |
-| `JoernEdge` | edge view — `variable`, `from_nid`, `to_nid`, `edge_type`, `edge_key` |
+| `JoernEdge` | edge view — `variable`, `edge_id`, `source_id`, `target_id`, `edge_type`, `edge_key` |
 | `GraphFormat`, `JoernSchema` | graph file format enum; the Joern schema, `JoernSchema.bundled()` for Joern 4.0.655 |
+| `PropertySpec`, `PropertyType`, `Quantity` | the type and quantity `JoernSchema.property` gives for one property of a node label |
 | `load_cpg_graph` | `load_cpg_graph(nodes: Path \| str, edges: Path \| str) -> CpgGraph` — loads a phpjoern CSV pair |
 | `save_tsv` | `save_tsv(storage: Storage, node_csv: Path \| str, edge_csv: Path \| str) -> None` — writes a phpjoern CSV pair |
 | `save_json` | `save_json(storage: Storage, path: Path \| str) -> None` — writes a JSON file that `load_storage` reads back |
 | `CpgGraph` | `CpgGraph(target: Storage)` — `node`, `edge`, `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `children`, `parents`, `flows_to`, `flows_from`, `descendants`, `ancestors`, `top_file_node` |
-| `CpgNode` | node view — `id`, `code`, `label`, `flags`, `line_num`, `children_num`, `func_id`, `class_name`, `namespace`, `name`, `end_num`, `comment`, `type` |
-| `CpgEdge` | edge view — `id`, `start`, `end`, `type`, `var`, `from_nid`, `to_nid`, `edge_type` |
+| `CpgNode` | node view — `node_id`, `code`, `label`, `flags`, `line_number`, `child_index`, `func_id`, `class_name`, `namespace`, `name`, `end_line_number`, `comment`, `type` |
+| `CpgEdge` | edge view — `edge_id`, `start`, `end`, `type`, `variable`, `source_id`, `target_id`, `edge_type`, `edge_key` |
 | `Storage` | `Storage()` — in-memory directed multigraph with node and edge properties |
 | `GraphQuerier`, `NodeQuerier`, `EdgeQuerier` | base classes for queriers of other graph schemas |
-| `CPGError` | base exception; `NodeNotFoundError`, `EdgeNotFoundError`, `TopFileNotFoundError`, `FormatError`, `SchemaError` extend it |
+| `CpgError` | base exception; `NodeNotFoundError`, `EdgeNotFoundError`, `TopFileNotFoundError`, `FormatError`, `SchemaError` extend it |
 
 Full API: [docs/design-joern.md](docs/design-joern.md), [docs/design-formats.md](docs/design-formats.md), [docs/design-cpg.md](docs/design-cpg.md), [docs/design-storage.md](docs/design-storage.md), [docs/design-querier.md](docs/design-querier.md).
 

@@ -144,7 +144,7 @@ same = storage.add_edge("1", "2", "PARENT_OF", key=0)  # first; nothing added
 save_json(storage, "graph.json")
 
 graph = CpgGraph(load_storage("graph.json"))
-print([n.id for n in graph.children(graph.node("1"))])  # ['2']
+print([n.node_id for n in graph.children(graph.node("1"))])  # ['2']
 ```
 
 ## Open Gaps

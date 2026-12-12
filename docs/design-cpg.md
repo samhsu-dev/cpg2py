@@ -7,7 +7,7 @@ The [graph querier](glossary-graph.md#graph-querier) for a [code property graph 
 - **Classes**: `CpgGraph`, `CpgNode`, `CpgEdge`
 - **Relationships**: `CpgGraph` extends `GraphQuerier[CpgNode, CpgEdge]`; `CpgNode` extends `NodeQuerier`; `CpgEdge` extends `EdgeQuerier`; `load_cpg_graph` creates a `Storage` and returns a `CpgGraph` over it; `save_tsv` writes a `Storage` in the layout `load_cpg_graph` reads.
 - **Abstract**: none
-- **Exceptions**: `TopFileNotFoundError` extends `CPGError`, raised by `CpgGraph.top_file_node`; `CpgGraph` raises `NodeNotFoundError` and `EdgeNotFoundError` (defined in [design-querier.md](design-querier.md)).
+- **Exceptions**: `TopFileNotFoundError` extends `CpgError`, raised by `CpgGraph.top_file_node`; `CpgGraph` raises `NodeNotFoundError` and `EdgeNotFoundError` (defined in [design-querier.md](design-querier.md)).
 - **Dependency roles**: Orchestrator: `CpgGraph`. Data views: `CpgNode`, `CpgEdge`. Helpers: `load_cpg_graph`, `save_tsv`, `get_logger`, `set_log_level`.
 
 ## Class Specifications
@@ -61,37 +61,35 @@ Methods:
 
 ### CpgNode
 
-- **Responsibility**: reads the Joern node properties under typed names. Each accessor returns the first property found among the listed keys (`NodeQuerier.get_property`).
-- **Input and errors**: each accessor is a property with no input and raises no exception.
+- **Responsibility**: reads the Joern node properties under typed names. Each accessor returns the first property found among the listed keys (`NodeQuerier.first_property`).
+- **Input and errors**: each accessor is a property with no input and raises `NodeNotFoundError` once the node is removed.
 
 | Accessor | Behavior (keys tried) | Output |
 |----------|-----------------------|--------|
-| `id -> str` | none | the node identifier |
 | `code -> str \| None` | `code` | value |
 | `label -> str \| None` | `labels:label`, `labels` | value |
 | `flags -> list[str]` | `flags:string_array`, `flags:string[]`, `flags` | value split on single spaces; `[]` when absent, `['']` for an empty cell |
-| `line_num -> int \| None` | `lineno:int`, `lineno` | `int` when the text is all digits, else `None` |
-| `children_num -> int \| None` | `childnum:int`, `childnum` | same conversion |
+| `line_number -> int \| None` | `lineno:int`, `lineno` | `int` when the text is all digits, else `None` |
+| `child_index -> int \| None` | `childnum:int`, `childnum` | the [child index](glossary-graph.md#child-index), same conversion |
 | `func_id -> int \| None` | `funcid:int`, `funcid` | same conversion |
 | `class_name -> str \| None` | `classname` | value |
 | `namespace -> str \| None` | `namespace` | value |
 | `name -> str \| None` | `name` | value |
-| `end_num -> int \| None` | `endlineno:int`, `endlineno` | same conversion |
+| `end_line_number -> int \| None` | `endlineno:int`, `endlineno` | same conversion |
 | `comment -> str \| None` | `doccomment` | value |
 | `type -> str \| None` | `type` | value |
 
 ### CpgEdge
 
 - **Responsibility**: reads the Joern edge properties under typed names.
-- **Input**: each accessor is a property with no input.
+- **Input and errors**: each accessor is a property with no input and raises `EdgeNotFoundError` once the edge is removed.
 
-| Accessor | Behavior (keys tried) | Output | Errors |
-|----------|-----------------------|--------|--------|
-| `id -> EdgeId` | none | the edge identifier | none |
-| `start -> int \| None` | `start`, `start:START_ID` | `int` when all digits, else `int(from_nid)` | `ValueError` for a non-numeric source |
-| `end -> int \| None` | `end`, `end:END_ID` | same, with `to_nid` | `ValueError` for a non-numeric target |
-| `type -> str \| None` | `type`, `type:TYPE` | value | none |
-| `var -> str \| None` | `var` | value | none |
+| Accessor | Behavior (keys tried) | Output |
+|----------|-----------------------|--------|
+| `start -> int \| None` | `start`, `start:START_ID` | `int` when the text is all digits; else `source_id` as an `int` when that is all digits; else `None` |
+| `end -> int \| None` | `end`, `end:END_ID` | same, with `target_id` |
+| `type -> str \| None` | `type`, `type:TYPE` | value |
+| `variable -> str \| None` | `var` | value |
 
 ## Function Specifications
 
@@ -128,7 +126,7 @@ from cpg2py import NodeNotFoundError, load_cpg_graph
 
 graph = load_cpg_graph(Path("nodes.csv"), Path("rels.csv"))
 var = graph.first_node(lambda n: n.type == "AST_VAR")
-print([p.id for p in graph.parents(var)], graph.top_file_node(var).name)
+print([p.node_id for p in graph.parents(var)], graph.top_file_node(var).name)
 print([e.edge_id for e in graph.edges(lambda e: e.edge_type == "FLOWS_TO")])
 try:
     graph.node("99")

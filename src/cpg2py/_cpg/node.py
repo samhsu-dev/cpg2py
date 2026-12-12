@@ -12,25 +12,22 @@ class CpgNode(NodeQuerier):
     decimal number.
 
     Attributes:
-        id: Node identifier, the same as node_id.
         code: Column "code".
         label: Column "labels:label" or "labels".
         flags: Column "flags:string_array", "flags:string[]" or "flags"
             split at spaces; empty when absent.
-        line_num: Column "lineno:int" or "lineno" as an integer.
-        children_num: Column "childnum:int" or "childnum" as an integer.
+        line_number: Column "lineno:int" or "lineno" as an integer.
+        child_index: Column "childnum:int" or "childnum" as an integer,
+            the child index of the node.
         func_id: Column "funcid:int" or "funcid" as an integer.
         class_name: Column "classname".
         namespace: Column "namespace".
         name: Column "name".
-        end_num: Column "endlineno:int" or "endlineno" as an integer.
+        end_line_number: Column "endlineno:int" or "endlineno" as an
+            integer.
         comment: Column "doccomment".
         type: Column "type".
     """
-
-    @property
-    def id(self) -> str:
-        return self.node_id
 
     @property
     def code(self) -> str | None:
@@ -38,26 +35,26 @@ class CpgNode(NodeQuerier):
 
     @property
     def label(self) -> str | None:
-        return self.get_property("labels:label", "labels")
+        return self.first_property("labels:label", "labels")
 
     @property
     def flags(self) -> list[str]:
-        flags_str = self.get_property("flags:string_array", "flags:string[]", "flags")
+        flags_str = self.first_property("flags:string_array", "flags:string[]", "flags")
         return str(flags_str).split(" ") if flags_str is not None else []
 
     @property
-    def line_num(self) -> int | None:
-        linenum_str = str(self.get_property("lineno:int", "lineno"))
-        return int(linenum_str) if linenum_str.isnumeric() else None
+    def line_number(self) -> int | None:
+        line_str = str(self.first_property("lineno:int", "lineno"))
+        return int(line_str) if line_str.isnumeric() else None
 
     @property
-    def children_num(self) -> int | None:
-        num_str = str(self.get_property("childnum:int", "childnum"))
-        return int(num_str) if num_str.isnumeric() else None
+    def child_index(self) -> int | None:
+        index_str = str(self.first_property("childnum:int", "childnum"))
+        return int(index_str) if index_str.isnumeric() else None
 
     @property
     def func_id(self) -> int | None:
-        fid_str = str(self.get_property("funcid:int", "funcid"))
+        fid_str = str(self.first_property("funcid:int", "funcid"))
         return int(fid_str) if fid_str.isnumeric() else None
 
     @property
@@ -73,8 +70,8 @@ class CpgNode(NodeQuerier):
         return self.get_property("name")
 
     @property
-    def end_num(self) -> int | None:
-        end_str = str(self.get_property("endlineno:int", "endlineno"))
+    def end_line_number(self) -> int | None:
+        end_str = str(self.first_property("endlineno:int", "endlineno"))
         return int(end_str) if end_str.isnumeric() else None
 
     @property

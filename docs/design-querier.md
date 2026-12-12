@@ -7,7 +7,7 @@ The generic [graph querier](glossary-graph.md#graph-querier), [node querier](glo
 - **Classes**: `GraphQuerier`, `NodeQuerier`, `EdgeQuerier`
 - **Relationships**: each of the three holds one `Storage`; `GraphQuerier` creates instances of its node and edge type parameters; `CpgGraph` extends `GraphQuerier[CpgNode, CpgEdge]`, `CpgNode` extends `NodeQuerier`, `CpgEdge` extends `EdgeQuerier`.
 - **Abstract**: `GraphQuerier` (implemented by `CpgGraph`); `NodeQuerier` (extended by `CpgNode`) and `EdgeQuerier` (extended by `CpgEdge`) declare no abstract method, so a subclass with no additions is instantiable.
-- **Exceptions**: `CPGError` extends `Exception`; `NodeNotFoundError` extends `CPGError`, raised by `NodeQuerier` and `Storage`; `EdgeNotFoundError` extends `CPGError`, raised by `EdgeQuerier` and `Storage`.
+- **Exceptions**: `CpgError` extends `Exception`; `NodeNotFoundError` extends `CpgError`, raised by `NodeQuerier` and `Storage`; `EdgeNotFoundError` extends `CpgError`, raised by `EdgeQuerier` and `Storage`.
 - **Dependency roles**: Orchestrator: `GraphQuerier`. Data views: `NodeQuerier`, `EdgeQuerier`.
 
 ## Class Specifications
@@ -81,9 +81,9 @@ Methods:
 
 Methods:
 
-- **`__init__(graph: Storage, nid: str) -> None`**
-  - **Behavior:** stores `str(nid)` and the storage after checking that the storage holds the node.
-  - **Input:** `graph`, the storage; `nid`, the node identifier.
+- **`__init__(storage: Storage, node_id: str) -> None`**
+  - **Behavior:** stores `str(node_id)` and the storage after checking that the storage holds the node.
+  - **Input:** `storage`, the storage; `node_id`, the node identifier.
   - **Output:** none.
   - **Errors:** `NodeNotFoundError` when the storage has no such node.
 - **`node_id -> str`** (property)
@@ -95,10 +95,15 @@ Methods:
   - **Input:** none.
   - **Output:** a copy of the property dictionary.
   - **Errors:** `NodeNotFoundError` once the node is removed.
-- **`get_property(*prop_names: str) -> Any | None`**
-  - **Behavior:** tries the names in order. Several names cover schema variations such as `lineno:int` and `lineno`.
-  - **Input:** `prop_names`, the property names to try.
-  - **Output:** the first value that is not `None`; `None` when none matches.
+- **`get_property(name: str) -> Any | None`**
+  - **Behavior:** reads one property of the node from the storage.
+  - **Input:** `name`, the property key.
+  - **Output:** the property value; `None` when the node lacks the key.
+  - **Errors:** `NodeNotFoundError` once the node is removed.
+- **`first_property(*names: str) -> Any | None`**
+  - **Behavior:** reads the names in order with `get_property` and stops at the first value that is not `None`. Several names cover the spellings one property has across files, such as `lineno:int` and `lineno`.
+  - **Input:** `names`, the property keys to try.
+  - **Output:** the first value that is not `None`; `None` when no name gives one or no name is given.
   - **Errors:** `NodeNotFoundError` once the node is removed, when at least one name is given.
 - **`set_property(key: str, value: Any) -> None`**
   - **Behavior:** sets one property.
@@ -119,16 +124,16 @@ Methods:
 
 Methods:
 
-- **`__init__(graph: Storage, f_nid: str, t_nid: str, e_type: str, key: int = 0) -> None`**
-  - **Behavior:** stores `(str(f_nid), str(t_nid), str(e_type), int(key))` and the storage after checking that the storage holds the edge.
-  - **Input:** `graph`, the storage; `f_nid`, `t_nid`, the source and target node identifiers; `e_type`, the edge type; `key`, the edge key.
+- **`__init__(storage: Storage, source: str, target: str, edge_type: str, key: int = 0) -> None`**
+  - **Behavior:** stores `(str(source), str(target), str(edge_type), int(key))` and the storage after checking that the storage holds the edge.
+  - **Input:** `storage`, the storage; `source`, `target`, the source and target node identifiers; `edge_type`, the edge type; `key`, the edge key.
   - **Output:** none.
   - **Errors:** `EdgeNotFoundError` when the storage has no such edge.
-- **`edge_id -> EdgeId`**, **`from_nid -> str`**, **`to_nid -> str`**, **`edge_type -> str`**, **`edge_key -> int`** (properties)
+- **`edge_id -> EdgeId`**, **`source_id -> str`**, **`target_id -> str`**, **`edge_type -> str`**, **`edge_key -> int`** (properties)
   - **Behavior:** return the [edge identifier](glossary-graph.md#edge-identifier) and its four components.
   - **Input:** none.
-  - **Output:** the edge identifier, its source, its target, its edge type and its edge key.
-- **`properties`**, **`get_property`**, **`set_property`**, **`set_properties`**
+  - **Output:** the edge identifier, the identifier of its source, the identifier of its target, its edge type and its edge key.
+- **`properties`**, **`get_property`**, **`first_property`**, **`set_property`**, **`set_properties`**
   - **Behavior:** as in `NodeQuerier`, on the edge.
   - **Input:** as in `NodeQuerier`.
   - **Output:** as in `NodeQuerier`, with "edge" in place of "node".
@@ -136,9 +141,9 @@ Methods:
 
 ## Exception / Error Types
 
-- **`CPGError(Exception)`** — base class of every cpg2py error.
+- **`CpgError(Exception)`** — base class of every cpg2py error.
 - **`NodeNotFoundError(node_id: str, message: str | None = None)`** — a node identifier names no node; attribute `node_id`; default message `Node with id '<node_id>' not found in graph`.
-- **`EdgeNotFoundError(from_id: str, to_id: str, edge_type: str, message: str | None = None, key: int = 0)`** — an edge identifier names no edge; attributes `from_id`, `to_id`, `edge_type`, `key`.
+- **`EdgeNotFoundError(source: str, target: str, edge_type: str, key: int = 0, message: str | None = None)`** — an edge identifier names no edge; attributes `source`, `target`, `edge_type`, `key`, the four components of that identifier; default message `Edge from '<source>' to '<target>' with type '<edge_type>' and key <key> not found in graph`.
 
 ## Caller Examples
 
@@ -151,7 +156,7 @@ from cpg2py import EdgeQuerier, GraphQuerier, NodeQuerier, Storage
 class MyNode(NodeQuerier):
     @property
     def name(self) -> str | None:
-        return self.get_property("name", "name:str")
+        return self.first_property("name", "name:str")
 
 
 class MyEdge(EdgeQuerier):

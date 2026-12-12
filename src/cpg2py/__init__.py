@@ -21,7 +21,10 @@ __all__ = [
     "Storage",
     "GraphFormat",
     "JoernSchema",
-    "CPGError",
+    "PropertySpec",
+    "PropertyType",
+    "Quantity",
+    "CpgError",
     "NodeNotFoundError",
     "EdgeNotFoundError",
     "TopFileNotFoundError",
@@ -32,14 +35,14 @@ __all__ = [
 from ._abc import EdgeQuerier, GraphQuerier, NodeQuerier, Storage
 from ._cpg import CpgEdge, CpgGraph, CpgNode
 from ._exceptions import (
-    CPGError,
+    CpgError,
     EdgeNotFoundError,
     FormatError,
     NodeNotFoundError,
     SchemaError,
     TopFileNotFoundError,
 )
-from ._formats import GraphFormat, JoernSchema
+from ._formats import GraphFormat, JoernSchema, PropertySpec, PropertyType, Quantity
 from ._joern import JoernEdge, JoernGraph, JoernNode, load_joern_graph
 from ._loaders import (
     load_cpg_graph,

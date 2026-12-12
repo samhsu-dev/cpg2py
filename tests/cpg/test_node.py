@@ -1,7 +1,5 @@
 """Tests of the CpgNode column accessors (cpg2py._cpg.node).
 
-test_cpg_node_id_returns_node_identifier:
-    id is the identifier the storage holds for the node.
 test_cpg_node_text_accessor_returns_column_value:
     Each text accessor reads its documented column.
 test_cpg_node_accessor_prefers_first_listed_column:
@@ -40,10 +38,6 @@ def make_node(storage: Storage, graph: CpgGraph) -> Any:
     return make
 
 
-def test_cpg_node_id_returns_node_identifier(make_node: Any) -> None:
-    assert make_node({}).id == "1"
-
-
 @pytest.mark.parametrize(
     "accessor,column",
     [
@@ -69,10 +63,10 @@ def test_cpg_node_text_accessor_returns_column_value(
     "accessor,props,expected",
     [
         ("label", {"labels:label": "A", "labels": "B"}, "A"),
-        ("line_num", {"lineno:int": "1", "lineno": "2"}, 1),
-        ("children_num", {"childnum:int": "1", "childnum": "2"}, 1),
+        ("line_number", {"lineno:int": "1", "lineno": "2"}, 1),
+        ("child_index", {"childnum:int": "1", "childnum": "2"}, 1),
         ("func_id", {"funcid:int": "1", "funcid": "2"}, 1),
-        ("end_num", {"endlineno:int": "1", "endlineno": "2"}, 1),
+        ("end_line_number", {"endlineno:int": "1", "endlineno": "2"}, 1),
         (
             "flags",
             {"flags:string_array": "A", "flags:string[]": "B", "flags": "C"},
@@ -92,13 +86,13 @@ def test_cpg_node_accessor_prefers_first_listed_column(
     [
         "code",
         "label",
-        "line_num",
-        "children_num",
+        "line_number",
+        "child_index",
         "func_id",
         "class_name",
         "namespace",
         "name",
-        "end_num",
+        "end_line_number",
         "comment",
         "type",
     ],
@@ -112,15 +106,15 @@ def test_cpg_node_accessor_absent_column_returns_none(
 @pytest.mark.parametrize(
     "accessor,column,text,expected",
     [
-        ("line_num", "lineno:int", "42", 42),  # first column
-        ("line_num", "lineno", "42", 42),  # second column
-        ("line_num", "lineno", "0", 0),  # lower boundary
-        ("children_num", "childnum:int", "5", 5),  # first column
-        ("children_num", "childnum", "5", 5),  # second column
+        ("line_number", "lineno:int", "42", 42),  # first column
+        ("line_number", "lineno", "42", 42),  # second column
+        ("line_number", "lineno", "0", 0),  # lower boundary
+        ("child_index", "childnum:int", "5", 5),  # first column
+        ("child_index", "childnum", "5", 5),  # second column
         ("func_id", "funcid:int", "10", 10),  # first column
         ("func_id", "funcid", "10", 10),  # second column
-        ("end_num", "endlineno:int", "50", 50),  # first column
-        ("end_num", "endlineno", "50", 50),  # second column
+        ("end_line_number", "endlineno:int", "50", 50),  # first column
+        ("end_line_number", "endlineno", "50", 50),  # second column
     ],
 )
 def test_cpg_node_int_accessor_converts_decimal_text(
@@ -132,10 +126,10 @@ def test_cpg_node_int_accessor_converts_decimal_text(
 @pytest.mark.parametrize(
     "accessor,column",
     [
-        ("line_num", "lineno"),
-        ("children_num", "childnum"),
+        ("line_number", "lineno"),
+        ("child_index", "childnum"),
         ("func_id", "funcid"),
-        ("end_num", "endlineno"),
+        ("end_line_number", "endlineno"),
     ],
 )
 @pytest.mark.parametrize(

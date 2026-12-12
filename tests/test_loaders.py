@@ -147,7 +147,7 @@ def test_load_cpg_graph_loads_csv_returns_load_cpg_graph(data_dir: Path) -> None
 
     assert isinstance(graph, CpgGraph)
     assert graph.node("1").name == "node1"
-    assert graph.edge("1", "2", "PARENT_OF").var == "x"
+    assert graph.edge("1", "2", "PARENT_OF").variable == "x"
 
 
 @pytest.mark.parametrize(
