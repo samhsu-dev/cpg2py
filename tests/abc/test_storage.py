@@ -97,10 +97,14 @@ test_storage_nodes_returns_insertion_order:
     nodes lists the node identifiers in insertion order.
 test_storage_edges_returns_insertion_order:
     edges lists the edge identifiers in insertion order.
-test_storage_nodes_add_while_iterating_raises_runtime_error:
-    The node view is live: a change while iterating raises.
-test_storage_edges_add_while_iterating_raises_runtime_error:
-    The edge view is live: a change while iterating raises.
+test_storage_nodes_node_change_while_iterating_raises_on_next_item:
+    Adding or removing a node of either layer while nodes is iterated
+    raises RuntimeError on the next item, also when the node count
+    stays the same.
+test_storage_edges_edge_change_while_iterating_raises_on_next_item:
+    Adding or removing an edge of either layer while edges is
+    iterated raises RuntimeError on the next item, also when the edge
+    count stays the same.
 test_storage_nodes_edge_change_while_iterating_raises_on_next_item:
     Adding or removing an edge while nodes is iterated raises
     RuntimeError on the next item.
@@ -737,22 +741,58 @@ def test_storage_edges_returns_insertion_order(
     ]
 
 
-def test_storage_nodes_add_while_iterating_raises_runtime_error(
-    storage: Storage,
+def _swap_node(storage: Storage) -> None:
+    storage.remove_node("3")
+    storage.add_node("9")
+
+
+def _swap_edge(storage: Storage) -> None:
+    storage.remove_edge(list(storage.edges())[-1])
+    storage.add_edge("2", "1", "C")
+
+
+@pytest.mark.parametrize("layer", ["three_edge_storage", "based_storage"])
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda s: s.add_node("9"),  # a node is added
+        lambda s: s.remove_node("3"),  # a node is removed
+        _swap_node,  # one removed, one added: same node count
+    ],
+)
+def test_storage_nodes_node_change_while_iterating_raises_on_next_item(
+    request: pytest.FixtureRequest, layer: str, change: Callable[[Storage], Any]
 ) -> None:
-    storage.add_node("1")
+    storage: Storage = request.getfixturevalue(layer)
+    nodes = iter(storage.nodes())
+    assert next(nodes) == "1"
+
+    change(storage)
 
     with pytest.raises(RuntimeError):
-        for _ in storage.nodes():
-            storage.add_node("2")
+        next(nodes)
 
 
-def test_storage_edges_add_while_iterating_raises_runtime_error(
-    storage_with_single_edge: Storage,
+@pytest.mark.parametrize("layer", ["three_edge_storage", "based_storage"])
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda s: s.add_edge("2", "1", "C"),  # an edge is added
+        lambda s: s.remove_edge(list(s.edges())[-1]),  # an edge is removed
+        _swap_edge,  # one removed, one added: same edge count
+    ],
+)
+def test_storage_edges_edge_change_while_iterating_raises_on_next_item(
+    request: pytest.FixtureRequest, layer: str, change: Callable[[Storage], Any]
 ) -> None:
+    storage: Storage = request.getfixturevalue(layer)
+    edges = iter(storage.edges())
+    assert next(edges) == ("1", "2", "A", 0)
+
+    change(storage)
+
     with pytest.raises(RuntimeError):
-        for _ in storage_with_single_edge.edges():
-            storage_with_single_edge.add_edge("1", "2", "U")
+        next(edges)
 
 
 @pytest.mark.parametrize(
