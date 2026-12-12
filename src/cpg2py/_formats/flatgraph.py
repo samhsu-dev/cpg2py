@@ -12,6 +12,10 @@ from ._export import FileEdges, edge_property_name, malformed
 from ._flatgraph_file import INCOMING, NO_STRING, OUTGOING, FlatgraphFile, node_ref
 from .schema import JoernSchema, PropertyQuantity
 
+# The values of one property entry: (name of the entry in an error,
+# property name, kind, values of each position).
+_Values = tuple[str, str, int, Iterable[list[Any]]]
+
 
 class _Reader:
     """Turns one FlatgraphFile into a GraphBase."""
@@ -116,8 +120,10 @@ class _Reader:
         by_seq = self.values_by_seq(ftype, qty, values)
         if spec is None:
             self.unknown.append((what, name, kind, list(by_seq)))
-            return
-        self.assign(what, name, kind, by_seq, spec.quantity is PropertyQuantity.MULTI)
+        elif spec.quantity is PropertyQuantity.MULTI:
+            self.assign_lists(name, kind, by_seq)
+        else:
+            self.assign_single((what, name, kind, by_seq))
 
     def values_by_seq(
         self, ftype: str, qty: array[Any], values: array[Any]
@@ -141,26 +147,30 @@ class _Reader:
                 for held, props in zip(by_seq, self.props[kind])
             )
         }
-        for what, name, kind, by_seq in self.unknown:
-            self.assign(what, name, kind, by_seq, name in several)
+        for found in self.unknown:
+            _, name, kind, by_seq = found
+            if name in several:
+                self.assign_lists(name, kind, by_seq)
+            else:
+                self.assign_single(found)
 
-    def assign(
-        self,
-        what: str,
-        name: str,
-        kind: int,
-        by_seq: Iterable[list[Any]],
-        as_list: bool,
-    ) -> None:
-        """Put the values of each position into its properties."""
+    def assign_lists(self, name: str, kind: int, by_seq: Iterable[list[Any]]) -> None:
+        """Put the values of each position into its properties as a
+        list."""
+        for held, props in zip(by_seq, self.props[kind]):
+            if props is not None:
+                props[name] = held
+
+    def assign_single(self, found: _Values) -> None:
+        """Put the value of each position that holds one into its
+        properties; FormatError for a position that holds several."""
+        what, name, kind, by_seq = found
         for seq, (held, props) in enumerate(zip(by_seq, self.props[kind])):
             if props is None:
                 continue
-            if as_list:
-                props[name] = held
-            elif len(held) > 1:
+            if len(held) > 1:
                 raise self.fail(f"{what}: node {seq} holds {len(held)} values")
-            elif held:
+            if held:
                 props[name] = held[0]
 
     def read_edges(self, entry: Mapping[str, Any], builder: GraphBuilder) -> None:
