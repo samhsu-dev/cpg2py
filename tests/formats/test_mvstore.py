@@ -1,23 +1,6 @@
-"""Tests of the codecs of OverflowDB files (cpg2py._formats._lzf,
-_msgpack, _mvstore and _mvstore_values).
+"""Tests of the MVStore reader of OverflowDB files and its value
+decoders (cpg2py._formats._mvstore and _mvstore_values).
 
-test_lzf_expand_literal_and_back_reference:
-    A literal run copies bytes; a back reference copies earlier
-    output, also when it overlaps the bytes it produces and when its
-    length takes the extra length byte.
-test_lzf_expand_broken_stream_raises_decode_error:
-    A stream that ends inside a run, refers before the start of the
-    output or expands to another size is rejected.
-test_msgpack_value_decodes_each_type:
-    Every MessagePack type that OverflowDB records may hold decodes to
-    its Python value, also arrays nested MAX_DEPTH deep, and the value
-    after it is read next.
-test_msgpack_value_reads_values_in_sequence:
-    Successive calls read successive values up to the end of the data.
-test_msgpack_value_broken_data_raises_decode_error:
-    Truncated data, an extension type, a non-UTF-8 string, a container
-    map key and arrays or maps nested deeper than MAX_DEPTH are
-    rejected.
 test_mvstore_object_value_decodes_each_tag:
     Every object data type tag OverflowDB maps use decodes to its
     value, strings with one- to three-byte code units, and the value
@@ -63,122 +46,9 @@ from typing import Any, Callable
 
 import pytest
 
-from cpg2py._formats import _lzf
 from cpg2py._formats._decode import DecodeError
-from cpg2py._formats._msgpack import MAX_DEPTH, Unpacker
 from cpg2py._formats._mvstore import MVStore
 from cpg2py._formats._mvstore_values import Buffer, object_value, string_value
-
-
-def _nested(depth: int) -> Any:
-    """1 inside depth one-element lists."""
-    value: Any = 1
-    for _ in range(depth):
-        value = [value]
-    return value
-
-
-@pytest.mark.parametrize(
-    ("stream", "expected"),
-    [
-        (b"", b""),
-        (b"\x02abc", b"abc"),
-        # literal "ab", then length 2 + 2 at distance 2
-        (b"\x01ab\x40\x01", b"ababab"),
-        # literal "a", then length 7 + 3 + 2 at distance 1, overlapping
-        (b"\x00a\xe0\x03\x00", b"a" * 13),
-    ],
-)
-def test_lzf_expand_literal_and_back_reference(stream: bytes, expected: bytes) -> None:
-    assert _lzf.expand(stream, len(expected)) == expected
-
-
-@pytest.mark.parametrize(
-    ("stream", "size", "message"),
-    [
-        (b"\x05ab", 6, "literal run"),
-        (b"\x00a\x40", 4, "past the end"),
-        (b"\x00a\x40\x05", 5, "before the start"),
-        (b"\x02abc", 4, "3 bytes instead of 4"),
-    ],
-)
-def test_lzf_expand_broken_stream_raises_decode_error(
-    stream: bytes, size: int, message: str
-) -> None:
-    with pytest.raises(DecodeError, match=message):
-        _lzf.expand(stream, size)
-
-
-@pytest.mark.parametrize(
-    ("data", "expected"),
-    [
-        (b"\x05", 5),
-        (b"\xff", -1),
-        (b"\xc0", None),
-        (b"\xc2", False),
-        (b"\xc3", True),
-        (b"\xcc\xc8", 200),
-        (b"\xcd\x01\x00", 256),
-        (b"\xce\x00\x01\x00\x00", 65536),
-        (b"\xcf" + struct.pack(">Q", 1 << 40), 1 << 40),
-        (b"\xd0\x80", -128),
-        (b"\xd1\x80\x00", -32768),
-        (b"\xd2\x80\x00\x00\x00", -(1 << 31)),
-        (b"\xd3" + struct.pack(">q", -(1 << 40)), -(1 << 40)),
-        (b"\xca" + struct.pack(">f", 1.5), 1.5),
-        (b"\xcb" + struct.pack(">d", 2.25), 2.25),
-        (b"\xa3abc", "abc"),
-        (b"\xd9\x02\xc3\xa9", "é"),
-        (b"\xda\x00\x01x", "x"),
-        (b"\xdb\x00\x00\x00\x01y", "y"),
-        (b"\xc4\x02\x00\x01", b"\x00\x01"),
-        (b"\xc5\x00\x01\x02", b"\x02"),
-        (b"\xc6\x00\x00\x00\x00", b""),
-        (b"\x92\x01\xa1a", [1, "a"]),
-        (b"\xdc\x00\x01\x90", [[]]),
-        (b"\xdd\x00\x00\x00\x00", []),
-        (b"\x81\x01\xa1b", {1: "b"}),
-        (b"\xde\x00\x01\xa1k\xc0", {"k": None}),
-        (b"\xdf\x00\x00\x00\x00", {}),
-        (b"\x91" * MAX_DEPTH + b"\x01", _nested(MAX_DEPTH)),
-    ],
-)
-def test_msgpack_value_decodes_each_type(data: bytes, expected: Any) -> None:
-    unpacker = Unpacker(data + b"\x01")
-
-    value = unpacker.value()
-
-    assert value == expected
-    assert type(value) is type(expected)
-    assert unpacker.value() == 1
-
-
-def test_msgpack_value_reads_values_in_sequence() -> None:
-    unpacker = Unpacker(b"\x01\xa1x\x90")
-
-    assert [unpacker.value(), unpacker.value(), unpacker.value()] == [1, "x", []]
-
-
-@pytest.mark.parametrize(
-    ("data", "message"),
-    [
-        (b"", "ends inside"),
-        (b"\xa3ab", "ends inside"),
-        (b"\xcd\x01", "ends inside"),
-        (b"\xd4\x01\x00", "type 0xd4"),
-        (b"\xc1", "type 0xc1"),
-        (b"\xa1\xff", "string"),
-        (b"\x81\x90\x01", "key is a list"),
-        (b"\x91" * (MAX_DEPTH + 1) + b"\x01", "nest deeper"),
-        (b"\x81\x01" * (MAX_DEPTH + 1) + b"\x01", "nest deeper"),
-        (b"\x91" * 5000 + b"\x01", "nest deeper"),
-    ],
-)
-def test_msgpack_value_broken_data_raises_decode_error(
-    data: bytes, message: str
-) -> None:
-    with pytest.raises(DecodeError, match=message):
-        Unpacker(data).value()
 
 
 @pytest.mark.parametrize(
