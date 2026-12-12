@@ -11,7 +11,6 @@ from .._abc.base import GraphBase
 from .._exceptions import FormatError
 from . import (
     _flatgraph_file,
-    _mvstore,
     flatgraph,
     graphml,
     graphson,
@@ -72,7 +71,7 @@ def detect_format(path: Path) -> GraphFormat:
         head = file.read(_PROBE)
     if head.startswith(_flatgraph_file.MAGIC):
         return GraphFormat.FLATGRAPH
-    if head.startswith(_mvstore.MAGIC):
+    if head.startswith(overflowdb.MAGIC):
         return GraphFormat.OVERFLOWDB
     text = head.lstrip()
     if text.startswith(b"<") and b"<graphml" in head:
