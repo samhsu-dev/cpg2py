@@ -118,6 +118,10 @@ Desktop.ini
 node_modules/
 dist/
 
+# Agent tool configuration and local working records
+.claude/
+.codex/
 .cursor/
 .agent/
 .github/instructions/
+docs/todo/
