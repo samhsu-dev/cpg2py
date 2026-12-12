@@ -10,6 +10,8 @@ from typing import Any
 
 import pytest
 
+from cpg2py._abc import Storage
+from cpg2py._formats import flatgraph
 from cpg2py._formats.schema import JoernSchema
 
 
@@ -37,6 +39,15 @@ def tiny_manifest(tiny_fg: Path) -> dict[str, Any]:
     (offset,) = struct.unpack_from("<q", raw, 8)
     manifest: dict[str, Any] = json.loads(raw[offset:])
     return manifest
+
+
+def _read(path: Path, schema: JoernSchema) -> Storage:
+    return Storage(flatgraph.read(path, schema))
+
+
+@pytest.fixture
+def tiny(tiny_fg: Path, schema: JoernSchema) -> Storage:
+    return _read(tiny_fg, schema)
 
 
 @pytest.fixture(scope="session")
