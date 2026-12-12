@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from csv import DictReader, writer
 from csv import Error as CsvError
 from functools import partial
@@ -236,23 +236,23 @@ def write_storage(storage: Storage, nodes: Path | str, edges: Path | str) -> Non
     # Both checks run before any open, so an error opens no file.
     node_rest = _checked_node_columns(storage)
     edge_rest, keyed = _checked_edge_columns(storage)
-    _write_rows(
-        nodes,
-        [_NODE_ID_COLUMN, *node_rest],
-        (
-            [nid, *_cells(storage.node_properties(nid), node_rest)]
-            for nid in storage.nodes()
-        ),
+    node_rows = (
+        [nid, *_cells(storage.node_properties(nid), node_rest)]
+        for nid in storage.nodes()
     )
+    _write_rows(nodes, [_NODE_ID_COLUMN, *node_rest], node_rows)
     id_cols = [*_EDGE_ID_COLUMNS, *((_KEY_COLUMN,) if keyed else ())]
-    _write_rows(
-        edges,
-        [*id_cols, *edge_rest],
-        (
-            [
-                *(str(part) for part in eid[: len(id_cols)]),
-                *_cells(storage.edge_properties(eid), edge_rest),
-            ]
-            for eid in storage.edges()
-        ),
+    edge_rows = _edge_rows(storage, len(id_cols), edge_rest)
+    _write_rows(edges, [*id_cols, *edge_rest], edge_rows)
+
+
+def _edge_rows(storage: Storage, parts: int, rest: list[str]) -> Iterator[list[str]]:
+    """Return an iterator over the row of each edge: the first parts
+    items of its edge identifier, then the cells of rest."""
+    return (
+        [
+            *(str(part) for part in eid[:parts]),
+            *_cells(storage.edge_properties(eid), rest),
+        ]
+        for eid in storage.edges()
     )

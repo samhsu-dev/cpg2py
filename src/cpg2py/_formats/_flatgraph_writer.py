@@ -2,26 +2,17 @@
 
 from __future__ import annotations
 
-import json
 import os
-import struct
 import tempfile
 from array import array
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from .._abc.storage import EdgeId, Storage
-from . import _zstd
-from ._flatgraph_file import (
-    INCOMING,
-    MAGIC,
-    NO_STRING,
-    OUTGOING,
-    little_endian,
-    node_ref,
-    seq_of,
-)
+from ._flatgraph_body import FlatgraphBody
+from ._flatgraph_file import INCOMING, NO_STRING, OUTGOING, node_ref, seq_of
 from .schema import JoernSchema, PropertyQuantity, PropertySpec, PropertyType
 
 # PropertyType -> (array type name, array type code) the writer uses.
@@ -32,6 +23,35 @@ _WRITE_TYPES = {
     PropertyType.REF: ("ref", "q"),
 }
 
+# The node at each position of each kind; None at a position no node
+# takes. Evaluated at import, where Python before 3.10 has no `X | Y`
+# of types.
+_Positions = list[list[Optional[str]]]
+
+# (kind, edge type, direction) of one edge array of the file.
+_EdgeGroup = tuple[int, str, int]
+
+# Own position -> [(neighbor, edge property value)] in storage order.
+_EdgeLists = dict[int, list[tuple[int, Any]]]
+
+
+@dataclass(frozen=True)
+class _Column:
+    """One property of the nodes of one kind.
+
+    Attributes:
+        label: Node label of the kind.
+        name: Property key.
+        spec: Type and quantity of the property.
+        default: Value of a node that lacks the property; None writes
+            no value for it.
+    """
+
+    label: str
+    name: str
+    spec: PropertySpec
+    default: Any
+
 
 class FlatgraphWriter:
     """Turns a storage that passed JoernSchema.check into a flatgraph
@@ -40,9 +60,7 @@ class FlatgraphWriter:
     def __init__(self, storage: Storage, schema: JoernSchema) -> None:
         self._storage = storage
         self._schema = schema
-        self._pool: list[str] = []
-        self._pool_index: dict[str, int] = {}
-        self._body = bytearray()
+        self._body = FlatgraphBody()
 
     def write(self, path: Path) -> dict[str, str]:
         """Write the storage to path.
@@ -60,34 +78,19 @@ class FlatgraphWriter:
             OSError: If the file cannot be written; path stays
                 unchanged.
         """
-        self._pool, self._pool_index = [], {}
-        self._body = bytearray(MAGIC + bytes(8))
+        self._body = FlatgraphBody()
         positions, new_ids = self._assign_positions()
-        nodes = [
-            {
-                "nodeLabel": label,
-                "nnodes": len(positions[kind]),
-                "deletions": [s for s, n in enumerate(positions[kind]) if n is None]
-                or None,
-            }
-            for kind, label in enumerate(self._schema.node_labels)
-        ]
+        # The arrays lie in the file in the order of these calls.
         properties = self._properties(positions, new_ids)
         edges = self._edges(positions, new_ids)
-        lengths = array("i", (len(s.encode("utf-8")) for s in self._pool))
-        pool = "".join(self._pool).encode("utf-8")
         manifest = {
             "version": 0,
-            "nodes": nodes,
+            "nodes": self._nodes(positions),
             "edges": edges,
             "properties": properties,
-            "stringPoolLength": self._array("int", lengths),
-            "stringPoolBytes": self._bytes("byte", pool),
+            **self._body.string_pool(),
         }
-        body = self._body
-        struct.pack_into("<q", body, len(MAGIC), len(body))
-        body += json.dumps(manifest).encode("utf-8")
-        self._replace(path, bytes(body))
+        self._replace(path, self._body.finish(manifest))
         return {nid: str(new) for nid, new in new_ids.items() if str(new) != nid}
 
     @staticmethod
@@ -101,13 +104,41 @@ class FlatgraphWriter:
         finally:
             Path(temp).unlink(missing_ok=True)
 
+    def _nodes(self, positions: _Positions) -> list[dict[str, Any]]:
+        return [
+            {
+                "nodeLabel": label,
+                "nnodes": len(positions[kind]),
+                "deletions": [s for s, n in enumerate(positions[kind]) if n is None]
+                or None,
+            }
+            for kind, label in enumerate(self._schema.node_labels)
+        ]
+
     # Positions
 
-    def _assign_positions(
-        self,
-    ) -> tuple[list[list[str | None]], dict[str, int]]:
+    def _assign_positions(self) -> tuple[_Positions, dict[str, int]]:
         """Return the node at each position of each kind, and the new
         64-bit identifier of each node."""
+        kept, moved = self._kept_and_moved()
+        positions: _Positions = []
+        new_ids: dict[str, int] = {}
+        for kind, held in enumerate(kept):
+            count = max(held, default=-1) + 1
+            slots: list[str | None] = [None] * count
+            for seq, nid in held.items():
+                slots[seq] = nid
+            slots += moved[kind]
+            for seq, slot in enumerate(slots):
+                if slot is not None:
+                    new_ids[slot] = node_ref(kind, seq)
+            positions.append(slots)
+        return positions, new_ids
+
+    def _kept_and_moved(self) -> tuple[list[dict[int, str]], list[list[str]]]:
+        """Return, per kind, the nodes that keep the position their
+        identifier names, by that position, and the other nodes in
+        storage order."""
         schema, storage = self._schema, self._storage
         kept: list[dict[int, str]] = [{} for _ in schema.node_labels]
         moved: list[list[str]] = [[] for _ in schema.node_labels]
@@ -118,48 +149,12 @@ class FlatgraphWriter:
                 moved[kind].append(nid)
             else:
                 kept[kind][seq] = nid
-        positions: list[list[str | None]] = []
-        new_ids: dict[str, int] = {}
-        for kind in range(len(schema.node_labels)):
-            count = max(kept[kind], default=-1) + 1
-            slots: list[str | None] = [None] * (count + len(moved[kind]))
-            for seq, nid in kept[kind].items():
-                slots[seq] = nid
-            for i, nid in enumerate(moved[kind]):
-                slots[count + i] = nid
-            for seq, slot in enumerate(slots):
-                if slot is not None:
-                    new_ids[slot] = node_ref(kind, seq)
-            positions.append(slots)
-        return positions, new_ids
-
-    # Arrays and the string pool
-
-    def _bytes(self, ftype: str, data: bytes) -> dict[str, Any]:
-        frame = _zstd.compress(data)
-        desc = {
-            "type": ftype,
-            "startOffset": len(self._body),
-            "compressedLength": len(frame),
-            "decompressedLength": len(data),
-        }
-        self._body += frame
-        return desc
-
-    def _array(self, ftype: str, values: array[Any]) -> dict[str, Any]:
-        return self._bytes(ftype, little_endian(values))
-
-    def _string(self, value: str) -> int:
-        index = self._pool_index.get(value)
-        if index is None:
-            index = self._pool_index[value] = len(self._pool)
-            self._pool.append(value)
-        return index
+        return kept, moved
 
     # Properties
 
     def _properties(
-        self, positions: list[list[str | None]], new_ids: dict[str, int]
+        self, positions: _Positions, new_ids: dict[str, int]
     ) -> list[dict[str, Any]]:
         schema, storage = self._schema, self._storage
         entries: list[dict[str, Any]] = []
@@ -172,50 +167,46 @@ class FlatgraphWriter:
             ]
             held = {k for p in props if p is not None for k in p}
             for name, spec in schema.properties(label).items():
-                default = schema.default(name)
-                if spec.quantity is not PropertyQuantity.ONE:
-                    default = None
+                one = spec.quantity is PropertyQuantity.ONE
+                default = schema.default(name) if one else None
                 if name not in held and default is None:
                     continue
-                entry = self._property(label, name, spec, default, props, new_ids)
+                column = _Column(label, name, spec, default)
+                entry = self._property(column, props, new_ids)
                 if entry is not None:
                     entries.append(entry)
         return entries
 
     def _property(
         self,
-        label: str,
-        name: str,
-        spec: PropertySpec,
-        default: Any,
+        column: _Column,
         props: list[dict[str, Any] | None],
         new_ids: dict[str, int],
     ) -> dict[str, Any] | None:
-        ftype, code = _WRITE_TYPES[spec.type]
+        ptype = column.spec.type
+        ftype, code = _WRITE_TYPES[ptype]
         qty = array("i", [0]) * (len(props) + 1)
         values = array(code)
         for seq, p in enumerate(props):
-            if p is None:
-                continue
-            value = p.get(name, default)
+            value = None if p is None else p.get(column.name, column.default)
             if value is None:
                 continue
             held = value if isinstance(value, list) else [value]
             qty[seq] = len(held)
             for v in held:
-                values.append(self._encode(spec.type, v, new_ids))
+                values.append(self._encode(ptype, v, new_ids))
         if not any(qty):
             return None
         return {
-            "nodeLabel": label,
-            "propertyLabel": name,
-            "qty": self._array("int", qty),
-            "property": self._array(ftype, values),
+            "nodeLabel": column.label,
+            "propertyLabel": column.name,
+            "qty": self._body.array("int", qty),
+            "property": self._body.array(ftype, values),
         }
 
     def _encode(self, ptype: PropertyType, value: Any, new_ids: dict[str, int]) -> int:
         if ptype is PropertyType.STRING:
-            return self._string(value)
+            return self._body.string(value)
         if ptype is PropertyType.REF:
             return new_ids[value]
         return int(value)
@@ -223,20 +214,18 @@ class FlatgraphWriter:
     # Edges
 
     def _edges(
-        self, positions: list[list[str | None]], new_ids: dict[str, int]
+        self, positions: _Positions, new_ids: dict[str, int]
     ) -> list[dict[str, Any]]:
-        schema, storage = self._schema, self._storage
-        # (kind, edge type, direction) -> own seq -> [(neighbor, edge
-        # property value)] in storage order.
-        lists: dict[tuple[int, str, int], dict[int, list[tuple[int, Any]]]] = {}
+        lists = self._edge_lists(positions, new_ids)
+        edge_index = {t: i for i, t in enumerate(self._schema.edge_types)}
+        groups = sorted(lists, key=lambda g: (g[0], edge_index[g[1]], g[2]))
+        return [self._edge_entry(g, lists[g], len(positions[g[0]])) for g in groups]
 
-        def value_of(eid: EdgeId) -> Any:
-            pname = schema.edge_property(eid[2])
-            if pname is None:
-                return None
-            value = storage.edge_property(eid, pname)
-            return schema.default(pname) if value is None else value
-
+    def _edge_lists(
+        self, positions: _Positions, new_ids: dict[str, int]
+    ) -> dict[_EdgeGroup, _EdgeLists]:
+        storage, value_of = self._storage, self._edge_value
+        lists: dict[_EdgeGroup, _EdgeLists] = {}
         for kind, slots in enumerate(positions):
             for seq, nid in enumerate(slots):
                 if nid is None:
@@ -247,35 +236,44 @@ class FlatgraphWriter:
                 for eid in _parallel_edges_by_key(storage.in_edges(nid)):
                     into = lists.setdefault((kind, eid[2], INCOMING), {})
                     into.setdefault(seq, []).append((new_ids[eid[0]], value_of(eid)))
-        edge_index = {t: i for i, t in enumerate(schema.edge_types)}
-        entries = []
-        for kind, etype, inout in sorted(
-            lists, key=lambda k: (k[0], edge_index[k[1]], k[2])
-        ):
-            by_seq = lists[(kind, etype, inout)]
-            qty = array("i", [0]) * (len(positions[kind]) + 1)
-            neighbors = array("q")
-            values = array("i")
-            for seq in range(len(positions[kind])):
-                held = by_seq.get(seq, ())
-                qty[seq] = len(held)
-                for other, value in held:
-                    neighbors.append(other)
-                    values.append(NO_STRING if value is None else self._string(value))
-            pname = schema.edge_property(etype)
-            entries.append(
-                {
-                    "nodeLabel": schema.node_labels[kind],
-                    "edgeLabel": etype,
-                    "inout": inout,
-                    "qty": self._array("int", qty),
-                    "neighbors": self._array("ref", neighbors),
-                    "property": self._array("string", values)
-                    if pname is not None
-                    else None,
-                }
-            )
-        return entries
+        return lists
+
+    def _edge_value(self, eid: EdgeId) -> Any:
+        """Return the value the file holds for the edge property of
+        eid; None for an edge type without an edge property."""
+        pname = self._schema.edge_property(eid[2])
+        if pname is None:
+            return None
+        value = self._storage.edge_property(eid, pname)
+        return self._schema.default(pname) if value is None else value
+
+    def _edge_entry(
+        self, group: _EdgeGroup, by_seq: _EdgeLists, count: int
+    ) -> dict[str, Any]:
+        """Write the arrays of one group of count positions and return
+        its manifest entry."""
+        kind, etype, inout = group
+        qty = array("i", [0]) * (count + 1)
+        neighbors = array("q")
+        values = array("i")
+        for seq in range(count):
+            held = by_seq.get(seq, ())
+            qty[seq] = len(held)
+            for other, value in held:
+                neighbors.append(other)
+                values.append(self._string_or_none(value))
+        entry: dict[str, Any] = {"nodeLabel": self._schema.node_labels[kind]}
+        entry.update(edgeLabel=etype, inout=inout)
+        entry["qty"] = self._body.array("int", qty)
+        entry["neighbors"] = self._body.array("ref", neighbors)
+        with_property = self._schema.edge_property(etype) is not None
+        entry["property"] = (
+            self._body.array("string", values) if with_property else None
+        )
+        return entry
+
+    def _string_or_none(self, value: Any) -> int:
+        return NO_STRING if value is None else self._body.string(value)
 
 
 def _parallel_edges_by_key(edges: Iterable[EdgeId]) -> list[EdgeId]:

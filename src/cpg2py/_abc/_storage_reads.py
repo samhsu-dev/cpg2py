@@ -31,17 +31,15 @@ class StorageReads:
             base = GraphBuilder().freeze()
         self._base = base
         self._type_index = {t: i for i, t in enumerate(base.types)}
+        node_props = BaseProperties(base.node_keys, base.node_cols)
         self._node_delta: DeltaProperties[str] = DeltaProperties(
-            BaseProperties(base.node_keys, base.node_cols),
-            base.index.get,
-            NodeNotFoundError,
+            node_props, base.index.get, NodeNotFoundError
         )
         self._added_nodes = self._node_delta.added
         self._removed_nodes = self._node_delta.removed
+        edge_props = BaseProperties(base.edge_keys, base.edge_cols)
         self._edge_delta: DeltaProperties[EdgeId] = DeltaProperties(
-            BaseProperties(base.edge_keys, base.edge_cols),
-            self._base_edge,
-            _edge_not_found,
+            edge_props, self._base_edge, _edge_not_found
         )
         self._added_edges = self._edge_delta.added
         self._removed_edges = self._edge_delta.removed

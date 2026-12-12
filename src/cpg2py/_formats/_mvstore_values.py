@@ -104,14 +104,8 @@ def object_value(buf: Buffer) -> Any:
         DecodeError: For any other type tag.
     """
     tag = buf.byte()
-    if _INT_0_15 <= tag < _LONG_0_7:
-        return tag - _INT_0_15
-    if _LONG_0_7 <= tag < _STRING_0_15:
-        return tag - _LONG_0_7
-    if _STRING_0_15 <= tag < _BYTES_0_15:
-        return buf.chars(tag - _STRING_0_15)
-    if _BYTES_0_15 <= tag < _BYTES_0_15 + 16:
-        return buf.take(tag - _BYTES_0_15)
+    if _INT_0_15 <= tag < _BYTES_0_15 + 16:
+        return _tagged_value(buf, tag)
     if tag in (_INT, _LONG):
         return buf.var_int()
     if tag in (_INT_NEGATIVE, _LONG_NEGATIVE):
@@ -123,10 +117,28 @@ def object_value(buf: Buffer) -> Any:
     if tag == _STRING:
         return buf.chars(buf.var_int())
     if tag == _ARRAY:
-        kind = buf.byte()
-        if kind != _BYTE_CLASS:
-            raise DecodeError(f"MVStore array of class id {kind}")
-        return buf.take(buf.var_int())
+        return _byte_array(buf)
     if tag in (_NULL, _FALSE, _TRUE):
         return None if tag == _NULL else tag == _TRUE
     raise DecodeError(f"MVStore object type tag {tag} at {buf.at - 1}")
+
+
+def _tagged_value(buf: Buffer, tag: int) -> Any:
+    """Decode a value whose type tag holds the value or its length: an
+    int or a long from 0, a string or a byte array of up to 15 items."""
+    if tag < _LONG_0_7:
+        return tag - _INT_0_15
+    if tag < _STRING_0_15:
+        return tag - _LONG_0_7
+    if tag < _BYTES_0_15:
+        return buf.chars(tag - _STRING_0_15)
+    return buf.take(tag - _BYTES_0_15)
+
+
+def _byte_array(buf: Buffer) -> bytes:
+    """Decode an array, which holds a class id, its length and its
+    items; DecodeError unless it is a byte array."""
+    kind = buf.byte()
+    if kind != _BYTE_CLASS:
+        raise DecodeError(f"MVStore array of class id {kind}")
+    return buf.take(buf.var_int())

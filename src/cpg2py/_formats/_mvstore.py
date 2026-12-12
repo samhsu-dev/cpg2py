@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import zlib
 from collections.abc import Iterator
+from dataclasses import dataclass
 from typing import Any
 
 from . import _lzf
@@ -95,6 +96,33 @@ def _inflate(packed: bytes, size: int, start: int) -> bytes:
             f"page at {start} expands to other than its stated {size} bytes"
         )
     return body
+
+
+def _expanded(buf: Buffer, kind: int, start: int) -> Buffer:
+    """Return the expanded rest of the compressed page at offset start
+    with the type byte kind, whose bytes after the child positions buf
+    holds."""
+    grow = buf.var_int()
+    packed = buf.data[buf.at : buf.end]
+    size = len(packed) + grow
+    if kind & _PAGE_DEFLATE == _PAGE_DEFLATE:
+        return Buffer(_inflate(packed, size, start))
+    return Buffer(_lzf.expand(packed, size))
+
+
+@dataclass(frozen=True)
+class MapCodec:
+    """How to read one map.
+
+    Attributes:
+        map_id: The id of the map, which each of its pages names.
+        keys: Reads one key of the map.
+        values: Reads one value of the map.
+    """
+
+    map_id: int
+    keys: Decoder
+    values: Decoder
 
 
 def _chunk_at(data: bytes, at: int) -> tuple[int, int, int] | None:
@@ -167,10 +195,9 @@ class MVStore:
         if not data.startswith(MAGIC):
             raise DecodeError("no MVStore file header H:2,")
         chunks, root = _complete_chunks(data)
-        meta_id = 0
+        meta_map = MapCodec(0, string_value, string_value)
         pages = cls(data, chunks, {})
-        meta = dict(pages.entries(root, meta_id, string_value, string_value))
-        return cls(data, chunks, meta)
+        return cls(data, chunks, dict(pages.entries(root, meta_map)))
 
     def read_map(
         self, name: str, keys: Decoder, values: Decoder
@@ -191,13 +218,11 @@ class MVStore:
         root = _hex(self.meta.get(entry, "0"), entry)
         if not root:
             return iter(())
-        return self.entries(root, map_id, keys, values)
+        return self.entries(root, MapCodec(map_id, keys, values))
 
-    def entries(
-        self, pos: int, map_id: int, keys: Decoder, values: Decoder
-    ) -> Iterator[tuple[Any, Any]]:
+    def entries(self, pos: int, codec: MapCodec) -> Iterator[tuple[Any, Any]]:
         """Yield every (key, value) below the page at position pos of
-        the map map_id, in key order.
+        the map of codec, in key order.
 
         Raises:
             DecodeError: If a page breaks the layout or the page tree
@@ -210,17 +235,42 @@ class MVStore:
         while stack:
             at = stack.pop()
             if at >> _OFFSET_SHIFT in seen:
-                raise DecodeError(f"page position {at:x} occurs twice in map {map_id}")
+                raise DecodeError(
+                    f"page position {at:x} occurs twice in map {codec.map_id}"
+                )
             seen.add(at >> _OFFSET_SHIFT)
-            children, page = self._page(at, map_id, keys, values)
+            children, page = self._page(at, codec)
             stack.extend(reversed(children))
             yield from page
 
     def _page(
-        self, pos: int, map_id: int, keys: Decoder, values: Decoder
+        self, pos: int, codec: MapCodec
     ) -> tuple[list[int], list[tuple[Any, Any]]]:
         """Return the child positions of an inner page, or the entries
         of a leaf page."""
+        buf, start = self._checked_page(pos)
+        if buf.var_int() != codec.map_id:
+            raise DecodeError(f"page at {start} belongs to another map")
+        count = buf.var_int()
+        kind = buf.byte()
+        inner = bool(kind & _PAGE_INNER)
+        if inner != bool(pos & _POSITION_INNER):
+            raise DecodeError(f"page at {start}: type differs from its position")
+        children: list[int] = []
+        if inner:
+            children = [buf.unpack(">q") for _ in range(count + 1)]
+            for _ in range(count + 1):
+                buf.var_int()
+        if kind & _PAGE_COMPRESSED:
+            buf = _expanded(buf, kind, start)
+        if inner:
+            return children, []
+        page_keys = [codec.keys(buf) for _ in range(count)]
+        return [], [(key, codec.values(buf)) for key in page_keys]
+
+    def _checked_page(self, pos: int) -> tuple[Buffer, int]:
+        """Return the bytes of the page at position pos after its
+        length and check value, and its file offset."""
         chunk_id = pos >> _CHUNK_SHIFT
         offset = (pos >> _OFFSET_SHIFT) & _OFFSET_MASK
         base = self.chunks.get(chunk_id)
@@ -236,28 +286,4 @@ class MVStore:
         expected = _check_value(chunk_id) ^ _check_value(offset)
         if check != expected ^ _check_value(length):
             raise DecodeError(f"page at {start} fails its check value")
-        if buf.var_int() != map_id:
-            raise DecodeError(f"page at {start} belongs to another map")
-        count = buf.var_int()
-        kind = buf.byte()
-        inner = bool(kind & _PAGE_INNER)
-        if inner != bool(pos & _POSITION_INNER):
-            raise DecodeError(f"page at {start}: type differs from its position")
-        children: list[int] = []
-        if inner:
-            children = [buf.unpack(">q") for _ in range(count + 1)]
-            for _ in range(count + 1):
-                buf.var_int()
-        if kind & _PAGE_COMPRESSED:
-            grow = buf.var_int()
-            packed = self.data[buf.at : end]
-            size = len(packed) + grow
-            if kind & _PAGE_DEFLATE == _PAGE_DEFLATE:
-                body = _inflate(packed, size, start)
-            else:
-                body = _lzf.expand(packed, size)
-            buf = Buffer(body)
-        if inner:
-            return children, []
-        page_keys = [keys(buf) for _ in range(count)]
-        return [], [(key, values(buf)) for key in page_keys]
+        return buf, start

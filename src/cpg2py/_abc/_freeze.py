@@ -79,17 +79,13 @@ def freeze(recorded: Recorded) -> GraphBase:
             incoming orders name more edges from a source of an edge
             type than the target has.
     """
-    nodes = len(recorded.ids)
     out, new_of = _outgoing(recorded)
     in_off, in_edge = _incoming(recorded, out)
-    edge_cols = {
-        name: {new_of[old]: value for old, value in col.items()}
-        for name, col in recorded.edge_cols.items()
-    }
+    edge_cols = _edge_columns(recorded.edge_cols, new_of)
     return GraphBase(
         ids=recorded.ids,
         index=recorded.index,
-        node_keys=_key_tuples(nodes, recorded.node_cols),
+        node_keys=_key_tuples(len(recorded.ids), recorded.node_cols),
         node_cols=recorded.node_cols,
         out_off=out.off,
         out_dst=out.dst,
@@ -101,6 +97,16 @@ def freeze(recorded: Recorded) -> GraphBase:
         edge_keys=_key_tuples(len(new_of), edge_cols),
         edge_cols=edge_cols,
     )
+
+
+def _edge_columns(
+    recorded: dict[str, dict[int, Any]], new_of: array[int]
+) -> dict[str, dict[int, Any]]:
+    """Return the recorded edge property columns by edge index."""
+    return {
+        name: {new_of[old]: value for old, value in col.items()}
+        for name, col in recorded.items()
+    }
 
 
 def _outgoing(recorded: Recorded) -> tuple[Outgoing, array[int]]:

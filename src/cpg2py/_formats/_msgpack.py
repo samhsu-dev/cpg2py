@@ -93,6 +93,11 @@ class Unpacker:
             return self._array(first & _FIX_COLLECTION_SIZE)
         if first <= _FIXSTR_LAST:
             return self._str(first & _FIXSTR_SIZE)
+        return self._typed(first)
+
+    def _typed(self, first: int) -> Any:
+        """Read the rest of a value whose first byte only names its
+        type."""
         if first == _NIL:
             return None
         if first in (_FALSE, _TRUE):

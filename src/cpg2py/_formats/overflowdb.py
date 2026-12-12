@@ -66,7 +66,8 @@ def _read_names(store: _mvstore.MVStore) -> _Names:
 
 
 def _is_int(value: Any) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
+    # The decoder gives an integer as an int and a boolean as a bool.
+    return type(value) is int
 
 
 def _fits(vtype: int, value: Any) -> bool:
@@ -127,9 +128,10 @@ def _typed_map(found: Any, nid: Any) -> dict[Any, Any]:
 
 
 def _int(found: Any, nid: Any, what: str) -> int:
-    if type(found) is not int:
+    if not _is_int(found):
         raise DecodeError(f"node {nid}: {what} {found!r} is not an integer")
-    return found
+    number: int = found
+    return number
 
 
 def _count(found: Any, nid: Any, what: str) -> int:
@@ -213,13 +215,11 @@ class _RecordReader:
             raise DecodeError(f"node {self.nid}: value after the incoming edges")
 
 
-def _record(key: Any, data: Any, names: _Names, schema: JoernSchema) -> Any:
-    """Decode one node record into (node identifier, node label,
-    property values, outgoing edges as (target, edge type, edge
-    properties), incoming edges as (edge type, sources) per group)."""
-    if not isinstance(data, bytes):
-        raise DecodeError(f"node {key}: the record is not a byte array")
-    reader = _RecordReader(data, names, schema)
+def _record(key: Any, reader: _RecordReader) -> Any:
+    """Decode the node record of reader, held under key, into (node
+    identifier, node label, property values, outgoing edges as (target,
+    edge type, edge properties), incoming edges as (edge type, sources)
+    per group)."""
     nid = reader.identifier(key)
     label = reader.label()
     values = reader.values()
@@ -270,7 +270,10 @@ def _read_nodes(
     edges: _Edges = []
     incoming: _Incoming = []
     for key, record in records:
-        nid, label, values, out, into = _record(key, record, names, schema)
+        if not isinstance(record, bytes):
+            raise DecodeError(f"node {key}: the record is not a byte array")
+        reader = _RecordReader(record, names, schema)
+        nid, label, values, out, into = _record(key, reader)
         _add_defaults(table, label, values)
         table.add(nid, label, values)
         edges.extend((nid, *edge) for edge in out)
