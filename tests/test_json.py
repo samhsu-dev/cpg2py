@@ -334,11 +334,16 @@ def test_save_json_then_load_storage_restores_graph(
     storage_with_single_edge.set_node_property("1", "name", "a")
     storage_with_single_edge.set_edge_property(("1", "2", "T"), "w", 1)
     path = tmp_path / "graph.json"
+    expected = {
+        "nodes": {"1": {"name": "a"}, "2": {}},
+        "edges": [{"from": "1", "to": "2", "type": "T", "key": 0, "props": {"w": 1}}],
+    }
     save_json(storage_with_single_edge, path)
 
     restored = load_storage(path)
 
-    assert graph_snapshot(restored) == graph_snapshot(storage_with_single_edge)
+    assert graph_snapshot(storage_with_single_edge) == expected
+    assert graph_snapshot(restored) == expected
 
 
 def test_save_json_then_load_storage_empty_storage_stays_empty(

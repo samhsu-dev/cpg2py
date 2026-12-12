@@ -81,6 +81,7 @@ test_save_flatgraph_schema_problem_raises_before_writing:
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import shutil
@@ -392,13 +393,15 @@ def test_save_tsv_loaded_csv_pair_reads_back_unchanged(
     directory = _case(data_dir, "load_cpg_graph_loads_csv", "basic_columns")
     nodes, edges = str(directory / "nodes.csv"), str(directory / "edges.csv")
     source = load_cpg_graph(nodes, edges).storage
+    expected, node_order = _snapshot(source), list(source.nodes())
 
     save_tsv(source, str(tmp_path / "n.csv"), tmp_path / "e.csv")
     back = load_cpg_graph(tmp_path / "n.csv", str(tmp_path / "e.csv")).storage
 
-    assert source.node_count() == 2
-    assert _snapshot(back) == _snapshot(source)
-    assert list(back.nodes()) == list(source.nodes())
+    assert len(node_order) == 2
+    assert _snapshot(source) == expected
+    assert _snapshot(back) == expected
+    assert list(back.nodes()) == node_order
     assert list(back.edges()) == list(source.edges())
 
 
@@ -494,10 +497,11 @@ def _tiny_fg(data_dir: Path) -> Path:
 
 
 def _snapshot(storage: Storage) -> tuple[dict[str, Any], dict[Any, Any]]:
-    """Return every node and edge of a storage with its properties."""
+    """Return a copy of every node and edge of a storage with its
+    properties, which a later change of the storage leaves as it is."""
     nodes = {nid: storage.node_properties(nid) for nid in storage.nodes()}
     edges = {eid: storage.edge_properties(eid) for eid in storage.edges()}
-    return nodes, edges
+    return copy.deepcopy((nodes, edges))
 
 
 @pytest.mark.parametrize("fmt", [None, "flatgraph", GraphFormat.FLATGRAPH])
@@ -607,11 +611,13 @@ def test_save_flatgraph_round_trip_keeps_storage(
 ) -> None:
     loaded = load_storage(_tiny_fg(data_dir))
     out = tmp_path / "cpg.bin"
+    expected = _snapshot(loaded)
 
     changed = save_flatgraph(loaded, str(out), schema=schema)
 
     assert changed == {}
-    assert _snapshot(load_storage(out)) == _snapshot(loaded)
+    assert _snapshot(loaded) == expected
+    assert _snapshot(load_storage(out)) == expected
 
 
 def test_save_flatgraph_positional_schema_raises_type_error(

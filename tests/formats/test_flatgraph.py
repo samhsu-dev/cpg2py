@@ -105,6 +105,7 @@ test_flatgraph_write_directory_target_raises_and_leaves_no_temp:
 
 from __future__ import annotations
 
+import copy
 import json
 import struct
 from collections import Counter
@@ -123,11 +124,15 @@ from cpg2py._loaders import load_storage, save_json
 
 
 def _snapshot(storage: Storage) -> dict[str, Any]:
-    """Nodes with properties and edges with keys and properties."""
-    return {
-        "nodes": {n: storage.node_properties(n) for n in storage.nodes()},
-        "edges": {e: storage.edge_properties(e) for e in storage.edges()},
-    }
+    """A copy of the nodes with properties and of the edges with keys
+    and properties, which a later change of the storage leaves as it
+    is."""
+    return copy.deepcopy(
+        {
+            "nodes": {n: storage.node_properties(n) for n in storage.nodes()},
+            "edges": {e: storage.edge_properties(e) for e in storage.edges()},
+        }
+    )
 
 
 def _read(path: Path, schema: JoernSchema) -> Storage:
@@ -355,10 +360,13 @@ def test_flatgraph_read_manifest_lacking_key_names_the_entry(
 def test_flatgraph_write_then_read_keeps_storage(
     tiny: Storage, tmp_path: Path, schema: JoernSchema
 ) -> None:
+    expected = _snapshot(tiny)
+
     renamed = _write(tiny, tmp_path / "cpg.bin", schema)
 
     assert renamed == {}
-    assert _snapshot(_read(tmp_path / "cpg.bin", schema)) == _snapshot(tiny)
+    assert _snapshot(tiny) == expected
+    assert _snapshot(_read(tmp_path / "cpg.bin", schema)) == expected
 
 
 def _file_edges(path: Path, inout: int) -> Counter[tuple[str, str, str, Any]]:
@@ -402,6 +410,7 @@ def test_flatgraph_write_removed_nodes_become_deleted_positions(
     removed = [_nid(schema, "LITERAL", 1), _nid(schema, "LITERAL", 4)]
     for nid in removed:
         tiny.remove_node(nid)
+    expected = _snapshot(tiny)
 
     renamed = _write(tiny, tmp_path / "cpg.bin", schema)
 
@@ -409,7 +418,8 @@ def test_flatgraph_write_removed_nodes_become_deleted_positions(
     manifest = FlatgraphFile.read(tmp_path / "cpg.bin").manifest
     literal = manifest["nodes"][schema.kind("LITERAL")]
     assert (literal["nnodes"], literal["deletions"]) == (4, [1])
-    assert _snapshot(_read(tmp_path / "cpg.bin", schema)) == _snapshot(tiny)
+    assert _snapshot(tiny) == expected
+    assert _snapshot(_read(tmp_path / "cpg.bin", schema)) == expected
 
 
 def test_flatgraph_write_new_nodes_take_free_positions(
@@ -509,13 +519,15 @@ def test_flatgraph_write_parallel_edges_keep_edge_keys(
     assert added == group + (0,)
     tiny.set_edge_property(added, "VARIABLE", "NEWVAR")
     schema.check(tiny)
+    expected = _snapshot(tiny)
 
     _write(tiny, tmp_path / "cpg.bin", schema)
 
     back = _read(tmp_path / "cpg.bin", schema)
     assert back.edge_properties(group + (0,)) == {"VARIABLE": "NEWVAR"}
     assert back.edge_properties(group + (1,)) == {"VARIABLE": ""}
-    assert _snapshot(back) == _snapshot(tiny)
+    assert _snapshot(tiny) == expected
+    assert _snapshot(back) == expected
 
 
 def test_flatgraph_write_edge_keys_with_gap_renumbered_in_key_order(
@@ -756,12 +768,14 @@ def test_flatgraph_write_non_ascii_string_round_trips(
 ) -> None:
     call = _nid(schema, "CALL", 0)
     tiny.set_node_property(call, "CODE", '$t = "héllo 世界"')
+    expected = _snapshot(tiny)
 
     _write(tiny, tmp_path / "cpg.bin", schema)
 
     back = _read(tmp_path / "cpg.bin", schema)
     assert back.node_property(call, "CODE") == '$t = "héllo 世界"'
-    assert _snapshot(back) == _snapshot(tiny)
+    assert _snapshot(tiny) == expected
+    assert _snapshot(back) == expected
 
 
 def test_flatgraph_write_empty_storage_reads_back_empty(
