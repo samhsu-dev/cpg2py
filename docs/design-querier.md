@@ -93,7 +93,7 @@ Methods:
 - **`properties -> dict[str, Any]`** (property)
   - **Behavior:** reads the property dictionary of the node from the storage.
   - **Input:** none.
-  - **Output:** a copy of the property dictionary.
+  - **Output:** a new dictionary whose values are the objects the storage holds ([design-storage.md](design-storage.md) Property values).
   - **Errors:** `NodeNotFoundError` once the node is removed.
 - **`get_property(name: str) -> Any | None`**
   - **Behavior:** reads one property of the node from the storage.

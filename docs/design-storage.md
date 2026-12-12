@@ -26,6 +26,7 @@ The type alias `EdgeId = tuple[str, str, str, int]` names an [edge identifier](g
   - delta of edges: the set of removed base edge indices; for each base edge index changed by a property write, its complete property dictionary; for each added edge identifier, its property dictionary, in addition order; for each node identifier, of a base node or an added node, that is the source or the target of an added edge, the list of its added outgoing and the list of its added incoming edge identifiers, in addition order.
   - a change counter that every structure change increments.
 - **Input conversion**: every method converts a node identifier, the source, target and edge type of an edge identifier, and each property key with `str()` before use.
+- **Property values**: the storage keeps each property value as the object it was given and returns that same object, without a copy. `set_node_properties` and `set_edge_properties` take the values out of the dictionary they receive and do not keep that dictionary; `node_properties` and `edge_properties` return a new dictionary whose values are the stored objects; `node_property` and `edge_property` return the stored object. A change made inside a mutable value, such as an item appended to a list, is therefore a change of the storage, for a value read from a graph file too, and it does not go through the delta layer.
 - **Edge key check**: `add_edge` and every method with a parameter `edge_id` take the edge key through the function `edge_key` of `src/cpg2py/_abc/_edge_key.py`. It returns an `int` that is not a `bool` and not negative as it is, the integer of a `float` whose value is an integer, the integer of a `str` of one or more decimal digits (the text `str.isdecimal` accepts, of any length), and the integer of any other object with `__index__`; it raises `ValueError` for a `bool`, a negative number, a `float` with a fraction, an infinity or a NaN, any other text and any other value. `EdgeQuerier` and the readers of the JSON file and of the phpjoern edge CSV file call the same function.
 - **Edge identifier check**: a parameter `edge_id` is a `tuple` of three or four items; a tuple of another length and a value that is not a tuple, a list or a string included, raise `ValueError`.
 - **Errors**: a method with no Errors entry raises no exception of its own, apart from the `ValueError` of the two checks above, which `add_edge` and every method with a parameter `edge_id` raise before they read or change the storage. `add_node`, `remove_node` and `remove_edge` report by their return value whether they changed the storage; every property method raises when its node or edge is absent.
@@ -98,7 +99,7 @@ Property methods:
   - **Output:** none.
   - **Errors:** `NodeNotFoundError` when the node is absent.
 - **`node_properties(node_id: str) -> dict[str, Any]`**
-  - **Behavior:** returns a new dictionary of the node's properties; changing it leaves the storage unchanged.
+  - **Behavior:** returns a new dictionary of the node's properties; adding, replacing or removing a key of it leaves the storage unchanged, while its values are the stored objects (Property values above).
   - **Input:** `node_id`, the node identifier.
   - **Output:** the dictionary.
   - **Errors:** `NodeNotFoundError` when the node is absent.

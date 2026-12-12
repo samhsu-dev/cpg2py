@@ -52,7 +52,7 @@ Inherited members of `GraphQuerier` (`NodeCondition` is `Callable[[_GenericNode]
 Members of `NodeQuerier` (each but `node_id` raises `NodeNotFoundError` once the node is removed; `first_property()` with no name returns `None` instead):
 
 - **`node_id -> str`** — The node identifier.
-- **`properties -> dict[str, Any]`** — A copy of the property dictionary.
+- **`properties -> dict[str, Any]`** — A new dictionary of the properties; its values are the objects the storage holds, not copies.
 - **`get_property(name: str) -> Any | None`** — Returns one property value; `None` when the key is absent.
 - **`first_property(*names: str) -> Any | None`** — Returns the first value among the property keys that is not `None`, else `None`.
 - **`set_property(name: str, value: Any) -> None`** — Sets one property.

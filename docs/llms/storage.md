@@ -46,14 +46,14 @@ Structure:
 Node properties (each raises `NodeNotFoundError` when the node is absent):
 
 - **`set_node_properties(node_id: str, properties: dict[str, Any]) -> None`** — Merges properties into the node.
-- **`node_properties(node_id: str) -> dict[str, Any]`** — Returns a copy of the node's property dictionary.
+- **`node_properties(node_id: str) -> dict[str, Any]`** — Returns a new dictionary of the node's properties.
 - **`set_node_property(node_id: str, name: str, value: Any) -> None`** — Sets the property with property key `name`.
 - **`node_property(node_id: str, name: str) -> Any | None`** — Returns the value of the property with property key `name`; `None` when the node lacks it.
 
 Edge properties (each raises `EdgeNotFoundError` when the edge is absent):
 
 - **`set_edge_properties(edge_id: EdgeId, properties: dict[str, Any]) -> None`** — Merges properties into the edge.
-- **`edge_properties(edge_id: EdgeId) -> dict[str, Any]`** — Returns a copy of the edge's property dictionary.
+- **`edge_properties(edge_id: EdgeId) -> dict[str, Any]`** — Returns a new dictionary of the edge's properties.
 - **`set_edge_property(edge_id: EdgeId, name: str, value: Any) -> None`** — Sets the property with property key `name`.
 - **`edge_property(edge_id: EdgeId, name: str) -> Any | None`** — Returns the value of the property with property key `name`; `None` when the edge lacks it.
 
@@ -84,6 +84,7 @@ JSON file layout read and written by `save_json` and `load_storage`:
 
 - Every node identifier, edge identifier component and property key is converted to `str`; an edge key given as a text of decimal digits or as a `float` of integer value becomes that `int`.
 - Adding or removing a node or edge while iterating `nodes` or `edges` raises `RuntimeError` on the next item.
-- Changing a dictionary that `node_properties` or `edge_properties` returns leaves the storage unchanged; use the `set_*` methods.
+- Adding, replacing or removing a key of a dictionary that `node_properties` or `edge_properties` returns leaves the storage unchanged; use the `set_*` methods.
+- Property values are never copied: a value read from the storage is the object the storage holds, and a value passed to a `set_*` method is held as that object. Changing a list or dictionary value in place changes the storage; copy it first to keep the storage unchanged.
 - A self-loop edge appears once in `out_edges` and once in `in_edges`.
 - `load_storage` creates a node with no properties for a source or target missing from `"nodes"`.
