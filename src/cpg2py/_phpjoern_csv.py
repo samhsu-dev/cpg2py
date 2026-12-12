@@ -36,35 +36,44 @@ def read_storage(nodes: Path | str, edges: Path | str) -> Storage:
     storage = Storage()
     with open(nodes, encoding="utf-8", newline="") as node_file:
         for node_props in DictReader(node_file, delimiter="\t"):
-            nid = node_props.get(_NODE_ID_COLUMN)
-            if nid is None:
-                nid = node_props.get("id")
-            if nid is None:
-                continue
-            if not storage.add_node(nid):
-                logger.warning("Node %s already exists in the graph", nid)
-            storage.set_node_properties(nid, node_props)
+            _add_node_row(storage, node_props)
     with open(edges, encoding="utf-8", newline="") as edge_file:
         for edge_props in DictReader(edge_file, delimiter="\t"):
-            source = _edge_column(edge_props, "start")
-            target = _edge_column(edge_props, "end")
-            key_cell = edge_props.pop(_KEY_COLUMN, None)
-            edge_id = (
-                source,
-                target,
-                _edge_column(edge_props, "type"),
-                int(key_cell) if key_cell else 0,
-            )
-            for node_id in (source, target):
-                if storage.add_node(node_id):
-                    logger.warning("Node %s does not exist", node_id)
-            if storage.contains_edge(edge_id):
-                logger.warning(
-                    "Edge %s -> %s already exists in the graph", source, target
-                )
-            edge_id = storage.add_edge(*edge_id)
-            storage.set_edge_properties(edge_id, edge_props)
+            _add_edge_row(storage, edge_props)
     return storage
+
+
+def _add_node_row(storage: Storage, row: dict[str, Any]) -> None:
+    """Add the node of one node row; a row without identifier adds
+    none."""
+    nid = row.get(_NODE_ID_COLUMN)
+    if nid is None:
+        nid = row.get("id")
+    if nid is None:
+        return
+    if not storage.add_node(nid):
+        logger.warning("Node %s already exists in the graph", nid)
+    storage.set_node_properties(nid, row)
+
+
+def _add_edge_row(storage: Storage, row: dict[str, Any]) -> None:
+    """Add the edge of one edge row and each node it lacks."""
+    source = _edge_column(row, "start")
+    target = _edge_column(row, "end")
+    key_cell = row.pop(_KEY_COLUMN, None)
+    edge_id = (
+        source,
+        target,
+        _edge_column(row, "type"),
+        int(key_cell) if key_cell else 0,
+    )
+    for node_id in (source, target):
+        if storage.add_node(node_id):
+            logger.warning("Node %s does not exist", node_id)
+    if storage.contains_edge(edge_id):
+        logger.warning("Edge %s -> %s already exists in the graph", source, target)
+    edge_id = storage.add_edge(*edge_id)
+    storage.set_edge_properties(edge_id, row)
 
 
 def _cell(value: Any) -> str:
