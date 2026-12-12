@@ -15,6 +15,8 @@ test_cpg_node_flags_splits_value_at_spaces:
     flags splits the column value at single spaces.
 test_cpg_node_flags_absent_column_returns_empty_list:
     flags is an empty list when no flag column exists.
+test_cpg_node_accessor_removed_node_raises_node_not_found:
+    Each accessor raises NodeNotFoundError once the node is removed.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from typing import Any
 
 import pytest
 
+from cpg2py import NodeNotFoundError
 from cpg2py._abc import Storage
 from cpg2py._cpg import CpgGraph, CpgNode
 
@@ -110,6 +113,7 @@ def test_cpg_node_accessor_absent_column_returns_none(
         ("line_number", "lineno:int", "42", 42),  # first column
         ("line_number", "lineno", "42", 42),  # second column
         ("line_number", "lineno", "0", 0),  # lower boundary
+        ("line_number", "lineno", "١٢", 12),  # Arabic-Indic digits
         ("child_index", "childnum:int", "5", 5),  # first column
         ("child_index", "childnum", "5", 5),  # second column
         ("func_id", "funcid:int", "10", 10),  # first column
@@ -155,6 +159,7 @@ def test_cpg_node_int_accessor_non_decimal_text_returns_none(
         ("flags", "FLAG1 FLAG2 FLAG3", ["FLAG1", "FLAG2", "FLAG3"]),
         ("flags", "ONLY", ["ONLY"]),  # one flag
         ("flags", "", [""]),  # empty cell
+        ("flags", " A  B ", ["", "A", "", "B", ""]),  # spaces around
         ("flags:string_array", "A B", ["A", "B"]),  # first column
         ("flags:string[]", "A B", ["A", "B"]),  # second column
     ],
@@ -169,3 +174,32 @@ def test_cpg_node_flags_absent_column_returns_empty_list(
     make_node: Any,
 ) -> None:
     assert make_node({}).flags == []
+
+
+@pytest.mark.parametrize(
+    "accessor",
+    [
+        "code",
+        "label",
+        "flags",
+        "line_number",
+        "child_index",
+        "func_id",
+        "class_name",
+        "namespace",
+        "name",
+        "end_line_number",
+        "comment",
+        "type",
+    ],
+)
+def test_cpg_node_accessor_removed_node_raises_node_not_found(
+    storage: Storage, make_node: Any, accessor: str
+) -> None:
+    node = make_node({})
+    storage.remove_node("1")
+
+    with pytest.raises(NodeNotFoundError) as excinfo:
+        getattr(node, accessor)
+
+    assert excinfo.value.node_id == "1"

@@ -13,6 +13,8 @@ test_cpg_edge_type_reads_first_present_column:
     type reads "type", else "type:TYPE", else None.
 test_cpg_edge_variable_returns_column_value:
     variable reads the "var" column, or None when absent.
+test_cpg_edge_accessor_removed_edge_raises_edge_not_found:
+    Each accessor raises EdgeNotFoundError once the edge is removed.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from typing import Any
 
 import pytest
 
+from cpg2py import EdgeNotFoundError
 from cpg2py._abc import Storage
 from cpg2py._cpg import CpgEdge, CpgGraph
 
@@ -137,3 +140,17 @@ def test_cpg_edge_variable_returns_column_value(
     make_edge: Any, props: dict[str, str], expected: str | None
 ) -> None:
     assert make_edge(props).variable == expected
+
+
+@pytest.mark.parametrize("accessor", ["start", "end", "type", "variable"])
+def test_cpg_edge_accessor_removed_edge_raises_edge_not_found(
+    storage_with_single_edge: Storage, make_edge: Any, accessor: str
+) -> None:
+    edge = make_edge({})
+    storage_with_single_edge.remove_edge(("1", "2", "T"))
+
+    with pytest.raises(EdgeNotFoundError) as excinfo:
+        getattr(edge, accessor)
+
+    error = excinfo.value
+    assert (error.source, error.target, error.edge_type) == ("1", "2", "T")

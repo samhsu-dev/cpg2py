@@ -32,6 +32,10 @@ test_cpg_graph_relation_where_condition_filters_edges:
     The where condition narrows the edges a relation follows.
 test_cpg_graph_relation_filters_on_type_property_not_edge_type:
     Relations read the "type" property, not the edge type.
+test_cpg_graph_relation_follows_edge_with_type_type_column:
+    A relation follows an edge whose type is in the "type:TYPE" column.
+test_cpg_graph_relation_removed_node_has_no_related_node:
+    Each relation of a removed node yields nothing.
 test_cpg_graph_relation_edge_without_type_property_is_skipped:
     An edge with no type property is never followed.
 test_cpg_graph_top_file_node_file_node_returns_itself:
@@ -301,6 +305,36 @@ def test_cpg_graph_relation_filters_on_type_property_not_edge_type(
     storage.set_edge_properties(("1", "2", "A"), {"type": "PARENT_OF"})
 
     assert _ids(graph.children(graph.node("1"))) == ["2"]
+
+
+def test_cpg_graph_relation_follows_edge_with_type_type_column(
+    graph: CpgGraph, storage: Storage
+) -> None:
+    storage.add_node("1")
+    storage.add_node("2")
+    storage.add_edge("1", "2", "A")
+    storage.set_edge_properties(("1", "2", "A"), {"type:TYPE": "FLOWS_TO"})
+
+    assert _ids(graph.flows_to(graph.node("1"))) == ["2"]
+    assert _ids(graph.flows_from(graph.node("2"))) == ["1"]
+
+
+@pytest.mark.parametrize(
+    "method,nid",
+    [
+        ("children", "1"),
+        ("parents", "2"),
+        ("flows_to", "2"),
+        ("flows_from", "2"),
+    ],
+)
+def test_cpg_graph_relation_removed_node_has_no_related_node(
+    graph: CpgGraph, storage: Storage, relations: None, method: str, nid: str
+) -> None:
+    node = graph.node(nid)
+    storage.remove_node(nid)
+
+    assert _ids(getattr(graph, method)(node)) == []
 
 
 @pytest.mark.parametrize(
