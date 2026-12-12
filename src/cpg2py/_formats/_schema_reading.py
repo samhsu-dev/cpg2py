@@ -3,7 +3,17 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from .._exceptions import SchemaError
+
+
+def typed(value: Any, types: type | tuple[type, ...]) -> Any:
+    """Return value; TypeError when it is no instance of types, the
+    types the schema file layout states for it."""
+    if not isinstance(value, types):
+        raise TypeError(f"{value!r} is a {type(value).__name__}")
+    return value
 
 
 class Reading:

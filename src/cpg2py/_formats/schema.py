@@ -12,7 +12,7 @@ from typing import Any, Iterator, Mapping
 
 from .._abc.storage import EdgeId, Storage
 from .._exceptions import SchemaError
-from ._schema_reading import Reading
+from ._schema_reading import Reading, typed
 
 _BUNDLED = "schema-4.0.655.json"
 
@@ -98,8 +98,9 @@ class JoernSchema:
         """Load a schema file written by tools/dump_schema.sc.
 
         Raises:
-            SchemaError: If the file is not JSON, a key is missing, or a
-                type or quantity name is unknown.
+            SchemaError: If the file is not JSON, a key is missing, a
+                type or quantity name is unknown, or a value has
+                another type than the layout states.
             OSError: If the file cannot be read.
         """
         try:
@@ -125,9 +126,10 @@ class JoernSchema:
             edges: dict[str, str | None] = {}
             for etype, entry in data["edges"].items():
                 reading.element = f"edge type {etype}"
-                edges[etype] = entry["property"]
+                edges[etype] = typed(entry["property"], (str, type(None)))
             reading.element = "schema"
-            return cls(str(data["version"]), nodes, edges, data["defaults"])
+            version = typed(data["version"], str)
+            return cls(version, nodes, edges, typed(data["defaults"], dict))
 
     def kind(self, label: str) -> int:
         """Return the node kind of label, its position in node_labels.

@@ -38,7 +38,7 @@ Module layout: `src/cpg2py/_loaders.py` holds `load_storage`, `save_json`, `save
   - **Output:** the schema of Joern 4.0.655.
 - **`from_json(path: Path) -> JoernSchema`** (class method)
   - **Behavior:** loads a schema file written by the schema dump script in the layout `{"version": str, "nodes": {LABEL: {PROP: {"type", "quantity"}}}, "edges": {LABEL: {"property": name | null}}, "defaults": {PROP: value}}`.
-  - **Errors:** `SchemaError` when the file is not JSON, a key is missing or the name of a property type or property quantity is unknown; `OSError` when the file cannot be read.
+  - **Errors:** `SchemaError` when the file is not JSON, a key is missing, the name of a property type or property quantity is unknown or a value has another type than the layout states; `OSError` when the file cannot be read.
 - **`kind(label: str) -> int`**
   - **Output:** the node kind of `label`, its position in `node_labels`.
   - **Errors:** `SchemaError` for an unknown label.
@@ -134,6 +134,5 @@ except FormatError as error:
 - How does the OverflowDB reader read a list element stored as value type 10 with a nil value (a null element)? The reader raises `FormatError` for value type 10, and neither OverflowDB sample holds one.
 - Where do the incoming edges go of an OverflowDB record whose incoming lists name fewer edges than the node has? `GraphBuilder` places the unnamed ones after the named ones in edge index order; no sentence of [model.md](model.md) decides it, and neither OverflowDB sample holds such a record.
 - Is a folder without a file named `nodes_<label>_header.csv` a neo4jcsv folder of a graph without nodes, or a broken layout? The neo4jcsv reader, given such a folder under the format `neo4jcsv`, returns an empty graph; `detect_format` does not name such a folder `NEO4J_CSV`, and no sentence of [model.md](model.md) states how many header files a neo4jcsv folder holds at least.
-- `JoernSchema.from_json` loads a schema file whose `"version"` is no string, whose edge `"property"` is neither a string nor `null`, or whose `"defaults"` is no object, and raises no `SchemaError`: it converts the version with `str()` and keeps the other two values as they are.
 - `FlatgraphWriter.write`, and `save_flatgraph` through it, raise `ValueError` for a node whose identifier is a decimal text of more than 4300 digits, since Python's limit on the conversion of decimal text to `int` refuses the parse of the identifier; such a node gets no position.
 - `save_json` raises `ValueError` in place of `TypeError` for a property value that holds itself, such as a list appended to itself: `json.dumps` reports the circular reference with that error.
