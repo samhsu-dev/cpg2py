@@ -26,6 +26,9 @@ test_neo4jcsv_read_broken_folder_raises_format_error:
 test_neo4jcsv_read_broken_edge_columns_raise_format_error:
     Two edge property columns, or a bad cell of an int edge property
     column, raise FormatError naming the broken file.
+test_neo4jcsv_read_graph_missing_folder_raises_os_error:
+    Disabled reproduction: read_graph of a path that does not exist,
+    under the format neo4jcsv, raises OSError.
 """
 
 from __future__ import annotations
@@ -230,3 +233,15 @@ def test_neo4jcsv_read_broken_folder_raises_format_error(
         neo4jcsv.read(broken, schema)
 
     assert excinfo.value.path == str(broken / name)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="the neo4jcsv reader lists the header files of its path without "
+    "checking that the path is a folder, and returns an empty graph",
+)
+def test_neo4jcsv_read_graph_missing_folder_raises_os_error(
+    tmp_path: Path, schema: JoernSchema
+) -> None:
+    with pytest.raises(OSError):
+        read_graph(tmp_path / "missing", GraphFormat.NEO4J_CSV, schema)
