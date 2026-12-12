@@ -17,65 +17,56 @@ test_flatgraph_read_manifest_value_out_of_range_raises_format_error:
 
 from __future__ import annotations
 
-import json
 import struct
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import pytest
 
 from cpg2py._abc import Storage
 from cpg2py._exceptions import FormatError
 from cpg2py._formats import flatgraph
-from cpg2py._formats._flatgraph_writer import FlatgraphWriter
 from cpg2py._formats.schema import JoernSchema
-
-
-def _write(storage: Storage, path: Path, schema: JoernSchema) -> dict[str, str]:
-    return FlatgraphWriter(storage, schema).write(path)
-
-
-def _break_manifest(raw: bytes, change: Any) -> bytes:
-    (offset,) = struct.unpack_from("<q", raw, 8)
-    manifest = json.loads(raw[offset:])
-    change(manifest)
-    return raw[:offset] + json.dumps(manifest).encode()
 
 
 @pytest.mark.parametrize(
     "corrupt",
     [
-        lambda raw: b"FLT GRPX" + raw[8:],  # wrong magic bytes
-        lambda raw: raw[:12],  # header cut off
-        lambda raw: raw[:8] + struct.pack("<q", len(raw) + 5) + raw[16:],
-        lambda raw: raw[:-3],  # manifest cut off
-        lambda raw: _break_manifest(raw, lambda m: m.pop("nodes")),
-        lambda raw: _break_manifest(
+        lambda raw, _: b"FLT GRPX" + raw[8:],  # wrong magic bytes
+        lambda raw, _: raw[:12],  # header cut off
+        lambda raw, _: raw[:8] + struct.pack("<q", len(raw) + 5) + raw[16:],
+        lambda raw, _: raw[:-3],  # manifest cut off
+        lambda raw, broken: broken(raw, lambda m: m.pop("nodes")),
+        lambda raw, broken: broken(
             raw, lambda m: m["properties"][0]["qty"].update(startOffset=1)
         ),
-        lambda raw: _break_manifest(
+        lambda raw, broken: broken(
             raw, lambda m: m["properties"][0]["property"].update(type="text")
         ),
-        lambda raw: _break_manifest(
+        lambda raw, broken: broken(
             raw, lambda m: m["edges"][1].update(nodeLabel="NO_SUCH")
         ),  # an outgoing entry
-        lambda raw: _break_manifest(
+        lambda raw, broken: broken(
             raw, lambda m: m["edges"][1]["neighbors"].update(type="int")
         ),  # neighbor count differs from the counts
-        lambda raw: _break_manifest(
+        lambda raw, broken: broken(
             raw, lambda m: m["stringPoolLength"].update(type="long")
         ),  # byte size is no multiple of the value width
-        lambda raw: _break_manifest(raw, lambda m: m["nodes"][5].update(nnodes=1)),
-        lambda raw: _break_manifest(
+        lambda raw, broken: broken(raw, lambda m: m["nodes"][5].update(nnodes=1)),
+        lambda raw, broken: broken(
             raw, lambda m: m["edges"][2].update(edgeLabel="CFG")
         ),  # an incoming entry naming edges no outgoing entry holds
     ],
 )
 def test_flatgraph_read_broken_file_raises_format_error(
-    tiny_fg: Path, tmp_path: Path, schema: JoernSchema, corrupt: Any
+    tiny_fg: Path,
+    tmp_path: Path,
+    schema: JoernSchema,
+    break_manifest: Callable[..., bytes],
+    corrupt: Any,
 ) -> None:
     path = tmp_path / "cpg.bin"
-    path.write_bytes(corrupt(tiny_fg.read_bytes()))
+    path.write_bytes(corrupt(tiny_fg.read_bytes(), break_manifest))
 
     with pytest.raises(FormatError) as excinfo:
         flatgraph.read(path, schema)
@@ -93,10 +84,15 @@ def test_flatgraph_read_broken_file_raises_format_error(
     ],
 )
 def test_flatgraph_read_manifest_lacking_key_names_the_entry(
-    tiny_fg: Path, tmp_path: Path, schema: JoernSchema, change: Any, element: str
+    tiny_fg: Path,
+    tmp_path: Path,
+    schema: JoernSchema,
+    break_manifest: Callable[..., bytes],
+    change: Any,
+    element: str,
 ) -> None:
     path = tmp_path / "cpg.bin"
-    path.write_bytes(_break_manifest(tiny_fg.read_bytes(), change))
+    path.write_bytes(break_manifest(tiny_fg.read_bytes(), change))
 
     with pytest.raises(FormatError) as excinfo:
         flatgraph.read(path, schema)
@@ -105,12 +101,12 @@ def test_flatgraph_read_manifest_lacking_key_names_the_entry(
 
 
 def test_flatgraph_read_several_values_of_single_property_raises(
-    tmp_path: Path, schema: JoernSchema
+    tmp_path: Path, schema: JoernSchema, write_flatgraph: Callable[..., Any]
 ) -> None:
     storage = Storage()
     storage.add_node("a")
     storage.set_node_properties("a", {"label": "LOCAL", "NAME": ["x", "y"]})
-    _write(storage, tmp_path / "cpg.bin", schema)
+    write_flatgraph(storage, tmp_path / "cpg.bin", schema)
 
     with pytest.raises(FormatError, match="LOCAL.NAME"):
         flatgraph.read(tmp_path / "cpg.bin", schema)
@@ -132,10 +128,14 @@ def test_flatgraph_read_several_values_of_single_property_raises(
     ],
 )
 def test_flatgraph_read_manifest_value_out_of_range_raises_format_error(
-    tiny_fg: Path, tmp_path: Path, schema: JoernSchema, change: Any
+    tiny_fg: Path,
+    tmp_path: Path,
+    schema: JoernSchema,
+    break_manifest: Callable[..., bytes],
+    change: Any,
 ) -> None:
     path = tmp_path / "cpg.bin"
-    path.write_bytes(_break_manifest(tiny_fg.read_bytes(), change))
+    path.write_bytes(break_manifest(tiny_fg.read_bytes(), change))
 
     with pytest.raises(FormatError) as excinfo:
         flatgraph.read(path, schema)

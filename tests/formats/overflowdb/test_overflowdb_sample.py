@@ -20,27 +20,24 @@ from __future__ import annotations
 
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from cpg2py._abc import Storage
 from cpg2py._formats import (
     GraphFormat,
     detect_format,
     flatgraph,
-    overflowdb,
     read_graph,
 )
 from cpg2py._formats.schema import JoernSchema
 
 
-def _storage(path: Path, schema: JoernSchema) -> Storage:
-    return Storage(overflowdb.read(path, schema))
-
-
 def test_overflowdb_read_joern_sample(
-    tiny_odb_partial: Path, schema: JoernSchema
+    tiny_odb_partial: Path,
+    schema: JoernSchema,
+    read_overflowdb: Callable[[Path, JoernSchema], Storage],
 ) -> None:
-    storage = _storage(tiny_odb_partial, schema)
+    storage = read_overflowdb(tiny_odb_partial, schema)
 
     nodes = {n: storage.node_properties(n) for n in storage.nodes()}
     edges = {e: storage.edge_properties(e) for e in storage.edges()}
@@ -97,9 +94,12 @@ def _values(storage: Storage, key: str) -> Counter[Any]:
 
 
 def test_overflowdb_read_full_joern_sample(
-    data_dir: Path, tiny_fg: Path, schema: JoernSchema
+    data_dir: Path,
+    tiny_fg: Path,
+    schema: JoernSchema,
+    read_overflowdb: Callable[[Path, JoernSchema], Storage],
 ) -> None:
-    odb = _storage(data_dir / "tiny-odb.bin", schema)
+    odb = read_overflowdb(data_dir / "tiny-odb.bin", schema)
     fg = Storage(flatgraph.read(tiny_fg, schema))
 
     # Joern 4 adds BINDING nodes with BINDS and REF edges, a TYPE and a

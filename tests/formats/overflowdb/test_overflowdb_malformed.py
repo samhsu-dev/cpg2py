@@ -24,7 +24,7 @@ test_overflowdb_read_negative_count_or_trailing_value_raises_format_error:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import pytest
 
@@ -52,12 +52,6 @@ STRINGS = {
     "VAR": 16,
     "CFG": 17,
 }
-
-
-def _write(tmp_path: Path, data: bytes) -> Path:
-    path = tmp_path / "cpg.bin"
-    path.write_bytes(data)
-    return path
 
 
 def _without_nodes(odb: Any) -> bytes:
@@ -137,9 +131,14 @@ def _meta_text(name_value: str, root_value: str) -> Any:
     ],
 )
 def test_overflowdb_read_broken_file_raises_format_error(
-    odb: Any, tmp_path: Path, schema: JoernSchema, make: Any, message: str
+    odb: Any,
+    tmp_path: Path,
+    schema: JoernSchema,
+    write_cpg_bin: Callable[[Path, bytes], Path],
+    make: Any,
+    message: str,
 ) -> None:
-    path = _write(tmp_path, make(odb))
+    path = write_cpg_bin(tmp_path, make(odb))
 
     with pytest.raises(FormatError, match=message) as caught:
         overflowdb.read(path, schema)
@@ -148,9 +147,12 @@ def test_overflowdb_read_broken_file_raises_format_error(
 
 
 def test_overflowdb_read_codec_error_is_cause_of_format_error(
-    odb: Any, tmp_path: Path, schema: JoernSchema
+    odb: Any,
+    tmp_path: Path,
+    schema: JoernSchema,
+    write_cpg_bin: Callable[[Path, bytes], Path],
 ) -> None:
-    path = _write(tmp_path, _graph(1, 1)(odb))
+    path = write_cpg_bin(tmp_path, _graph(1, 1)(odb))
 
     with pytest.raises(FormatError) as caught:
         overflowdb.read(path, schema)
@@ -174,9 +176,13 @@ def test_overflowdb_read_codec_error_is_cause_of_format_error(
     ],
 )
 def test_overflowdb_read_negative_count_or_trailing_value_raises_format_error(
-    odb: Any, tmp_path: Path, schema: JoernSchema, make: Any
+    odb: Any,
+    tmp_path: Path,
+    schema: JoernSchema,
+    write_cpg_bin: Callable[[Path, bytes], Path],
+    make: Any,
 ) -> None:
-    path = _write(tmp_path, make(odb))
+    path = write_cpg_bin(tmp_path, make(odb))
 
     with pytest.raises(FormatError) as caught:
         overflowdb.read(path, schema)

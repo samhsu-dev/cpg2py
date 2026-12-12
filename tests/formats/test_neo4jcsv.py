@@ -57,17 +57,6 @@ def _snapshot(storage: Storage) -> dict[str, Any]:
     return {"nodes": nodes, "edges": edges}
 
 
-def _by_prop(storage: Storage, label: str, key: str, value: Any) -> str:
-    found = [
-        n
-        for n in storage.nodes()
-        if storage.node_property(n, "label") == label
-        and storage.node_property(n, key) == value
-    ]
-    assert len(found) == 1
-    return found[0]
-
-
 @pytest.fixture
 def folder(tiny_exp: Path) -> Path:
     return tiny_exp / "neo4jcsv"
@@ -94,13 +83,15 @@ def test_neo4jcsv_read_matches_flatgraph_sample(
     assert expected["edges"][(block, call, "REACHING_DEF", 1)] == {"VARIABLE": ""}
 
 
-def test_neo4jcsv_read_cells_follow_header_types_and_schema(tiny: Storage) -> None:
-    meta = tiny.node_properties(_by_prop(tiny, "META_DATA", "LANGUAGE", "PHP"))
-    greet = tiny.node_properties(_by_prop(tiny, "METHOD", "NAME", "greet"))
-    echo = _by_prop(tiny, "METHOD", "NAME", "echo")
-    call = _by_prop(tiny, "CALL", "NAME", "greet")
+def test_neo4jcsv_read_cells_follow_header_types_and_schema(
+    tiny: Storage, node_by_property: Callable[..., str]
+) -> None:
+    meta = tiny.node_properties(node_by_property(tiny, "META_DATA", "LANGUAGE", "PHP"))
+    greet = tiny.node_properties(node_by_property(tiny, "METHOD", "NAME", "greet"))
+    echo = node_by_property(tiny, "METHOD", "NAME", "echo")
+    call = node_by_property(tiny, "CALL", "NAME", "greet")
     assign = tiny.node_properties(
-        _by_prop(tiny, "CALL", "CODE", '$text = "Hello, " . $name')
+        node_by_property(tiny, "CALL", "CODE", '$text = "Hello, " . $name')
     )
 
     assert meta["OVERLAYS"][0] == "base"
@@ -116,7 +107,7 @@ def test_neo4jcsv_read_cells_follow_header_types_and_schema(tiny: Storage) -> No
 
 
 def test_neo4jcsv_read_property_and_edge_type_unknown_to_schema(
-    folder: Path, tmp_path: Path
+    folder: Path, tmp_path: Path, node_by_property: Callable[..., str]
 ) -> None:
     small = tmp_path / "schema.json"
     small.write_text(
@@ -124,8 +115,10 @@ def test_neo4jcsv_read_property_and_edge_type_unknown_to_schema(
         encoding="utf-8",
     )
     storage = Storage(neo4jcsv.read(folder, JoernSchema.from_json(small)))
-    meta = storage.node_properties(_by_prop(storage, "META_DATA", "LANGUAGE", "PHP"))
-    call = _by_prop(storage, "CALL", "NAME", "greet")
+    meta = storage.node_properties(
+        node_by_property(storage, "META_DATA", "LANGUAGE", "PHP")
+    )
+    call = node_by_property(storage, "CALL", "NAME", "greet")
 
     assert len(meta["OVERLAYS"]) == 6
     assert storage.node_property(call, "NAME") == "greet"

@@ -22,56 +22,27 @@ test_flatgraph_write_multi_valued_count_zero_reads_as_list:
 
 from __future__ import annotations
 
-import copy
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from cpg2py._abc import Storage
-from cpg2py._formats import flatgraph
-from cpg2py._formats._flatgraph_writer import FlatgraphWriter
 from cpg2py._formats.schema import JoernSchema
 
-
-def _snapshot(storage: Storage) -> dict[str, Any]:
-    """A copy of the nodes with properties and of the edges with keys
-    and properties, which a later change of the storage leaves as it
-    is."""
-    return copy.deepcopy(
-        {
-            "nodes": {n: storage.node_properties(n) for n in storage.nodes()},
-            "edges": {e: storage.edge_properties(e) for e in storage.edges()},
-        }
-    )
-
-
-def _read(path: Path, schema: JoernSchema) -> Storage:
-    return Storage(flatgraph.read(path, schema))
-
-
-def _write(storage: Storage, path: Path, schema: JoernSchema) -> dict[str, str]:
-    return FlatgraphWriter(storage, schema).write(path)
-
-
-def _nid(schema: JoernSchema, label: str, seq: int) -> str:
-    return str(schema.kind(label) << 32 | seq)
-
-
-def _by_prop(storage: Storage, label: str, key: str, value: Any) -> str:
-    """The identifier of the only node of label with key = value."""
-    found = [
-        n
-        for n in storage.nodes()
-        if storage.node_property(n, "label") == label
-        and storage.node_property(n, key) == value
-    ]
-    assert len(found) == 1
-    return found[0]
+_Read = Callable[[Path, JoernSchema], Storage]
+_Write = Callable[[Storage, Path, JoernSchema], "dict[str, str]"]
+_NodeId = Callable[[JoernSchema, str, int], str]
+_Snapshot = Callable[[Storage], Any]
 
 
 def test_flatgraph_write_reference_values_follow_renamed_nodes(
-    tiny: Storage, tmp_path: Path, schema: JoernSchema
+    tiny: Storage,
+    tmp_path: Path,
+    schema: JoernSchema,
+    read_flatgraph: _Read,
+    write_flatgraph: _Write,
+    node_by_property: Callable[..., str],
 ) -> None:
-    greet = _by_prop(tiny, "METHOD", "NAME", "greet")
+    greet = node_by_property(tiny, "METHOD", "NAME", "greet")
     for nid, props in (
         ("tag", {"label": "TAG", "NAME": "source", "VALUE": ""}),
         ("pair", {"label": "TAG_NODE_PAIR", "node": greet, "tag": "tag"}),
@@ -81,9 +52,9 @@ def test_flatgraph_write_reference_values_follow_renamed_nodes(
         tiny.set_node_properties(nid, props)
     schema.check(tiny)
 
-    renamed = _write(tiny, tmp_path / "cpg.bin", schema)
+    renamed = write_flatgraph(tiny, tmp_path / "cpg.bin", schema)
 
-    back = _read(tmp_path / "cpg.bin", schema)
+    back = read_flatgraph(tmp_path / "cpg.bin", schema)
     pair = back.node_properties(renamed["pair"])
     assert (pair["node"], pair["tag"]) == (greet, renamed["tag"])
     assert back.node_property(renamed["finding"], "evidence") == [
@@ -94,38 +65,54 @@ def test_flatgraph_write_reference_values_follow_renamed_nodes(
 
 
 def test_flatgraph_write_edge_without_property_gets_schema_default(
-    tiny: Storage, tmp_path: Path, schema: JoernSchema
+    tiny: Storage,
+    tmp_path: Path,
+    schema: JoernSchema,
+    read_flatgraph: _Read,
+    write_flatgraph: _Write,
+    flatgraph_id: _NodeId,
 ) -> None:
-    src, dst = _nid(schema, "CALL", 0), _nid(schema, "CALL", 1)
+    src, dst = flatgraph_id(schema, "CALL", 0), flatgraph_id(schema, "CALL", 1)
     eid = tiny.add_edge(src, dst, "REACHING_DEF")
 
-    _write(tiny, tmp_path / "cpg.bin", schema)
+    write_flatgraph(tiny, tmp_path / "cpg.bin", schema)
 
-    assert _read(tmp_path / "cpg.bin", schema).edge_properties(eid) == {
+    assert read_flatgraph(tmp_path / "cpg.bin", schema).edge_properties(eid) == {
         "VARIABLE": schema.default("VARIABLE")
     }
     assert schema.default("VARIABLE") == "<empty>"
 
 
 def test_flatgraph_write_non_ascii_string_round_trips(
-    tiny: Storage, tmp_path: Path, schema: JoernSchema
+    tiny: Storage,
+    tmp_path: Path,
+    schema: JoernSchema,
+    read_flatgraph: _Read,
+    write_flatgraph: _Write,
+    flatgraph_id: _NodeId,
+    storage_snapshot: _Snapshot,
 ) -> None:
-    call = _nid(schema, "CALL", 0)
+    call = flatgraph_id(schema, "CALL", 0)
     tiny.set_node_property(call, "CODE", '$t = "héllo 世界"')
-    expected = _snapshot(tiny)
+    expected = storage_snapshot(tiny)
 
-    _write(tiny, tmp_path / "cpg.bin", schema)
+    write_flatgraph(tiny, tmp_path / "cpg.bin", schema)
 
-    back = _read(tmp_path / "cpg.bin", schema)
+    back = read_flatgraph(tmp_path / "cpg.bin", schema)
     assert back.node_property(call, "CODE") == '$t = "héllo 世界"'
-    assert _snapshot(tiny) == expected
-    assert _snapshot(back) == expected
+    assert storage_snapshot(tiny) == expected
+    assert storage_snapshot(back) == expected
 
 
 def test_flatgraph_write_moved_node_keeps_self_loop_and_limit_values(
-    tmp_path: Path, schema: JoernSchema
+    tmp_path: Path,
+    schema: JoernSchema,
+    read_flatgraph: _Read,
+    write_flatgraph: _Write,
+    flatgraph_id: _NodeId,
+    storage_snapshot: _Snapshot,
 ) -> None:
-    old, new = _nid(schema, "CALL", 3), _nid(schema, "METHOD", 0)
+    old, new = flatgraph_id(schema, "CALL", 3), flatgraph_id(schema, "METHOD", 0)
     text = "é世" * 70_000
     props = {
         "label": "METHOD",
@@ -139,9 +126,9 @@ def test_flatgraph_write_moved_node_keeps_self_loop_and_limit_values(
     storage.add_edge(old, old, "CALL", 6)
     schema.check(storage)
 
-    renamed = _write(storage, tmp_path / "cpg.bin", schema)
+    renamed = write_flatgraph(storage, tmp_path / "cpg.bin", schema)
 
-    back = _read(tmp_path / "cpg.bin", schema)
+    back = read_flatgraph(tmp_path / "cpg.bin", schema)
     assert renamed == {old: new}
     assert list(back.nodes()) == [new]
     assert list(back.edges()) == [(new, new, "CALL", 0)]
@@ -149,14 +136,17 @@ def test_flatgraph_write_moved_node_keeps_self_loop_and_limit_values(
     assert {key: read[key] for key in props} == props
     assert read["NAME"] == "<empty>"
     assert read["IS_EXTERNAL"] is False
-    assert _snapshot(storage) == {
+    assert storage_snapshot(storage) == {
         "nodes": {old: props},
         "edges": {(old, old, "CALL", 6): {}},
     }
 
 
 def test_flatgraph_write_multi_valued_count_zero_reads_as_list(
-    tmp_path: Path, schema: JoernSchema
+    tmp_path: Path,
+    schema: JoernSchema,
+    read_flatgraph: _Read,
+    write_flatgraph: _Write,
 ) -> None:
     storage = Storage()
     for nid, props in (
@@ -167,9 +157,9 @@ def test_flatgraph_write_multi_valued_count_zero_reads_as_list(
         storage.add_node(nid)
         storage.set_node_properties(nid, props)
 
-    renamed = _write(storage, tmp_path / "cpg.bin", schema)
+    renamed = write_flatgraph(storage, tmp_path / "cpg.bin", schema)
 
-    back = _read(tmp_path / "cpg.bin", schema)
+    back = read_flatgraph(tmp_path / "cpg.bin", schema)
     assert back.node_property(renamed["a"], "POSSIBLE_TYPES") == ["int"]
     assert back.node_property(renamed["b"], "POSSIBLE_TYPES") == []
     assert "POSSIBLE_TYPES" not in back.node_properties(renamed["c"])

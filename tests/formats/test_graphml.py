@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import pytest
 
@@ -72,17 +72,6 @@ def _snapshot(storage: Storage) -> dict[str, Any]:
     return {"nodes": nodes, "edges": edges}
 
 
-def _by_prop(storage: Storage, label: str, key: str, value: Any) -> str:
-    found = [
-        n
-        for n in storage.nodes()
-        if storage.node_property(n, "label") == label
-        and storage.node_property(n, key) == value
-    ]
-    assert len(found) == 1
-    return found[0]
-
-
 @pytest.fixture
 def export(tiny_exp: Path) -> Path:
     return tiny_exp / "graphml" / "export.xml"
@@ -115,11 +104,13 @@ def test_graphml_read_matches_flatgraph_sample(
     assert expected["edges"][(block, call, "REACHING_DEF", 1)] == {"VARIABLE": ""}
 
 
-def test_graphml_read_values_follow_key_types(tiny: Storage) -> None:
-    meta = tiny.node_properties(_by_prop(tiny, "META_DATA", "LANGUAGE", "PHP"))
-    greet = tiny.node_properties(_by_prop(tiny, "METHOD", "NAME", "greet"))
-    echo = _by_prop(tiny, "METHOD", "NAME", "echo")
-    call = tiny.node_properties(_by_prop(tiny, "CALL", "NAME", "greet"))
+def test_graphml_read_values_follow_key_types(
+    tiny: Storage, node_by_property: Callable[..., str]
+) -> None:
+    meta = tiny.node_properties(node_by_property(tiny, "META_DATA", "LANGUAGE", "PHP"))
+    greet = tiny.node_properties(node_by_property(tiny, "METHOD", "NAME", "greet"))
+    echo = node_by_property(tiny, "METHOD", "NAME", "echo")
+    call = tiny.node_properties(node_by_property(tiny, "CALL", "NAME", "greet"))
 
     assert greet["LINE_NUMBER"] == 3
     assert greet["IS_EXTERNAL"] is False

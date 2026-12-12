@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import pytest
 
@@ -56,17 +56,6 @@ def _snapshot(storage: Storage) -> dict[str, Any]:
     }
     edges = {e: storage.edge_properties(e) for e in storage.edges()}
     return {"nodes": nodes, "edges": edges}
-
-
-def _by_prop(storage: Storage, label: str, key: str, value: Any) -> str:
-    found = [
-        n
-        for n in storage.nodes()
-        if storage.node_property(n, "label") == label
-        and storage.node_property(n, key) == value
-    ]
-    assert len(found) == 1
-    return found[0]
 
 
 def _long(value: int) -> dict[str, Any]:
@@ -129,11 +118,13 @@ def test_graphson_read_matches_flatgraph_sample(
     assert len(expected["edges"]) == 910
 
 
-def test_graphson_read_values_follow_types_and_schema(tiny: Storage) -> None:
-    meta = tiny.node_properties(_by_prop(tiny, "META_DATA", "LANGUAGE", "PHP"))
-    greet = tiny.node_properties(_by_prop(tiny, "METHOD", "NAME", "greet"))
-    echo = _by_prop(tiny, "METHOD", "NAME", "echo")
-    call = _by_prop(tiny, "CALL", "NAME", "greet")
+def test_graphson_read_values_follow_types_and_schema(
+    tiny: Storage, node_by_property: Callable[..., str]
+) -> None:
+    meta = tiny.node_properties(node_by_property(tiny, "META_DATA", "LANGUAGE", "PHP"))
+    greet = tiny.node_properties(node_by_property(tiny, "METHOD", "NAME", "greet"))
+    echo = node_by_property(tiny, "METHOD", "NAME", "echo")
+    call = node_by_property(tiny, "CALL", "NAME", "greet")
 
     assert meta["OVERLAYS"][0] == "base"
     assert len(meta["OVERLAYS"]) == 6

@@ -17,10 +17,9 @@ test_overflowdb_read_incoming_order:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from cpg2py._abc import Storage
-from cpg2py._formats import overflowdb
 from cpg2py._formats.schema import JoernSchema
 
 STRINGS = {
@@ -57,18 +56,12 @@ CALL_DEFAULTS = {
 }
 
 
-def _storage(path: Path, schema: JoernSchema) -> Storage:
-    return Storage(overflowdb.read(path, schema))
-
-
-def _write(tmp_path: Path, data: bytes) -> Path:
-    path = tmp_path / "cpg.bin"
-    path.write_bytes(data)
-    return path
-
-
 def test_overflowdb_read_values_and_edges(
-    odb: Any, tmp_path: Path, schema: JoernSchema
+    odb: Any,
+    tmp_path: Path,
+    schema: JoernSchema,
+    read_overflowdb: Callable[[Path, JoernSchema], Storage],
+    write_cpg_bin: Callable[[Path, bytes], Path],
 ) -> None:
     s = STRINGS
     first = odb.pack(
@@ -125,9 +118,9 @@ def test_overflowdb_read_values_and_edges(
         10,
         {},
     )
-    path = _write(tmp_path, odb.graph({10: first, 11: second}, STRINGS))
+    path = write_cpg_bin(tmp_path, odb.graph({10: first, 11: second}, STRINGS))
 
-    storage = _storage(path, schema)
+    storage = read_overflowdb(path, schema)
 
     assert storage.node_properties("10") == {
         **CALL_DEFAULTS,
@@ -159,7 +152,11 @@ def test_overflowdb_read_values_and_edges(
 
 
 def test_overflowdb_read_incoming_order(
-    odb: Any, tmp_path: Path, schema: JoernSchema
+    odb: Any,
+    tmp_path: Path,
+    schema: JoernSchema,
+    read_overflowdb: Callable[[Path, JoernSchema], Storage],
+    write_cpg_bin: Callable[[Path, bytes], Path],
 ) -> None:
     s = STRINGS
     records = {
@@ -172,9 +169,9 @@ def test_overflowdb_read_incoming_order(
             3, s["CALL"], {}, 0, 2, s["CFG"], 3, 2, {}, 1, {}, 1, {}, s["AST"], 1, 1, {}
         ),
     }
-    path = _write(tmp_path, odb.graph(records, STRINGS))
+    path = write_cpg_bin(tmp_path, odb.graph(records, STRINGS))
 
-    storage = _storage(path, schema)
+    storage = read_overflowdb(path, schema)
 
     assert list(storage.in_edges("3")) == [
         ("2", "3", "CFG", 0),
