@@ -10,6 +10,7 @@ from typing import Any
 
 from ._abc import Storage
 from ._abc.storage import EdgeId
+from ._json_file import Serializing
 from ._logger import get_logger
 
 logger = get_logger()
@@ -79,7 +80,8 @@ def _cell(value: Any) -> str:
         return value
     if isinstance(value, (int, float)):  # bool is an int
         return str(value)
-    return json.dumps(value)
+    with Serializing():
+        return json.dumps(value)
 
 
 def _cells(props: Mapping[str, Any], names: list[str]) -> list[str]:

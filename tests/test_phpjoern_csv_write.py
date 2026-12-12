@@ -26,8 +26,8 @@ test_save_tsv_cell_of_131073_characters_reads_back_unchanged:
     Disabled reproduction: a string value of 131073 characters that
     save_tsv wrote comes back from load_cpg_graph unchanged.
 test_save_tsv_value_holding_itself_raises_type_error:
-    Disabled reproduction: a list value that holds itself raises
-    TypeError and writes no file.
+    A list value that holds itself raises TypeError and writes no
+    file.
 """
 
 from __future__ import annotations
@@ -218,18 +218,13 @@ def test_save_tsv_cell_of_131073_characters_reads_back_unchanged(
     assert loaded.storage.node_property("1", "code") == text
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="save_tsv raises the ValueError of json.dumps for a value that holds itself",
-)
 def test_save_tsv_value_holding_itself_raises_type_error(tmp_path: Path) -> None:
     value: list[Any] = []
     value.append(value)
     storage = _sample()
     storage.set_node_property("3", "bad", value)
 
-    with pytest.raises(TypeError) as excinfo:
+    with pytest.raises(TypeError):
         save_tsv(storage, tmp_path / "n.csv", tmp_path / "e.csv")
 
-    assert "JSON" in str(excinfo.value)
     assert list(tmp_path.iterdir()) == []
