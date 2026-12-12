@@ -93,7 +93,7 @@ All names are imported from `cpg2py`.
 | `CpgNode` | node view — `node_id`, `code`, `label`, `flags`, `line_number`, `child_index`, `func_id`, `class_name`, `namespace`, `name`, `end_line_number`, `comment`, `type` |
 | `CpgEdge` | edge view — `edge_id`, `start`, `end`, `type`, `variable`, `source_id`, `target_id`, `edge_type`, `edge_key` |
 | `Storage` | `Storage()` — in-memory directed multigraph with node and edge properties |
-| `GraphQuerier`, `NodeQuerier`, `EdgeQuerier` | base classes for queriers of other graph schemas |
+| `GraphQuerier`, `NodeQuerier`, `EdgeQuerier` | base classes of the `Cpg` and `Joern` classes above, and of queriers for other graph schemas |
 | `CpgError` | base exception; `NodeNotFoundError`, `EdgeNotFoundError`, `TopFileNotFoundError`, `FormatError`, `SchemaError` extend it |
 
 Full API: [docs/design-joern.md](docs/design-joern.md), [docs/design-formats.md](docs/design-formats.md), [docs/design-cpg.md](docs/design-cpg.md), [docs/design-storage.md](docs/design-storage.md), [docs/design-querier.md](docs/design-querier.md).
