@@ -20,7 +20,8 @@ UNKNOWN_EDGE_PROPERTY = "PROPERTY"
 class Malformed:
     """Context manager that raises a missing key or a value of the
     wrong type that its block meets while it reads element as a
-    FormatError naming path and element.
+    FormatError naming path and element. A FormatError its block
+    raises, which is a ValueError, leaves unchanged.
 
     Attributes:
         index: Set by a block that reads the items of element one by
@@ -37,6 +38,8 @@ class Malformed:
         return self
 
     def __exit__(self, kind: object, error: object, traceback: object) -> None:
+        if isinstance(error, FormatError):
+            return
         if isinstance(error, (KeyError, TypeError, ValueError, AttributeError)):
             element = self._element
             if self.index is not None:

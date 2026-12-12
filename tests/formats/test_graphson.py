@@ -30,6 +30,10 @@ test_graphson_read_edge_without_id_raises_format_error:
 test_graphson_read_edge_with_two_properties_raises_format_error:
     An edge that holds two properties raises FormatError naming the
     file.
+test_graphson_read_keeps_the_format_error_of_an_inner_step:
+    A FormatError raised while the document, a vertex or an edge is
+    read leaves with its own message and cause, not inside another
+    FormatError.
 """
 
 from __future__ import annotations
@@ -91,10 +95,13 @@ def _edge(src: int, dst: int, label: str, value: Any = None) -> dict[str, Any]:
     }
 
 
+def _graph(vertices: list[Any], edges: list[Any]) -> dict[str, Any]:
+    return {"@value": {"vertices": vertices, "edges": edges}, "@type": "tinker:graph"}
+
+
 def _write(tmp_path: Path, vertices: list[Any], edges: list[Any]) -> Path:
     path = tmp_path / "export.json"
-    graph = {"@value": {"vertices": vertices, "edges": edges}, "@type": "tinker:graph"}
-    path.write_text(json.dumps(graph), encoding="utf-8")
+    path.write_text(json.dumps(_graph(vertices, edges)), encoding="utf-8")
     return path
 
 
@@ -236,6 +243,39 @@ def test_graphson_read_broken_document_raises_format_error(
         graphson.read(path, schema)
 
     assert excinfo.value.path == str(path)
+
+
+@pytest.mark.parametrize(
+    ("document", "message", "cause"),
+    [
+        (
+            {"@type": "g:Map", "@value": []},
+            "document type 'g:Map'",
+            type(None),
+        ),  # raised inside the document
+        (
+            _graph([_vertex(1, "CALL", NAME=["a", "b"])], []),
+            "node 1: CALL.NAME holds 2 values",
+            type(None),
+        ),  # raised inside a vertex
+        (
+            _graph([_vertex(1, "CALL")], [_edge(1, 9, "AST")]),
+            "AST edge 1 -> 9: no node",
+            KeyError,
+        ),  # raised inside an edge
+    ],
+)
+def test_graphson_read_keeps_the_format_error_of_an_inner_step(
+    tmp_path: Path, schema: JoernSchema, document: Any, message: str, cause: type
+) -> None:
+    path = tmp_path / "export.json"
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(FormatError) as excinfo:
+        graphson.read(path, schema)
+
+    assert excinfo.value.message.startswith(message)
+    assert type(excinfo.value.__cause__) is cause
 
 
 def test_graphson_read_edge_without_id_raises_format_error(
