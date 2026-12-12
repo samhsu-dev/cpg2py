@@ -112,6 +112,7 @@ Every row holds as many cells as the header row, and a line without any characte
 - `CpgEdge.start` and `CpgEdge.end` return `None` when `str.isdecimal` rejects both the `start` or `end` property and the source or target node identifier.
 - `CpgEdge.type` reads the `type` property; `CpgEdge.edge_type` reads the edge identifier, and `children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow edges by `edge_type` alone.
 - A second CSV row with an existing node identifier or edge overwrites the properties of the same keys.
+- `copy.deepcopy(graph)` and a pickle round trip of a `CpgGraph` give a `CpgGraph` over a copy of its storage; a change of the copy leaves the original as it is.
 - A program that configures no `logging` handler shows no warning of `load_cpg_graph`; call `logging.basicConfig()` to print them to standard error.
 - The traversal methods return generators; wrap them in `list()` to iterate twice, and before adding or removing a node or an edge: a change of the storage while a traversal generator is not exhausted leaves its further items undefined, and a later step may raise.
 - An exception a `where` condition raises propagates unchanged out of the iteration step that called it.
@@ -209,6 +210,8 @@ print([n.node_id for n in graph.descendants(graph.node("1"), max_depth=1)])  # [
 ## Gotchas
 
 - `node` and `edge` overrides return a querier or raise `NodeNotFoundError` / `EdgeNotFoundError`; they never return `None`.
+- The base classes keep their state in these attributes, which a subclass must not assign: `GraphQuerier` in `_storage`; `NodeQuerier` in `_storage` and `_node_id`; `EdgeQuerier` in `_storage` and `_edge_id`. `CpgGraph`, `CpgNode`, `CpgEdge`, `JoernNode` and `JoernEdge` add none; `JoernGraph` adds `_schema`. The attributes of `Storage` are listed in [storage.md](storage.md), Gotchas.
+- `copy.deepcopy` and a pickle round trip of a graph querier give a graph querier of the same type over a copy of its storage; a `JoernGraph` copy holds a copy of its Joern schema. A change of the copy leaves the original as it is.
 - The inherited methods pass the node identifier, and all four parts of an edge identifier, by position.
 - An exception raised by `node`, by `edge` or by a condition passed as `where` propagates unchanged out of `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors`, at the iteration step that met it.
 - Adding or removing a node or an edge while a generator of `successors`, `predecessors`, `descendants` or `ancestors` is not exhausted leaves its further items undefined, and a later step may raise; collect it with `list()` before changing the storage. `nodes` and `edges` raise `RuntimeError` at the next item instead.
@@ -287,6 +290,7 @@ except SchemaError as error:
 
 - A node read from a Joern graph file format has the identifier `str(kind << 32 | seq)` and its node label in the property `label`.
 - `CpgGraph.children` and `flows_to` follow the edge types `PARENT_OF` and `FLOWS_TO`, which no Joern graph file format holds, so they find no node on a Joern storage; use `JoernGraph` there.
+- `copy.deepcopy(graph)` and a pickle round trip of a `JoernGraph` give a `JoernGraph` over a copy of its storage with a copy of its Joern schema; a change of the copy leaves the original as it is.
 - `save_flatgraph` gives each added node, and each node whose identifier is not a position of its node label, a new identifier; translate stored identifiers through the returned map.
 - `save_flatgraph` checks node labels, property keys, value types and edge properties against the schema; `SchemaError.problems` lists at most 20 problems.
 - An added node lacking a property that every node of its node label holds is written with the schema default; where the schema gives none, as for `node` and `tag` of `TAG_NODE_PAIR`, `save_flatgraph` raises `SchemaError`.
@@ -379,5 +383,7 @@ JSON file layout read and written by `save_json` and `load_storage`:
 - Adding or removing a node or edge while iterating `nodes` or `edges` raises `RuntimeError` on the next item.
 - Adding, replacing or removing a key of a dictionary that `node_properties` or `edge_properties` returns leaves the storage unchanged; use the `set_*` methods.
 - Property values are never copied: a value read from the storage is the object the storage holds, and a value passed to a `set_*` method is held as that object. Changing a list or dictionary value in place changes the storage; copy it first to keep the storage unchanged.
+- `copy.deepcopy(storage)` and `pickle.loads(pickle.dumps(storage))` give a storage of its own with the same nodes, edges and properties in the same order; a later change of either leaves the other as it is. A property value that `pickle` refuses raises what `pickle` raises.
+- A subclass of `Storage` must not assign the attributes `_base`, `_type_index`, `_node_delta`, `_edge_delta`, `_added_nodes`, `_removed_nodes`, `_added_edges`, `_removed_edges`, `_added_out`, `_added_in` and `_changes`: the storage keeps its state in them.
 - A self-loop edge appears once in `out_edges` and once in `in_edges`.
 - `load_storage` creates a node with no properties for a source or target missing from `"nodes"`.

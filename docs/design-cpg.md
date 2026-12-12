@@ -15,7 +15,7 @@ The [graph querier](glossary-graph.md#graph-querier) for a [code property graph 
 ### CpgGraph
 
 - **Responsibility**: queries a CPG through `CpgNode` and `CpgEdge`, with traversals along [CPG edge types](glossary-graph.md#cpg-edge-type).
-- **State**: the storage.
+- **State**: the storage, in the attribute `_storage` of `GraphQuerier`; `CpgGraph`, `CpgNode` and `CpgEdge` add no attribute to those of their base classes ([design-querier.md](design-querier.md), State). A subclass must not assign those attributes.
 - **Class attributes**: `EdgeCondition = Callable[[CpgEdge], bool]`, the [edge condition](glossary-graph.md#edge-condition) type of its methods.
 - **Inherited**: `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors` of `GraphQuerier` ([design-querier.md](design-querier.md)), which return `CpgNode` and `CpgEdge`.
 - **Edge type test**: `children`, `parents`, `flows_to`, `flows_from` and `top_file_node` follow an edge by its [edge type](glossary-graph.md#edge-type), `edge_type` of the edge identifier, whatever its properties hold; an edge added through `Storage.add_edge` alone is followed. `load_cpg_graph` takes the edge type from the `type` column, or from `type:str` when the header row lacks `type`. `CpgEdge.type` reads the `type` property and takes no part in the test. The four relation methods ask `where` only about edges of their edge type.

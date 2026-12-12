@@ -86,5 +86,7 @@ JSON file layout read and written by `save_json` and `load_storage`:
 - Adding or removing a node or edge while iterating `nodes` or `edges` raises `RuntimeError` on the next item.
 - Adding, replacing or removing a key of a dictionary that `node_properties` or `edge_properties` returns leaves the storage unchanged; use the `set_*` methods.
 - Property values are never copied: a value read from the storage is the object the storage holds, and a value passed to a `set_*` method is held as that object. Changing a list or dictionary value in place changes the storage; copy it first to keep the storage unchanged.
+- `copy.deepcopy(storage)` and `pickle.loads(pickle.dumps(storage))` give a storage of its own with the same nodes, edges and properties in the same order; a later change of either leaves the other as it is. A property value that `pickle` refuses raises what `pickle` raises.
+- A subclass of `Storage` must not assign the attributes `_base`, `_type_index`, `_node_delta`, `_edge_delta`, `_added_nodes`, `_removed_nodes`, `_added_edges`, `_removed_edges`, `_added_out`, `_added_in` and `_changes`: the storage keeps its state in them.
 - A self-loop edge appears once in `out_edges` and once in `in_edges`.
 - `load_storage` creates a node with no properties for a source or target missing from `"nodes"`.

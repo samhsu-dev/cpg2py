@@ -18,7 +18,7 @@ Module layout: `src/cpg2py/_joern/` holds `graph.py`, `node.py` and `edge.py`.
 
 - **Responsibility**: queries a Joern CPG by [node label](glossary-graph.md#node-label), follows its `CALL` edges and adds `CALL` edges.
 - **Construction**: `JoernGraph(storage: Storage, *, schema: JoernSchema | None = None)`, with `schema` passed by keyword; without `schema` the graph querier holds `JoernSchema.bundled()`.
-- **State**: the storage; the [Joern schema](glossary-formats.md#joern-schema) it was created with, read through the property `schema`.
+- **State**: the storage; the [Joern schema](glossary-formats.md#joern-schema) it was created with, read through the property `schema`. The storage is in the attribute `_storage` of `GraphQuerier` and the Joern schema in the attribute `_schema`; `JoernNode` and `JoernEdge` add no attribute to those of their base classes ([design-querier.md](design-querier.md), State). A subclass must not assign those attributes.
 - **Class attributes**: `EdgeCondition = Callable[[JoernEdge], bool]`, the [edge condition](glossary-graph.md#edge-condition) type of its methods.
 - **Errors**: a method with no Errors entry raises no exception of its own.
 

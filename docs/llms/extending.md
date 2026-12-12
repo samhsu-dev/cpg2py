@@ -91,6 +91,8 @@ print([n.node_id for n in graph.descendants(graph.node("1"), max_depth=1)])  # [
 ## Gotchas
 
 - `node` and `edge` overrides return a querier or raise `NodeNotFoundError` / `EdgeNotFoundError`; they never return `None`.
+- The base classes keep their state in these attributes, which a subclass must not assign: `GraphQuerier` in `_storage`; `NodeQuerier` in `_storage` and `_node_id`; `EdgeQuerier` in `_storage` and `_edge_id`. `CpgGraph`, `CpgNode`, `CpgEdge`, `JoernNode` and `JoernEdge` add none; `JoernGraph` adds `_schema`. The attributes of `Storage` are listed in [storage.md](storage.md), Gotchas.
+- `copy.deepcopy` and a pickle round trip of a graph querier give a graph querier of the same type over a copy of its storage; a `JoernGraph` copy holds a copy of its Joern schema. A change of the copy leaves the original as it is.
 - The inherited methods pass the node identifier, and all four parts of an edge identifier, by position.
 - An exception raised by `node`, by `edge` or by a condition passed as `where` propagates unchanged out of `nodes`, `first_node`, `edges`, `successors`, `predecessors`, `descendants` and `ancestors`, at the iteration step that met it.
 - Adding or removing a node or an edge while a generator of `successors`, `predecessors`, `descendants` or `ancestors` is not exhausted leaves its further items undefined, and a later step may raise; collect it with `list()` before changing the storage. `nodes` and `edges` raise `RuntimeError` at the next item instead.
