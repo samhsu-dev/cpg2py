@@ -116,31 +116,43 @@ def _write_rows(path: Path | str, header: list[str], rows: Iterable[list[str]]) 
         out.writerows(rows)
 
 
-def write_storage(storage: Storage, nodes: Path | str, edges: Path | str) -> None:
-    # Writes a storage as a phpjoern CSV pair; its errors are those of
-    # the save_tsv docstring.
-    #
-    # Pass 1 checks every value and collects the headers, so that an
-    # error leaves both files unopened.
-    node_cols: dict[str, None] = {}
+def _checked_node_columns(storage: Storage) -> list[str]:
+    # Checks every node property value and returns the property keys
+    # other than the identifier column, in first-seen order.
+    cols: dict[str, None] = {}
     for nid in storage.nodes():
         props = storage.node_properties(nid)
         _check_values(props, {_NODE_ID_COLUMN: nid}, f"node '{nid}'")
-        node_cols.update(dict.fromkeys(props))
-    node_cols.pop(_NODE_ID_COLUMN, None)
+        cols.update(dict.fromkeys(props))
+    cols.pop(_NODE_ID_COLUMN, None)
+    return list(cols)
 
-    edge_cols: dict[str, None] = {}
+
+def _checked_edge_columns(storage: Storage) -> tuple[list[str], bool]:
+    # Checks every edge property value and returns the property keys
+    # other than the identifier columns, in first-seen order, and
+    # whether the edge file needs the edge key column.
+    cols: dict[str, None] = {}
     keyed = False
     for eid in storage.edges():
         props = storage.edge_properties(eid)
         _check_values(props, _edge_id_texts(eid), f"edge {eid}")
-        edge_cols.update(dict.fromkeys(props))
+        cols.update(dict.fromkeys(props))
         keyed = keyed or eid[3] != 0
-    keyed = keyed or _KEY_COLUMN in edge_cols
+    keyed = keyed or _KEY_COLUMN in cols
     for name in (*_EDGE_ID_COLUMNS, _KEY_COLUMN):
-        edge_cols.pop(name, None)
+        cols.pop(name, None)
+    return list(cols), keyed
 
-    node_rest = list(node_cols)
+
+def write_storage(storage: Storage, nodes: Path | str, edges: Path | str) -> None:
+    # Writes a storage as a phpjoern CSV pair; its errors are those of
+    # the save_tsv docstring.
+    #
+    # Both checks run before a file is opened, so that an error leaves
+    # both files unopened.
+    node_rest = _checked_node_columns(storage)
+    edge_rest, keyed = _checked_edge_columns(storage)
     _write_rows(
         nodes,
         [_NODE_ID_COLUMN, *node_rest],
@@ -149,7 +161,6 @@ def write_storage(storage: Storage, nodes: Path | str, edges: Path | str) -> Non
             for nid in storage.nodes()
         ),
     )
-    edge_rest = list(edge_cols)
     id_cols = [*_EDGE_ID_COLUMNS, *((_KEY_COLUMN,) if keyed else ())]
     _write_rows(
         edges,
