@@ -49,7 +49,7 @@ Inherited members of `GraphQuerier` (`NodeCondition` is `Callable[[_GenericNode]
 - **`descendants(node: _GenericNode, where: EdgeCondition = ..., max_depth: int | None = None) -> Iterable[_GenericNode]`** — Yields every node reachable over outgoing edges the condition accepts, nearest first, excluding `node`. Raises `ValueError` when `max_depth` is negative.
 - **`ancestors(node: _GenericNode, where: EdgeCondition = ..., max_depth: int | None = None) -> Iterable[_GenericNode]`** — Yields the same over incoming edges. Raises `ValueError` when `max_depth` is negative.
 
-Members of `NodeQuerier` (each but `node_id` raises `NodeNotFoundError` once the node is removed):
+Members of `NodeQuerier` (each but `node_id` raises `NodeNotFoundError` once the node is removed; `first_property()` with no name returns `None` instead):
 
 - **`node_id -> str`** — The node identifier.
 - **`properties -> dict[str, Any]`** — A copy of the property dictionary.
@@ -58,7 +58,7 @@ Members of `NodeQuerier` (each but `node_id` raises `NodeNotFoundError` once the
 - **`set_property(name: str, value: Any) -> None`** — Sets one property.
 - **`set_properties(properties: dict[str, Any]) -> None`** — Merges properties.
 
-Members of `EdgeQuerier`: the five members of `NodeQuerier` after `node_id`, raising `EdgeNotFoundError` once the edge is removed, and:
+Members of `EdgeQuerier`: the five members of `NodeQuerier` after `node_id`, each raising `EdgeNotFoundError` once the edge is removed where its `NodeQuerier` member raises `NodeNotFoundError`, and:
 
 - **`edge_id -> EdgeId`** — The edge identifier `(source, target, edge type, edge key)`.
 - **`source_id -> str`** — The node identifier of the source.
