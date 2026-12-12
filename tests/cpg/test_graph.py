@@ -20,14 +20,9 @@ test_cpg_graph_nodes_empty_storage_returns_nothing:
     An empty graph has no node and no edge.
 test_cpg_graph_first_node_empty_storage_returns_none:
     first_node of an empty graph is None.
-test_cpg_graph_children_follows_parent_of_edges:
-    children follows the PARENT_OF edges away from the node.
-test_cpg_graph_parents_follows_parent_of_edges:
-    parents follows the PARENT_OF edges toward the node.
-test_cpg_graph_flows_to_follows_flows_to_edges:
-    flows_to follows the FLOWS_TO edges away from the node.
-test_cpg_graph_flows_from_follows_flows_to_edges:
-    flows_from follows the FLOWS_TO edges toward the node.
+test_cpg_graph_relation_follows_edges_of_its_type_and_direction:
+    children and parents follow the PARENT_OF edges away from and
+    toward the node; flows_to and flows_from do so for FLOWS_TO edges.
 test_cpg_graph_relation_parallel_edges_yield_node_per_edge:
     Two edges of one source, target and type give the related node
     twice.
@@ -246,37 +241,22 @@ def relations(add_edge: AddEdge) -> None:
         ("children", "1", ["2", "3"]),  # two children
         ("children", "2", []),  # no PARENT_OF edge out of the node
         ("parents", "2", ["1"]),  # one parent
+        ("parents", "3", ["1"]),  # the same parent from its other child
         ("parents", "1", []),  # no PARENT_OF edge into the node
         ("flows_to", "2", ["5"]),  # one flow successor
+        ("flows_to", "4", ["2"]),  # the first node of the flow path
         ("flows_to", "1", []),  # no FLOWS_TO edge out of the node
         ("flows_from", "2", ["4"]),  # one flow predecessor
+        ("flows_from", "5", ["2"]),  # the last node of the flow path
         ("flows_from", "1", []),  # no FLOWS_TO edge into the node
     ],
 )
-def test_cpg_graph_children_follows_parent_of_edges(
+def test_cpg_graph_relation_follows_edges_of_its_type_and_direction(
     graph: CpgGraph, relations: None, method: str, nid: str, expected: list[str]
 ) -> None:
     found = getattr(graph, method)(graph.node(nid))
 
     assert _ids(found) == expected
-
-
-def test_cpg_graph_parents_follows_parent_of_edges(
-    graph: CpgGraph, relations: None
-) -> None:
-    assert _ids(graph.parents(graph.node("3"))) == ["1"]
-
-
-def test_cpg_graph_flows_to_follows_flows_to_edges(
-    graph: CpgGraph, relations: None
-) -> None:
-    assert _ids(graph.flows_to(graph.node("4"))) == ["2"]
-
-
-def test_cpg_graph_flows_from_follows_flows_to_edges(
-    graph: CpgGraph, relations: None
-) -> None:
-    assert _ids(graph.flows_from(graph.node("5"))) == ["2"]
 
 
 def test_cpg_graph_relation_parallel_edges_yield_node_per_edge(

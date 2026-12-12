@@ -30,9 +30,8 @@ test_graph_querier_predecessors_yields_sources_of_accepted_in_edges:
 test_graph_querier_conditions_are_accepted_by_keyword_where:
     Every query takes its condition as the keyword where.
 test_graph_querier_descendants_returns_breadth_first_order:
-    Descendants come level by level and never include the source.
-test_graph_querier_descendants_shared_node_yielded_once:
-    A node reachable by two paths is yielded once.
+    Descendants come level by level, a node reachable by two paths
+    once, and never include the source.
 test_graph_querier_descendants_cycle_terminates_without_source:
     A cycle through the source ends and omits the source.
 test_graph_querier_descendants_leaf_returns_empty:
@@ -351,14 +350,6 @@ def test_graph_querier_descendants_returns_breadth_first_order(
     found = tree.descendants(tree.node("1"))
 
     assert _ids(found) == ["2", "3", "4", "5"]
-
-
-def test_graph_querier_descendants_shared_node_yielded_once(
-    tree: _Graph,
-) -> None:
-    found = _ids(tree.descendants(tree.node("1")))
-
-    assert found.count("4") == 1
 
 
 def test_graph_querier_descendants_cycle_terminates_without_source(
