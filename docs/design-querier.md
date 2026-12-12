@@ -146,7 +146,7 @@ Methods:
 
 - **`CpgError(Exception)`** — base class of every cpg2py error.
 - **`NodeNotFoundError(node_id: str)`** — a node identifier names no node; attribute `node_id`; message `Node with id '<node_id>' not found in graph`.
-- **`EdgeNotFoundError(source: str, target: str, edge_type: str, key: int = 0)`** — an edge identifier names no edge; attributes `source`, `target`, `edge_type`, `key`, the four components of that identifier; message `Edge from '<source>' to '<target>' with type '<edge_type>' and key <key> not found in graph`.
+- **`EdgeNotFoundError(source: str, target: str, edge_type: str, key: int = 0)`** — an edge identifier names no edge; attributes `source`, `target`, `edge_type`, `key`, the four components of that identifier; message `Edge from '<source>' to '<target>' with type '<edge_type>' and key <key> not found in graph`. A `key` of more decimal digits than `sys.get_int_max_str_digits()`, whose decimal text Python refuses to write, stands in the message as `a int too long to write`, so an absent edge with such an edge key raises `EdgeNotFoundError` as any other absent edge does.
 
 ## Caller Examples
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ._decimal import shown
+
 
 class CpgError(Exception):
     """Base class of every cpg2py exception."""
@@ -26,7 +28,8 @@ class EdgeNotFoundError(CpgError):
         source: Source node identifier of the missing edge.
         target: Target node identifier of the missing edge.
         edge_type: Edge type of the missing edge.
-        key: Edge key of the missing edge.
+        key: Edge key of the missing edge. The message names a key
+            whose decimal text Python refuses to write by its type.
     """
 
     def __init__(
@@ -42,7 +45,7 @@ class EdgeNotFoundError(CpgError):
         self.key = key
         super().__init__(
             f"Edge from '{source}' to '{target}' with type '{edge_type}' "
-            f"and key {key} not found in graph"
+            f"and key {shown(key)} not found in graph"
         )
 
 

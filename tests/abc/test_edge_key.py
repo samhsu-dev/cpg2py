@@ -20,18 +20,28 @@ test_edge_querier_refused_key_raises_value_error:
     The EdgeQuerier constructor raises ValueError for a refused key.
 test_edge_querier_accepted_key_forms_name_the_edge:
     The EdgeQuerier constructor takes each accepted form of a key.
+test_absent_edge_of_key_above_digit_limit_raises_edge_not_found:
+    edge_properties, edge_property, set_edge_property,
+    set_edge_properties, the EdgeQuerier constructor and the edge
+    method of a graph querier raise EdgeNotFoundError holding the key
+    for an absent edge whose key Python refuses to write as text.
+test_storage_remove_edge_of_key_above_digit_limit_returns_false:
+    remove_edge returns False for such an absent edge.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
 
 import pytest
 
-from cpg2py._abc import EdgeQuerier, Storage
+from cpg2py import EdgeNotFoundError
+from cpg2py._abc import EdgeQuerier, GraphQuerier, Storage
 from cpg2py._abc._edge_key import edge_key
 
 _MANY_DIGITS = "7" * 4301
+_LONG_KEY = 10**4300
+_ABSENT = ("1", "2", "T", _LONG_KEY)
 
 
 class _Indexed:
@@ -179,3 +189,38 @@ def test_edge_querier_accepted_key_forms_name_the_edge(
 
     assert querier.edge_id == ("1", "2", "T", 1)
     assert type(querier.edge_key) is int
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(lambda s, g: s.edge_properties(_ABSENT), id="edge_properties"),
+        pytest.param(lambda s, g: s.edge_property(_ABSENT, "w"), id="edge_property"),
+        pytest.param(
+            lambda s, g: s.set_edge_property(_ABSENT, "w", 1), id="set_edge_property"
+        ),
+        pytest.param(
+            lambda s, g: s.set_edge_properties(_ABSENT, {"w": 1}),
+            id="set_edge_properties",
+        ),
+        pytest.param(lambda s, g: EdgeQuerier(s, *_ABSENT), id="edge-querier"),
+        pytest.param(lambda s, g: g(s).edge(*_ABSENT), id="graph-querier-edge"),
+    ],
+)
+def test_absent_edge_of_key_above_digit_limit_raises_edge_not_found(
+    storage_with_single_edge: Storage,
+    graph_type: type[GraphQuerier[Any, Any]],
+    call: Callable[..., Any],
+) -> None:
+    with pytest.raises(EdgeNotFoundError) as excinfo:
+        call(storage_with_single_edge, graph_type)
+
+    assert excinfo.value.key == _LONG_KEY
+    assert "too long to write" in str(excinfo.value)
+
+
+def test_storage_remove_edge_of_key_above_digit_limit_returns_false(
+    storage_with_single_edge: Storage,
+) -> None:
+    assert storage_with_single_edge.remove_edge(_ABSENT) is False
+    assert storage_with_single_edge.edge_count() == 1

@@ -7,13 +7,19 @@ test_decimal_int_text_that_is_not_decimal_digits_raises_value_error:
 test_decimal_int_decimal_digits_of_another_script_convert:
     Decimal digits of another script convert as int converts them,
     also above the digit limit.
+test_shown_gives_the_repr_or_names_the_type_of_a_long_int:
+    shown gives repr of a value; an int above the digit limit, alone
+    or inside a list, is named by its type, and a tuple that holds
+    one keeps its other items.
 """
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
-from cpg2py._decimal import decimal_int
+from cpg2py._decimal import decimal_int, shown
 
 _LONG = "7" * 4301
 _ARABIC_ONE = "١"
@@ -61,3 +67,21 @@ def test_decimal_int_decimal_digits_of_another_script_convert(
 ) -> None:
     assert decimal_int(text) == decimal_int(ones)
     assert decimal_int(ones) % 10**9 == int(ones[-9:])
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [
+        pytest.param("a", "'a'", id="text"),
+        pytest.param(("a", 7), "('a', 7)", id="tuple"),
+        pytest.param(10**4300, "a int too long to write", id="long-int"),
+        pytest.param([10**4300], "a list too long to write", id="list-of-long-int"),
+        pytest.param(
+            ("a", 10**4300), "('a', a int too long to write)", id="tuple-of-long-int"
+        ),
+    ],
+)
+def test_shown_gives_the_repr_or_names_the_type_of_a_long_int(
+    value: Any, text: str
+) -> None:
+    assert shown(value) == text

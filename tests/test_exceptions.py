@@ -15,6 +15,9 @@ test_exceptions_edge_not_found_message_names_edge:
 test_exceptions_edge_not_found_takes_edge_identifier_by_position:
     The four components of an edge identifier are the first four
     positional arguments.
+test_exceptions_edge_not_found_names_a_key_above_the_digit_limit:
+    A key of more digits than Python writes as decimal text is kept
+    and named by its type in the message.
 test_exceptions_top_file_not_found_message_names_node:
     The message names the node and node_id is set.
 test_exceptions_not_found_error_takes_no_message:
@@ -130,6 +133,16 @@ def test_exceptions_edge_not_found_takes_edge_identifier_by_position() -> None:
         2,
     )
     assert "key 2" in str(error)
+
+
+def test_exceptions_edge_not_found_names_a_key_above_the_digit_limit() -> None:
+    error = EdgeNotFoundError("node1", "node2", "TYPE", 10**4300)
+
+    assert str(error) == (
+        "Edge from 'node1' to 'node2' with type 'TYPE' and key"
+        " a int too long to write not found in graph"
+    )
+    assert error.key == 10**4300
 
 
 def test_exceptions_top_file_not_found_message_names_node() -> None:

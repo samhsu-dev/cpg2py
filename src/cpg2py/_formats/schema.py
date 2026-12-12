@@ -11,6 +11,7 @@ from types import MappingProxyType
 from typing import Any, Iterator, Mapping
 
 from .._abc.storage import EdgeId, Storage
+from .._decimal import shown
 from .._exceptions import SchemaError
 from ._schema_reading import Reading, typed
 
@@ -202,7 +203,7 @@ class JoernSchema:
         if label is None:
             return [f"node '{nid}': no label property"]
         if not isinstance(label, str) or label not in self.__kinds:
-            return [f"node '{nid}': unknown node label {_shown(label)}"]
+            return [f"node '{nid}': unknown node label {shown(label)}"]
         problems = self.__held_problems(storage, nid, props)
         for name in self.__required[label]:
             if name not in props:
@@ -235,20 +236,20 @@ class JoernSchema:
         # The text of eid is built only where a problem names it.
         etype = eid[2]
         if etype not in self.__edges:
-            return [f"edge {_shown(eid)}: unknown edge type '{etype}'"]
+            return [f"edge {shown(eid)}: unknown edge type '{etype}'"]
         expected = self.__edges[etype]
         allowed = f"'{expected}'" if expected is not None else "none"
         problems = []
         for name, value in storage.edge_properties(eid).items():
             if name != expected:
                 problems.append(
-                    f"edge {_shown(eid)}: edge property '{name}' is not the"
+                    f"edge {shown(eid)}: edge property '{name}' is not the"
                     f" edge property of {etype}, which is {allowed}"
                 )
             elif not isinstance(value, str):
                 problems.append(
-                    f"edge {_shown(eid)}: edge property '{name}' must be"
-                    f" string, got {_shown(value)}"
+                    f"edge {shown(eid)}: edge property '{name}' must be"
+                    f" string, got {shown(value)}"
                 )
         return problems
 
@@ -279,27 +280,14 @@ def _value_problem(storage: Storage, spec: PropertySpec, value: Any) -> str | No
         expected = "int of 32 bits"
     if spec.quantity is PropertyQuantity.MULTI:
         if not isinstance(value, list):
-            return f"must be a list of {expected}, got {_shown(value)}"
+            return f"must be a list of {expected}, got {shown(value)}"
         for item in value:
             if not _type_ok(storage, spec.type, item):
-                return f"must hold {expected} values, got {_shown(item)}"
+                return f"must hold {expected} values, got {shown(item)}"
         return None
     if not _type_ok(storage, spec.type, value):
-        return f"must be {expected}, got {_shown(value)}"
+        return f"must be {expected}, got {shown(value)}"
     return None
-
-
-def _shown(value: Any) -> str:
-    """The text of value in a problem. Python refuses the decimal text
-    of an int of more digits than sys.get_int_max_str_digits, alone or
-    inside a list; such a value is named by its type, and an edge
-    identifier with such an edge key keeps its other components."""
-    try:
-        return repr(value)
-    except ValueError:
-        if isinstance(value, tuple):
-            return f"({', '.join(_shown(part) for part in value)})"
-        return f"a {type(value).__name__} too long to write"
 
 
 _cache: dict[str, JoernSchema] = {}
