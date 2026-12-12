@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Callable
 
-from .._abc import GraphQuerier, Storage
+from .._abc import GraphQuerier
 from .._abc.graph import _always_true
 from .._exceptions import TopFileNotFoundError
 from .._logger import get_logger
@@ -29,9 +29,6 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
     """
 
     EdgeCondition = Callable[[CpgEdge], bool]
-
-    def __init__(self, storage: Storage) -> None:
-        super().__init__(storage)
 
     def node(self, node_id: str) -> CpgNode:
         """Return a node by its identifier.

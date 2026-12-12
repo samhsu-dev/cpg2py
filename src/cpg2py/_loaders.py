@@ -217,6 +217,11 @@ def _cell(value: Any) -> str:
     return json.dumps(value)
 
 
+def _cells(props: Mapping[str, Any], names: list[str]) -> list[str]:
+    """Return the cell text of the property under each name."""
+    return [_cell(props.get(name)) for name in names]
+
+
 def _check_ids(props: Mapping[str, Any], ids: Mapping[str, str], owner: str) -> None:
     """Check identifier properties and the cell text of every value.
 
@@ -284,9 +289,8 @@ def save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None:
         nodes,
         [_NODE_ID_COLUMN, *node_rest],
         (
-            [nid, *(_cell(props.get(k)) for k in node_rest)]
+            [nid, *_cells(storage.node_properties(nid), node_rest)]
             for nid in storage.nodes()
-            for props in (storage.node_properties(nid),)
         ),
     )
     edge_rest = list(edge_cols)
@@ -297,10 +301,9 @@ def save_tsv(storage: Storage, nodes: Path | str, edges: Path | str) -> None:
         (
             [
                 *(str(part) for part in eid[:id_count]),
-                *(_cell(props.get(k)) for k in edge_rest),
+                *_cells(storage.edge_properties(eid), edge_rest),
             ]
             for eid in storage.edges()
-            for props in (storage.edge_properties(eid),)
         ),
     )
 

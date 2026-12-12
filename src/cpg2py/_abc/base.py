@@ -145,12 +145,11 @@ class GraphBuilder:
         if key is not None:
             self.__key[eidx] = key
             self.__has_keys = True
-        if props:
-            for name, value in props.items():
-                col = self.__edge_cols.get(name)
-                if col is None:
-                    col = self.__edge_cols[name] = {}
-                col[eidx] = value
+        for name, value in props.items():
+            col = self.__edge_cols.get(name)
+            if col is None:
+                col = self.__edge_cols[name] = {}
+            col[eidx] = value
 
     def add_in_edges(self, dst: str, etype: str, srcs: Iterable[str]) -> None:
         """Record that the next incoming edges of dst are edges of
@@ -317,7 +316,8 @@ class GraphBuilder:
                             found[i] = queue.popleft()
                         elif in_pos[i] < missing[0]:
                             missing = (in_pos[i], in_src[i], in_dst[i])
-                deque(map(named.__setitem__, in_pos, found), maxlen=0)
+                for pos, e in zip(in_pos, found):
+                    named[pos] = e
             rest.extend(first.values())
             for queue in later.values():
                 rest.extend(queue)

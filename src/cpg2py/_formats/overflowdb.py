@@ -42,6 +42,7 @@ _ARRAY_OBJECT = 20
 # items: byte, short, int, long, float, double, char, boolean.
 _ARRAY_ITEMS = {12: 2, 13: 3, 14: 4, 15: 5, 16: 6, 17: 7, 18: _CHARACTER, 19: _BOOLEAN}
 _CHAR_MAX = 0xFFFF  # a Java char is one UTF-16 code unit
+_SINGLE = (_BOOLEAN, _STRING, *_INTEGRAL, *_FLOATING, _NODE_REF, _CHARACTER)
 
 
 class _Names:
@@ -95,12 +96,11 @@ def _value(pair: Any, nid: Any) -> Any:
     if not isinstance(pair, list) or len(pair) != 2:
         raise DecodeError(f"node {nid}: {pair!r} is not a [value type id, value] pair")
     kind, value = pair
-    single = (_BOOLEAN, _STRING, *_INTEGRAL, *_FLOATING, _NODE_REF, _CHARACTER)
     if not _is_int(kind) or not (
-        kind in single or kind in _ARRAY_ITEMS or kind in (_LIST, _ARRAY_OBJECT)
+        kind in _SINGLE or kind in _ARRAY_ITEMS or kind in (_LIST, _ARRAY_OBJECT)
     ):
         raise DecodeError(f"node {nid}: value type {kind!r}")
-    if kind in single:
+    if kind in _SINGLE:
         return _single(kind, value, nid)
     if not isinstance(value, list):
         raise DecodeError(f"node {nid}: {value!r} does not fit value type {kind}")
