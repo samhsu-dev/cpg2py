@@ -106,10 +106,12 @@ def test_graphml_read_matches_flatgraph_sample(
 def test_graphml_read_values_follow_key_types(
     tiny: Storage, node_by_property: Callable[..., str]
 ) -> None:
-    meta = tiny.node_properties(node_by_property(tiny, "META_DATA", "LANGUAGE", "PHP"))
-    greet = tiny.node_properties(node_by_property(tiny, "METHOD", "NAME", "greet"))
-    echo = node_by_property(tiny, "METHOD", "NAME", "echo")
-    call = tiny.node_properties(node_by_property(tiny, "CALL", "NAME", "greet"))
+    meta = tiny.node_properties(
+        node_by_property(tiny, "META_DATA", ("LANGUAGE", "PHP"))
+    )
+    greet = tiny.node_properties(node_by_property(tiny, "METHOD", ("NAME", "greet")))
+    echo = node_by_property(tiny, "METHOD", ("NAME", "echo"))
+    call = tiny.node_properties(node_by_property(tiny, "CALL", ("NAME", "greet")))
 
     assert greet["LINE_NUMBER"] == 3
     assert greet["IS_EXTERNAL"] is False

@@ -62,38 +62,41 @@ def _sample() -> Storage:
     return storage
 
 
+# The properties of the nodes 1 and 2 of _sample as read back from
+# the files save_tsv writes: every value is text, and a property the
+# node lacks is the empty string.
+_FIRST_AS_TEXT = {
+    "id:int": "1",
+    "name": "main",
+    "line": "7",
+    "flags": "",
+    "done": "",
+    "none": "",
+}
+_SECOND_AS_TEXT = {
+    "id:int": "2",
+    "name": 'a\tb\nc "q" \r',
+    "line": "",
+    "flags": '["x", "y"]',
+    "done": "",
+    "none": "",
+}
+
+
 def test_save_tsv_round_trip_keeps_graph_as_text(tmp_path: Path) -> None:
     source = _sample()
+    second_edge = {"start": "1", "end": "2", "type": "PARENT_OF", "var": ""}
 
     save_tsv(source, tmp_path / "n.csv", str(tmp_path / "e.csv"))
     back = load_cpg_graph(tmp_path / "n.csv", tmp_path / "e.csv").storage
 
     assert list(back.nodes()) == ["1", "2", "3"]
     assert list(back.edges()) == list(source.edges())
-    assert back.node_properties("1") == {
-        "id:int": "1",
-        "name": "main",
-        "line": "7",
-        "flags": "",
-        "done": "",
-        "none": "",
-    }
-    assert back.node_properties("2") == {
-        "id:int": "2",
-        "name": 'a\tb\nc "q" \r',
-        "line": "",
-        "flags": '["x", "y"]',
-        "done": "",
-        "none": "",
-    }
+    assert back.node_properties("1") == _FIRST_AS_TEXT
+    assert back.node_properties("2") == _SECOND_AS_TEXT
     assert back.node_property("3", "done") == "True"
     assert back.node_property("3", "none") == ""
-    assert back.edge_properties(("1", "2", "PARENT_OF", 1)) == {
-        "start": "1",
-        "end": "2",
-        "type": "PARENT_OF",
-        "var": "",
-    }
+    assert back.edge_properties(("1", "2", "PARENT_OF", 1)) == second_edge
     assert back.edge_property(("1", "2", "PARENT_OF", 0), "var") == "v"
 
 

@@ -60,10 +60,12 @@ def test_graphson_read_matches_flatgraph_sample(
 def test_graphson_read_values_follow_types_and_schema(
     tiny: Storage, node_by_property: Callable[..., str]
 ) -> None:
-    meta = tiny.node_properties(node_by_property(tiny, "META_DATA", "LANGUAGE", "PHP"))
-    greet = tiny.node_properties(node_by_property(tiny, "METHOD", "NAME", "greet"))
-    echo = node_by_property(tiny, "METHOD", "NAME", "echo")
-    call = node_by_property(tiny, "CALL", "NAME", "greet")
+    meta = tiny.node_properties(
+        node_by_property(tiny, "META_DATA", ("LANGUAGE", "PHP"))
+    )
+    greet = tiny.node_properties(node_by_property(tiny, "METHOD", ("NAME", "greet")))
+    echo = node_by_property(tiny, "METHOD", ("NAME", "echo"))
+    call = node_by_property(tiny, "CALL", ("NAME", "greet"))
 
     assert meta["OVERLAYS"][0] == "base"
     assert len(meta["OVERLAYS"]) == 6

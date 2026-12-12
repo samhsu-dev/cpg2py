@@ -50,10 +50,11 @@ def test_detect_format_first_bytes_name_format(
     assert detect_format(path) is expected
 
 
-def _file_with_text_ending_at(path: Path, first: bytes, text: bytes, end: int) -> Path:
-    """Write first, then text so that it ends at byte end (counted
-    from 1), then 8192 spaces, which keep text out of the last 4096
-    bytes."""
+def _file_with_text_ending_at(path: Path, texts: tuple[bytes, bytes], end: int) -> Path:
+    """Write the first of texts, then the second so that it ends at
+    byte end (counted from 1), then 8192 spaces, which keep it out of
+    the last 4096 bytes."""
+    first, text = texts
     gap = b" " * (end - len(first) - len(text))
     path.write_bytes(first + gap + text + b" " * 8192)
     return path
@@ -70,7 +71,7 @@ def _file_with_text_ending_at(path: Path, first: bytes, text: bytes, end: int) -
 def test_detect_format_graphson_key_counts_within_first_4096_bytes(
     tmp_path: Path, end: int, expected: GraphFormat
 ) -> None:
-    path = _file_with_text_ending_at(tmp_path / "graph", b"{", b'"@type"', end)
+    path = _file_with_text_ending_at(tmp_path / "graph", (b"{", b'"@type"'), end)
 
     assert detect_format(path) is expected
 
@@ -116,8 +117,9 @@ def test_detect_format_saved_tinker_graph_property_is_json(tmp_path: Path) -> No
 def test_detect_format_graphml_element_counts_within_first_4096_bytes(
     tmp_path: Path, end: int
 ) -> None:
-    inside = _file_with_text_ending_at(tmp_path / "in", b"<?xml?>", b"<graphml", end)
-    outside = _file_with_text_ending_at(tmp_path / "out", b"<?xml?>", b"<graphml", 4097)
+    texts = (b"<?xml?>", b"<graphml")
+    inside = _file_with_text_ending_at(tmp_path / "in", texts, end)
+    outside = _file_with_text_ending_at(tmp_path / "out", texts, 4097)
 
     assert detect_format(inside) is GraphFormat.GRAPHML
     with pytest.raises(FormatError) as excinfo:

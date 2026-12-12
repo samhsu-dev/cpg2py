@@ -60,7 +60,9 @@ def _vertex(nid: int, label: str, **props: list[Any]) -> dict[str, Any]:
     }
 
 
-def _edge(src: int, dst: int, label: str, value: Any = None) -> dict[str, Any]:
+def _edge(ends: tuple[int, int], label: str, value: Any = None) -> dict[str, Any]:
+    """An edge between the (source, target) of ends; value, when
+    given, is its edge property."""
     props = {}
     if value is not None:
         props["EdgeProperty"] = {"@type": "g:Property", "@value": value}
@@ -68,8 +70,8 @@ def _edge(src: int, dst: int, label: str, value: Any = None) -> dict[str, Any]:
         "@type": "g:Edge",
         "id": _long(0),
         "label": label,
-        "outV": _long(src),
-        "inV": _long(dst),
+        "outV": _long(ends[0]),
+        "inV": _long(ends[1]),
         "properties": props,
     }
 
@@ -87,28 +89,19 @@ def _write(tmp_path: Path, vertices: list[Any], edges: list[Any]) -> Path:
 def test_graphson_read_property_and_edge_type_unknown_to_schema(
     tmp_path: Path,
 ) -> None:
-    path = _write(
-        tmp_path,
-        [
-            _vertex(
-                1, "CALL", TAG=["a", "b"], ORDER=[{"@type": "g:Int32", "@value": 2}]
-            ),
-            _vertex(2, "CALL", TAG=["c"]),
-        ],
-        [_edge(1, 2, "FLOW", "x")],
-    )
+    order = [{"@type": "g:Int32", "@value": 2}]
+    vertices = [
+        _vertex(1, "CALL", TAG=["a", "b"], ORDER=order),
+        _vertex(2, "CALL", TAG=["c"]),
+    ]
+    path = _write(tmp_path, vertices, [_edge((1, 2), "FLOW", "x")])
     small = tmp_path / "schema.json"
-    small.write_text(
-        json.dumps({"version": "t", "nodes": {}, "edges": {}, "defaults": {}}),
-        encoding="utf-8",
-    )
+    empty_schema = {"version": "t", "nodes": {}, "edges": {}, "defaults": {}}
+    small.write_text(json.dumps(empty_schema), encoding="utf-8")
     storage = Storage(graphson.read(path, JoernSchema.from_json(small)))
 
-    assert storage.node_properties("1") == {
-        "label": "CALL",
-        "TAG": ["a", "b"],
-        "ORDER": 2,
-    }
+    first = {"label": "CALL", "TAG": ["a", "b"], "ORDER": 2}
+    assert storage.node_properties("1") == first
     assert storage.node_property("2", "TAG") == ["c"]
     assert storage.edge_properties(("1", "2", "FLOW", 0)) == {"PROPERTY": "x"}
 
@@ -146,8 +139,8 @@ def test_graphson_read_reference_and_empty_list_values(
             [],
             "'g:Double'",
         ),
-        ([_vertex(1, "CALL")], [_edge(1, 9, "AST")], "AST edge 1 -> 9"),
-        ([_vertex(1, "CALL")], [_edge(1, 1, "AST"), {"label": "AST"}], "edge 1"),
+        ([_vertex(1, "CALL")], [_edge((1, 9), "AST")], "AST edge 1 -> 9"),
+        ([_vertex(1, "CALL")], [_edge((1, 1), "AST"), {"label": "AST"}], "edge 1"),
     ],
 )
 def test_graphson_read_broken_file_raises_format_error(
@@ -195,7 +188,7 @@ def test_graphson_read_broken_document_raises_format_error(
             type(None),
         ),  # raised inside a vertex
         (
-            _graph([_vertex(1, "CALL")], [_edge(1, 9, "AST")]),
+            _graph([_vertex(1, "CALL")], [_edge((1, 9), "AST")]),
             "AST edge 1 -> 9: no node",
             KeyError,
         ),  # raised inside an edge
@@ -217,7 +210,7 @@ def test_graphson_read_keeps_the_format_error_of_an_inner_step(
 def test_graphson_read_edge_without_id_raises_format_error(
     tmp_path: Path, schema: JoernSchema
 ) -> None:
-    edge = _edge(1, 1, "AST")
+    edge = _edge((1, 1), "AST")
     del edge["id"]
     path = _write(tmp_path, [_vertex(1, "CALL")], [edge])
 
@@ -230,7 +223,7 @@ def test_graphson_read_edge_without_id_raises_format_error(
 def test_graphson_read_edge_with_two_properties_raises_format_error(
     tmp_path: Path, schema: JoernSchema
 ) -> None:
-    edge = _edge(1, 1, "FLOW", "a")
+    edge = _edge((1, 1), "FLOW", "a")
     edge["properties"]["Other"] = {"@type": "g:Property", "@value": "b"}
     path = _write(tmp_path, [_vertex(1, "CALL")], [edge])
 

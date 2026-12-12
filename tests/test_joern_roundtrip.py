@@ -108,7 +108,13 @@ def _write_variants(src: Path, out: Path, tag: str) -> _Variants:
     graph.add_call_edge(call, method)
     variants.call_edge_map = graph.save(out / f"{tag}-call.bin")
 
-    graph = load_joern_graph(src)
+    _write_removed(load_joern_graph(src), out / f"{tag}-removed.bin", variants)
+    return variants
+
+
+def _write_removed(graph: JoernGraph, path: Path, variants: _Variants) -> None:
+    """Save graph without one node of each removed label and record
+    the removed and kept identifiers."""
     storage = graph.storage
     for label in _REMOVED_LABELS:
         # The second node of the label leaves a deleted position before
@@ -117,8 +123,7 @@ def _write_variants(src: Path, out: Path, tag: str) -> _Variants:
         storage.remove_node(nid)
         variants.removed_ids.append(int(nid))
     variants.kept_ids = sorted(int(n) for n in storage.nodes())
-    variants.removed_map = graph.save(out / f"{tag}-removed.bin")
-    return variants
+    variants.removed_map = graph.save(path)
 
 
 def _joern_env(scratch: Path) -> dict[str, str]:
@@ -163,18 +168,18 @@ def joern_run(tmp_path_factory: pytest.TempPathFactory) -> _Run:
             call_name = v.call_name if variant in ("original", "call") else ""
             path = files / f"{tag}-{variant}.bin"
             jobs.append(f"{tag}-{variant}\t{path}\t{call_name}")
+    _run_joern(scratch, jobs, out)
+    return _Run(out, files, variants)
+
+
+def _run_joern(scratch: Path, jobs: list[str], out: Path) -> None:
+    """Run the query script over the jobs, one Joern process for all,
+    with the results under out and the log in scratch."""
     job_file = scratch / "jobs.tsv"
     job_file.write_text("\n".join(jobs) + "\n", "utf-8")
+    params = ["--param", f"jobs={job_file}", "--param", f"out={out}"]
     result = subprocess.run(
-        [
-            str(Path(_JOERN) / "joern"),
-            "--script",
-            str(_SCRIPT),
-            "--param",
-            f"jobs={job_file}",
-            "--param",
-            f"out={out}",
-        ],
+        [str(Path(_JOERN) / "joern"), "--script", str(_SCRIPT), *params],
         cwd=scratch,
         env=_joern_env(scratch),
         capture_output=True,
@@ -184,7 +189,6 @@ def joern_run(tmp_path_factory: pytest.TempPathFactory) -> _Run:
     )
     (scratch / "joern.log").write_text(result.stdout + result.stderr, "utf-8")
     assert result.returncode == 0, result.stdout[-4000:] + result.stderr[-4000:]
-    return _Run(out, files, variants)
 
 
 _TAGS = [pytest.param(f"in{i}", id=p.name) for i, p in enumerate(_INPUTS)]

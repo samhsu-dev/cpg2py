@@ -111,9 +111,12 @@ def _leaf(odb: Any, keys: range, value: str) -> bytes:
 def test_mvstore_read_map_walks_inner_and_compressed_pages(odb: Any) -> None:
     chunk = odb.Chunk(1, 2)
     plain = chunk.page(5, 3, _leaf(odb, range(3), "plain"))
-    lzf = chunk.page(5, 3, _leaf(odb, range(3, 6), "a" * 15), compress="lzf")
-    deflate = chunk.page(5, 2, _leaf(odb, range(6, 8), "d" * 15), compress="deflate")
-    inner = chunk.page(5, 2, odb.long(3) + odb.long(6), [plain, lzf, deflate])
+    lzf_body = _leaf(odb, range(3, 6), "a" * 15)
+    lzf = chunk.add(odb.Page(5, 3, lzf_body, compress="lzf"))
+    deflate_body = _leaf(odb, range(6, 8), "d" * 15)
+    deflate = chunk.add(odb.Page(5, 2, deflate_body, compress="deflate"))
+    keys = odb.long(3) + odb.long(6)
+    inner = chunk.add(odb.Page(5, 2, keys, [plain, lzf, deflate]))
     empty = chunk.page(6, 0, b"")
     root = chunk.meta({"m": (5, inner), "e": (6, empty), "z": (7, 0)})
     store = MVStore.parse(odb.file([(2, chunk.encode(1, root))]))
@@ -136,7 +139,10 @@ def test_mvstore_read_map_absent_map_raises_decode_error(odb: Any) -> None:
     assert excinfo.value.args == ("no map absent",)
 
 
-def test_mvstore_reads_newest_complete_chunk(odb: Any) -> None:
+def _old_and_new_chunks(odb: Any) -> list[tuple[int, bytes]]:
+    """Chunk 1 with the maps k and m, and the newer chunk 2, which
+    keeps the page of k and replaces the page of m; each at its
+    block."""
     old = odb.Chunk(1, 2)
     kept = old.page(4, 1, odb.long(1) + odb.string("kept"))
     replaced = old.page(5, 1, odb.long(1) + odb.string("old"))
@@ -144,20 +150,23 @@ def test_mvstore_reads_newest_complete_chunk(odb: Any) -> None:
     new = odb.Chunk(2, 3)
     newer = new.page(5, 1, odb.long(1) + odb.string("new"))
     new_root = new.meta({"k": (4, kept), "m": (5, newer)})
+    return [(2, old.encode(1, old_root)), (3, new.encode(2, new_root))]
+
+
+def _incomplete_chunks(odb: Any) -> list[tuple[int, bytes]]:
+    """Newer chunks that are not complete: one with a broken footer,
+    one at another block than it states, and bytes that are no chunk."""
     broken = odb.Chunk(3, 4)
-    broken_root = broken.meta({})
     misplaced = odb.Chunk(4, 9)
-    misplaced_root = misplaced.meta({})
-    garbage = b"chunk:1,block:zz\n" + bytes(4096 - 17)
-    data = odb.file(
-        [
-            (2, old.encode(1, old_root)),
-            (3, new.encode(2, new_root)),
-            (4, broken.encode(3, broken_root, footer_version=9)),
-            (5, misplaced.encode(4, misplaced_root)),
-            (6, garbage),
-        ]
-    )
+    return [
+        (4, broken.encode(3, broken.meta({}), footer_version=9)),
+        (5, misplaced.encode(4, misplaced.meta({}))),
+        (6, b"chunk:1,block:zz\n" + bytes(4096 - 17)),
+    ]
+
+
+def test_mvstore_reads_newest_complete_chunk(odb: Any) -> None:
+    data = odb.file([*_old_and_new_chunks(odb), *_incomplete_chunks(odb)])
 
     store = MVStore.parse(data)
 
@@ -165,15 +174,25 @@ def test_mvstore_reads_newest_complete_chunk(odb: Any) -> None:
     assert list(store.read_map("k", object_value, object_value)) == [(1, "kept")]
 
 
-def _patched(odb: Any, change: Callable[[Any], int], at: int, raw: bytes) -> bytes:
-    """A file whose meta root is change(chunk), with raw written at
-    offset at of the page area."""
+def _patched(
+    odb: Any, change: Callable[[Any], int], patch: tuple[int, bytes] = (0, b"")
+) -> bytes:
+    """A file whose meta root is change(chunk), with the bytes of
+    patch written at its offset of the page area."""
+    at, raw = patch
     chunk = odb.Chunk(1, 2)
     root = change(chunk)
     data = bytearray(odb.file([(2, chunk.encode(1, root))]))
     start = 2 * 4096 + 256 + at
     data[start : start + len(raw)] = raw
     return bytes(data)
+
+
+def _deflate_header_patched(odb: Any) -> bytes:
+    """A file whose meta root is a Deflate page with two bytes of its
+    Deflate header overwritten."""
+    page = odb.Page(0, 0, b"a" * 100, compress="deflate")
+    return _patched(odb, lambda c: int(c.add(page)), (10, b"xx"))
 
 
 def _meta(chunk: Any) -> int:
@@ -195,29 +214,15 @@ def _without_version(odb: Any) -> bytes:
         (lambda odb: b"XYZ", "no MVStore file header"),
         (lambda odb: odb.file([]), "no complete chunk"),
         (_without_version, "no complete chunk"),
-        (lambda odb: _patched(odb, _meta, 4, b"\x00\x00"), "check value"),
+        (lambda odb: _patched(odb, _meta, (4, b"\x00\x00")), "check value"),
+        (lambda odb: _patched(odb, lambda c: c.page(3, 0, b"")), "another map"),
+        (lambda odb: _patched(odb, lambda c: _meta(c) | 1), "type differs"),
+        (lambda odb: _patched(odb, lambda c: 9 << 38 | 256 << 6), "names no chunk"),
         (
-            lambda odb: _patched(odb, lambda c: c.page(3, 0, b""), 0, b""),
-            "another map",
-        ),
-        (
-            lambda odb: _patched(odb, lambda c: _meta(c) | 1, 0, b""),
-            "type differs",
-        ),
-        (
-            lambda odb: _patched(odb, lambda c: 9 << 38 | 256 << 6, 0, b""),
-            "names no chunk",
-        ),
-        (
-            lambda odb: _patched(odb, _meta, 0, struct.pack(">i", 1 << 20)),
+            lambda odb: _patched(odb, _meta, (0, struct.pack(">i", 1 << 20))),
             "has length",
         ),
-        (
-            lambda odb: _patched(
-                odb, lambda c: c.page(0, 0, b"a" * 100, compress="deflate"), 10, b"xx"
-            ),
-            "header",
-        ),
+        (_deflate_header_patched, "header"),
     ],
 )
 def test_mvstore_broken_file_raises_decode_error(
@@ -237,7 +242,7 @@ def test_mvstore_inner_page_naming_itself_raises_decode_error(
     leaf = chunk.page(2, 1, odb.long(1) + odb.string("v"))
     own = 1 << 38 | len(chunk.body) << 6 | 1
     children = [own, leaf] if own_first else [leaf, own]
-    assert chunk.page(2, 1, odb.long(1), children) == own
+    assert chunk.add(odb.Page(2, 1, odb.long(1), children)) == own
     store = MVStore.parse(odb.file([(2, chunk.encode(1, chunk.meta({"m": (2, own)})))]))
 
     with pytest.raises(DecodeError) as excinfo:
@@ -253,7 +258,7 @@ def test_mvstore_deflate_page_expanding_to_another_size_raises_decode_error(
 ) -> None:
     chunk = odb.Chunk(1, 2)
     body = odb.long(1) + odb.blob(bytes(1000))
-    page = chunk.page(2, 1, body, compress="deflate", misstate=misstate)
+    page = chunk.add(odb.Page(2, 1, body, compress="deflate", misstate=misstate))
     store = MVStore.parse(
         odb.file([(2, chunk.encode(1, chunk.meta({"m": (2, page)})))])
     )
