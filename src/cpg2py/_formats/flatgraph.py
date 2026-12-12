@@ -19,7 +19,7 @@ from typing import Any, Iterable, Iterator, Mapping
 from .._abc.base import GraphBase, GraphBuilder
 from .._abc.storage import EdgeId, Storage
 from .._exceptions import FormatError
-from . import zstd
+from . import _zstd
 from ._export import UNKNOWN_EDGE_PROPERTY, FileEdges, malformed
 from .schema import JoernSchema, PropertyQuantity, PropertySpec, PropertyType
 
@@ -95,7 +95,7 @@ class _File:
         if start < _HEADER or start + length > self.end:
             raise FormatError(self.path, f"{what}: bytes out of range {desc}")
         try:
-            data = zstd.decompress(self.raw[start : start + length], size)
+            data = _zstd.decompress(self.raw[start : start + length], size)
         except FormatError as error:
             raise FormatError(self.path, f"{what}: {error.message}") from error
         values = array(code)
@@ -464,7 +464,7 @@ class FlatgraphWriter:
     # Arrays and the string pool
 
     def __bytes(self, ftype: str, data: bytes) -> dict[str, Any]:
-        frame = zstd.compress(data)
+        frame = _zstd.compress(data)
         desc = {
             "type": ftype,
             "startOffset": len(self.__body),

@@ -8,9 +8,9 @@
 - **Relationships**: `detect_format` returns a `GraphFormat`; `read_graph` selects the reader module of a `GraphFormat`; every reader fills a `GraphBuilder` and returns its `GraphBase`; `JoernSchema` contains one `PropertySpec` per (node label, property); `FlatgraphWriter` reads a `Storage` and a `JoernSchema`; `load_storage`, `save_flatgraph` and `load_joern_graph` call these; `load_storage` and `save_json` read and write the [JSON file](glossary-formats.md#json-file).
 - **Abstract**: none; each reader is a module function `read(path: Path, schema: JoernSchema) -> GraphBase`.
 - **Exceptions**: `FormatError` extends `CpgError`, raised by `detect_format` and every reader; `SchemaError` extends `CpgError`, raised by `JoernSchema.check` and `save_flatgraph`.
-- **Dependency roles**: Data holders: `PropertySpec`, `GraphFormat`, `PropertyType`, `PropertyQuantity`. Schema: `JoernSchema`. Codecs: `cpg2py._formats.zstd`, `_lzf`, `_msgpack`, `_mvstore`. Readers: `flatgraph`, `overflowdb`, `neo4jcsv`, `graphml`, `graphson` modules, and the JSON reader and phpjoern CSV reader of `src/cpg2py/_loaders.py`. Writers: `FlatgraphWriter`, `save_json`, `save_tsv`. Orchestrators: `load_storage`, `save_flatgraph`.
+- **Dependency roles**: Data holders: `PropertySpec`, `GraphFormat`, `PropertyType`, `PropertyQuantity`. Schema: `JoernSchema`. Codecs: `cpg2py._formats._zstd`, `_lzf`, `_msgpack`, `_mvstore`. Readers: `flatgraph`, `overflowdb`, `neo4jcsv`, `graphml`, `graphson` modules, and the JSON reader and phpjoern CSV reader of `src/cpg2py/_loaders.py`. Writers: `FlatgraphWriter`, `save_json`, `save_tsv`. Orchestrators: `load_storage`, `save_flatgraph`.
 
-Module layout: `src/cpg2py/_loaders.py` holds `load_storage`, `save_json`, `save_flatgraph` and the functions of [design-cpg.md](design-cpg.md) for the phpjoern CSV pair; `src/cpg2py/_formats/` holds `__init__.py` (`GraphFormat`, `detect_format`, `read_graph`), `schema.py` with the bundled `schema-4.0.655.json`, `zstd.py`, `flatgraph.py` (reader and `FlatgraphWriter`), `overflowdb.py` with `_mvstore.py`, `_msgpack.py`, `_lzf.py` and `_decode.py` (the `DecodeError` of these three codecs, which the OverflowDB reader converts into `FormatError`), `neo4jcsv.py`, `graphml.py` and `graphson.py`, and `_export.py`, which holds what these three readers and the OverflowDB reader share.
+Module layout: `src/cpg2py/_loaders.py` holds `load_storage`, `save_json`, `save_flatgraph` and the functions of [design-cpg.md](design-cpg.md) for the phpjoern CSV pair; `src/cpg2py/_formats/` holds `__init__.py` (`GraphFormat`, `detect_format`, `read_graph`), `schema.py` with the bundled `schema-4.0.655.json`, `_zstd.py`, `flatgraph.py` (reader and `FlatgraphWriter`), `overflowdb.py` with `_mvstore.py`, `_msgpack.py`, `_lzf.py` and `_decode.py` (the `DecodeError` of these three codecs, which the OverflowDB reader converts into `FormatError`), `neo4jcsv.py`, `graphml.py` and `graphson.py`, and `_export.py`, which holds what these three readers and the OverflowDB reader share.
 
 ## Class / Type Specifications
 
@@ -94,7 +94,7 @@ Module layout: `src/cpg2py/_loaders.py` holds `load_storage`, `save_json`, `save
   - **Input:** `storage`, the graph, which `save_flatgraph` leaves unchanged; `path`, the file to write, replaced when it exists; `schema`, the Joern schema, passed by keyword, or `None` for `JoernSchema.bundled()`.
   - **Output:** the map of changed node identifiers.
   - **Errors:** `SchemaError` before anything is written; `OSError` from the writer.
-- **`zstd.decompress(data: bytes, size: int) -> bytes`** and **`zstd.compress(data: bytes) -> bytes`** (`cpg2py._formats.zstd`) — Responsibility: the zstd codec, from `compression.zstd` on Python 3.14 and later and from the `zstandard` package before.
+- **`_zstd.decompress(data: bytes, size: int) -> bytes`** and **`_zstd.compress(data: bytes) -> bytes`** (`cpg2py._formats._zstd`) — Responsibility: the zstd codec, from `compression.zstd` on Python 3.14 and later and from the `zstandard` package before.
   - **Errors:** `FormatError` when the data is not a zstd frame or decompresses to a size other than `size`.
 
 ## Exception / Error Types
