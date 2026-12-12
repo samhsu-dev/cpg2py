@@ -71,21 +71,21 @@ def _key_tuples(
 
 
 def _reserve_smallest_keys(
-    free: list[int],
+    free: dict[tuple[int, int], list[int]],
     held: dict[tuple[int, int], set[int]],
-    targets: tuple[array[int], array[int]],
     out_key: MutableSequence[int],
 ) -> None:
-    """Give each edge of free the smallest edge key that the edges
-    with its target and edge type do not hold yet."""
-    out_dst, out_typ = targets
-    for e in free:
-        used = held.setdefault((out_dst[e], out_typ[e]), set())
+    """Give each edge of free, listed under its target and edge type,
+    the smallest edge key that the edges of that target and edge type
+    do not hold yet."""
+    for group, edges in free.items():
+        used = held.get(group, ())
         key = 0
-        while key in used:
+        for e in edges:
+            while key in used:
+                key += 1
+            out_key[e] = key
             key += 1
-        used.add(key)
-        out_key[e] = key
 
 
 def _prefix_sums(counts: list[int]) -> array[int]:
@@ -381,18 +381,20 @@ class GraphBuilder:
         out_dst, out_typ = targets
         recorded = self.__key
         held: dict[tuple[int, int], set[int]] = {}
-        free: list[int] = []
+        # Edges with no recorded key, by target and edge type.
+        free: dict[tuple[int, int], list[int]] = {}
         for e in edges:
             key = recorded.get(old_of[e])
+            group = (out_dst[e], out_typ[e])
             if key is None:
-                free.append(e)
+                free.setdefault(group, []).append(e)
                 continue
-            used = held.setdefault((out_dst[e], out_typ[e]), set())
+            used = held.setdefault(group, set())
             if key in used:
                 raise self.__duplicate_key(old_of[e])
             used.add(key)
             out_key[e] = key
-        _reserve_smallest_keys(free, held, targets, out_key)
+        _reserve_smallest_keys(free, held, out_key)
 
     def __duplicate_key(self, old: int) -> ValueError:
         """Return the error of an edge whose recorded key is held."""
