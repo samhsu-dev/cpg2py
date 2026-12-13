@@ -55,7 +55,7 @@ Methods:
   - **Output:** the nodes the value flows from.
 - **`top_file_node(node: CpgNode) -> CpgNode`**
   - **Behavior:** finds the [top file node](glossary-graph.md#top-file-node) of `node` by a depth-first search that reads the storage at each call and keeps no result between calls, so a call after a storage change gives the result of the changed storage. A node is the result when its `type` is `File` or its `flags` contain `TOPLEVEL_FILE`; otherwise the search continues with its predecessors over the edges of edge type `PARENT_OF`, `ENTRY` or `EXIT`, in the [storage order](glossary-graph.md#storage-order) of its incoming edges, and returns the first result. It visits each node once, so it ends on a cycle. It writes no log record; a failed search is reported by the exception alone.
-  - **Input:** `node`, the node to start from, a node querier of the storage of this graph querier.
+  - **Input:** `node`, the node to start from, a node querier of the storage of this graph querier. The search reads only its node identifier, as the traversal methods do, so a node querier of another class on the same storage gives the same result.
   - **Output:** the top file node.
   - **Errors:** `ValueError` when `node` is a node querier of another storage (the storage test of [design-querier.md](design-querier.md)), tested at the call before the search; `NodeNotFoundError` when `node` is not in the storage; `TopFileNotFoundError` when the search reaches no top file node.
 

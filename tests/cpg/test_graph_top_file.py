@@ -29,6 +29,9 @@ test_cpg_graph_top_file_node_follows_storage_change:
 test_cpg_graph_top_file_node_of_another_storage_raises_value_error:
     A node querier of another storage raises ValueError, also when it
     is a file node and when both storages hold its node identifier.
+test_cpg_graph_top_file_node_reads_node_querier_of_another_class:
+    A node querier of another class on the same storage is read by its
+    node identifier.
 """
 
 from __future__ import annotations
@@ -41,6 +44,7 @@ import pytest
 from cpg2py import NodeNotFoundError, TopFileNotFoundError
 from cpg2py._abc import Storage
 from cpg2py._cpg import CpgGraph
+from cpg2py._joern import JoernNode
 
 AddEdge = Callable[[str, str, str], None]
 
@@ -211,3 +215,16 @@ def test_cpg_graph_top_file_node_of_another_storage_raises_value_error(
         graph.top_file_node(CpgGraph(other).node("f"))
 
     assert excinfo.value.args[0] == "node 'f' is a node querier of another storage"
+
+
+def test_cpg_graph_top_file_node_reads_node_querier_of_another_class(
+    graph: CpgGraph, storage: Storage, add_edge: AddEdge
+) -> None:
+    storage.add_node("f")
+    storage.set_node_properties("f", {"type": "File"})
+    storage.add_node("n")
+    add_edge("f", "n", "PARENT_OF")
+
+    top = graph.top_file_node(JoernNode(storage, "n"))  # type: ignore[arg-type]
+
+    assert top.node_id == "f"

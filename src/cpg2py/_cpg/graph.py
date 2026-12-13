@@ -89,7 +89,7 @@ class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
         """
         self._check_storage(node, "node")
         visited: set[str] = set()
-        stack = [node]
+        stack = [self.node(node.node_id)]
         while stack:
             current = stack.pop()
             if current.node_id in visited:
