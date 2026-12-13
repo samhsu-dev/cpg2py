@@ -10,7 +10,7 @@ import struct
 from collections.abc import Callable
 from typing import Any
 
-from ._decode import DecodeError
+from ._exceptions import DecodeError
 
 # ObjectDataType type tags of H2 1.4.200.
 _NULL = 0

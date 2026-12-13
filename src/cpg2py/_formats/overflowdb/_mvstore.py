@@ -39,7 +39,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import _lzf
-from ._decode import DecodeError
+from ._exceptions import DecodeError
 from ._mvstore_values import Buffer, Decoder, string_value
 
 BLOCK = 4096

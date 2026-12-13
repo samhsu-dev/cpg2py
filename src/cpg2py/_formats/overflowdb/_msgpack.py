@@ -14,7 +14,7 @@ import struct
 from collections.abc import Callable
 from typing import Any
 
-from ._decode import DecodeError
+from ._exceptions import DecodeError
 
 # Fixed-width types: first byte -> struct format of the value after it.
 _FIXED = {

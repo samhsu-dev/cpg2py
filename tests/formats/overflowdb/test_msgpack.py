@@ -20,7 +20,7 @@ from typing import Any
 
 import pytest
 
-from cpg2py._formats.overflowdb._decode import DecodeError
+from cpg2py._formats.overflowdb._exceptions import DecodeError
 from cpg2py._formats.overflowdb._msgpack import MAX_DEPTH, Unpacker
 
 
