@@ -16,8 +16,8 @@ class ErrorConversion:
     """A context manager for converting errors.
 
     For a missing key or a value of the wrong type in the block, it
-    raises the error returned by converted. Every other error leaves the
-    block unchanged.
+    raises the error returned by converted.
+    Every other error propagates unconverted.
     """
 
     def __enter__(self) -> Self:

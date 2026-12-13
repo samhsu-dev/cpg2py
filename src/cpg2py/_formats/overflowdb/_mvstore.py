@@ -212,7 +212,7 @@ class MVStore:
     ) -> Iterator[tuple[Any, Any]]:
         """Return an iterator over the entries of map name in key order.
 
-        Yield each (key, value) pair or nothing if the map is empty.
+        It yields each (key, value) pair or no pair for an empty map.
 
         Raises:
             DecodeError: If the file has no map name, or the meta map
@@ -256,11 +256,7 @@ class MVStore:
     def _page(
         self, pos: int, codec: MapCodec
     ) -> tuple[list[int], list[tuple[Any, Any]]]:
-        """Return the contents of a page.
-
-        Return child positions for an inner page or entries for a leaf
-        page.
-        """
+        """Return inner page child positions or leaf page entries."""
         buf, start = self._checked_page(pos)
         if buf.var_int() != codec.map_id:
             raise DecodeError(f"page at {start} belongs to another map")

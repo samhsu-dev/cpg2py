@@ -99,10 +99,7 @@ def _single(vtype: int, value: Any, nid: Any) -> Any:
 
 
 def _value(pair: Any, nid: Any) -> Any:
-    """Decode one property value.
-
-    The stored pair is ``[value type id, value]``.
-    """
+    """Decode a property value from pair ``[value type id, value]``."""
     if not isinstance(pair, list) or len(pair) != 2:
         raise DecodeError(f"node {nid}: {pair!r} is not a [value type id, value] pair")
     vtype, value = pair
@@ -120,10 +117,7 @@ def _value(pair: Any, nid: Any) -> Any:
 
 
 def _held(typed: Any, nid: Any) -> list[Any]:
-    """Return the values of a node property.
-
-    Return the items of a list value or the single value.
-    """
+    """Return a node property's list items or its single value."""
     value = _value(typed, nid)
     return value if isinstance(value, list) else [value]
 

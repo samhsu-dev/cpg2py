@@ -54,10 +54,7 @@ class _Column:
 
 
 class FlatgraphWriter:
-    """A writer for flatgraph files.
-
-    It converts a storage that passed JoernSchema.check.
-    """
+    """A flatgraph writer for storage that passed JoernSchema.check."""
 
     def __init__(self, storage: Storage, schema: JoernSchema) -> None:
         self._storage = storage
@@ -73,13 +70,11 @@ class FlatgraphWriter:
         specified; save_flatgraph runs the check first.
 
         Returns:
-            The map from each node identifier that changed to its new
-            identifier.
+            A map from each changed node identifier to its new value.
 
         Raises:
             ValueError: For invalid integer text in a schema default.
-            OSError: If the file cannot be written; path stays
-                unchanged.
+            OSError: If writing fails, leaving path unchanged.
         """
         self._body = FlatgraphBody()
         positions, new_ids = self._assign_positions()
@@ -247,10 +242,7 @@ class FlatgraphWriter:
         return lists
 
     def _edge_value(self, eid: EdgeId) -> Any:
-        """Return the edge property value the file holds for eid.
-
-        Return None for an edge type without an edge property.
-        """
+        """Return eid's edge property file value; None without one."""
         pname = self._schema.edge_property(eid[2])
         if pname is None:
             return None

@@ -53,9 +53,10 @@ class _Reader:
     def each(
         self, key: str, step: Callable[[Any], None], inout: int | None = None
     ) -> None:
-        """Run step on entries of the manifest list key.
+        """Run step on manifest list key entries selected by inout.
 
-        Process every entry or only edge entries of direction inout.
+        If inout is None, process every entry. Otherwise, process only
+        edge entries of direction inout.
         """
         path = self.file.path
         with Malformed(path, f"manifest {key}"):
