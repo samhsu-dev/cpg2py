@@ -97,8 +97,10 @@ class _ElementReader:
         self.edges.append((src, dst, etype, props))
 
     def element(self, elem: ET.Element) -> str:
-        """Read one closed element and return its tag; a node or edge
-        element is cleared once read."""
+        """Read one closed element and return its tag.
+
+        Clear a node or edge element once read.
+        """
         tag = _local(elem.tag)
         if tag == "key":
             self.key(elem)

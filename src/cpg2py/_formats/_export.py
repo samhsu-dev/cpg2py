@@ -1,9 +1,12 @@
-"""What the neo4jcsv, GraphML, GraphSON and OverflowDB readers share:
-NodeTable with the node property rule, the edge property name and
-FileEdges, which raises the errors of a GraphBuilder as FormatError;
-and the value decoders of the first three. The GraphML and GraphSON
-readers share the single edge property rule. The flatgraph reader
-shares the edge property name, FileEdges.freeze and Malformed."""
+"""Shared code for graph file readers.
+
+The neo4jcsv, GraphML, GraphSON and OverflowDB readers share NodeTable
+with the node property rule, the edge property name and FileEdges, which
+raises GraphBuilder errors as FormatError. The first three also share
+value decoders. The GraphML and GraphSON readers share the single edge
+property rule. The flatgraph reader shares the edge property name,
+FileEdges.freeze and Malformed.
+"""
 
 from __future__ import annotations
 
@@ -22,10 +25,11 @@ UNKNOWN_EDGE_PROPERTY = "PROPERTY"
 
 
 class Malformed(ErrorConversion):
-    """Context manager that raises a missing key or a value of the
-    wrong type that its block meets while it reads element as a
-    FormatError naming path and element. A FormatError its block
-    raises, which is a ValueError, leaves unchanged.
+    """A context manager for errors while reading element.
+
+    For a missing key or a value of the wrong type in its block, it
+    raises a FormatError naming path and element. A FormatError raised
+    in the block is a ValueError and passes through unchanged.
 
     Attributes:
         index: Set by a block that reads the items of element one by
@@ -39,8 +43,10 @@ class Malformed(ErrorConversion):
         self.index: int | None = None
 
     def converted(self, error: Exception) -> Exception | None:
-        """Return the FormatError for error, or None for a
-        FormatError."""
+        """Return the FormatError for error.
+
+        Return None if error is already a FormatError.
+        """
         if isinstance(error, FormatError):
             return None
         element = self._element
@@ -50,10 +56,13 @@ class Malformed(ErrorConversion):
 
 
 class NodeTable:
-    """Nodes of one graph file in read order, each property held as
-    the list of its values until every node is read, since whether a
-    property the schema lacks becomes a list depends on every node of
-    the file (model.md, shared rules for Joern graph file formats)."""
+    """The nodes of one graph file in read order.
+
+    Each property stays a list of its values until every node is read.
+    Whether a property the schema lacks becomes a list depends on every
+    node of the file (model.md, shared rules for Joern graph file
+    formats).
+    """
 
     def __init__(self, path: str, schema: JoernSchema) -> None:
         self.path = path
@@ -82,9 +91,11 @@ class NodeTable:
         self._nodes.append((nid, label, values))
 
     def default(self, label: str, name: str) -> Any:
-        """The value a node of label lacking property name takes: the
-        schema default when the property quantity of the property is
-        ONE, else None (model.md, neo4jcsv and OverflowDB rules)."""
+        """Return the default for a node of label lacking property name.
+
+        Use the schema default for property quantity ONE and None
+        otherwise (model.md, neo4jcsv and OverflowDB rules).
+        """
         spec = self.schema.property(label, name)
         if spec is None or spec.quantity is not PropertyQuantity.ONE:
             return None
@@ -98,9 +109,12 @@ class NodeTable:
         return builder
 
     def _properties(self, label: str, values: dict[str, list[Any]]) -> dict[str, Any]:
-        """Return the node properties of a node of label: a list for a
-        property that holds several values by its property quantity or
-        in some node of the file, else the one value held."""
+        """Return the node properties of a node of label.
+
+        Use a list if the property quantity allows several values or
+        some node of the file holds several. Otherwise use the one value
+        held.
+        """
         props: dict[str, Any] = {"label": label}
         for name, held in values.items():
             spec = self.schema.property(label, name)
@@ -118,8 +132,11 @@ class NodeTable:
 
 
 class FileEdges:
-    """Records the edges of one graph file in a GraphBuilder, raising
-    each error of the builder as a FormatError that names the file."""
+    """A recorder for the edges of one graph file.
+
+    It records edges in a GraphBuilder and raises each builder error as
+    a FormatError naming the file.
+    """
 
     def __init__(self, builder: GraphBuilder, path: str) -> None:
         self._builder = builder
@@ -141,9 +158,10 @@ class FileEdges:
             ) from error
 
     def add_in_edges(self, groups: Iterable[tuple[str, str, Iterable[str]]]) -> None:
-        """Record, for each (dst, etype, srcs) of groups, that the next
-        incoming edges of dst are edges of etype from srcs, in that
-        order.
+        """Record the next incoming edges for each group.
+
+        For each (dst, etype, srcs) in groups, the edges of dst have
+        edge type etype and follow the order of srcs.
 
         Raises:
             FormatError: If dst or a source names no node.
@@ -172,18 +190,21 @@ class FileEdges:
 
 
 def edge_property_name(schema: JoernSchema, etype: str) -> str:
-    """The key of the edge property of etype: the name the schema
-    gives, or PROPERTY when it gives none, for an edge type the schema
-    lacks and for one it lists without an edge property."""
+    """Return the edge property key for etype.
+
+    Use the name the schema gives or PROPERTY if the schema lacks the
+    edge type or lists it without an edge property.
+    """
     return schema.edge_property(etype) or UNKNOWN_EDGE_PROPERTY
 
 
 def single_edge_property(
     schema: JoernSchema, etype: str, values: Sequence[Any]
 ) -> dict[str, Any]:
-    """The edge properties of an edge of etype whose file entry holds
-    values: the one value under the key of edge_property_name, or no
-    property.
+    """Return the edge properties of an edge of etype.
+
+    For the file entry values, return the one value under the key from
+    edge_property_name or no property.
 
     Raises:
         ValueError: If values holds more than one value, since a Joern

@@ -53,8 +53,10 @@ class _Reader:
     def each(
         self, key: str, step: Callable[[Any], None], inout: int | None = None
     ) -> None:
-        """Run step on each entry of the manifest list key, or on each
-        of its edge entries of the direction inout."""
+        """Run step on entries of the manifest list key.
+
+        Process every entry or only edge entries of direction inout.
+        """
         path = self.file.path
         with Malformed(path, f"manifest {key}"):
             entries = list(self.file.manifest[key])
@@ -65,8 +67,10 @@ class _Reader:
                     step(entry)
 
     def direction(self, entry: Mapping[str, Any]) -> int:
-        """The direction of an edge entry; FormatError when it is
-        neither INCOMING nor OUTGOING."""
+        """Return the direction of an edge entry.
+
+        Raise FormatError unless it is INCOMING or OUTGOING.
+        """
         inout = entry["inout"]
         if inout not in (INCOMING, OUTGOING):
             raise self.fail(f"edge entry direction {inout!r}")
@@ -89,8 +93,10 @@ class _Reader:
         return FileEdges(self.builder, self.file.path).freeze()
 
     def read_kind(self, node: Mapping[str, Any]) -> None:
-        """Record the node label, the count and the positions of the
-        next node kind."""
+        """Record the next node kind.
+
+        Record its node label, count and positions.
+        """
         label, count = str(node["nodeLabel"]), file_int(node["nnodes"])
         deleted = set(node["deletions"] or ())
         if count < 0 or any(not 0 <= seq < count for seq in deleted):
@@ -158,9 +164,11 @@ class _Reader:
             at += count
 
     def assign_unknown(self) -> None:
-        """Assign the properties the schema lacks; a name becomes a
-        list when a node of the file holds more than one value for
-        it."""
+        """Assign the properties the schema lacks.
+
+        Use a list for a name when a node of the file holds more than
+        one value for it.
+        """
         several = {
             name
             for _, name, kind, by_seq in self.unknown
@@ -177,15 +185,20 @@ class _Reader:
                 self.assign_single(found)
 
     def assign_lists(self, name: str, kind: int, by_seq: Iterable[list[Any]]) -> None:
-        """Put the values of each position into its properties as a
-        list."""
+        """Store the values of each position in its properties.
+
+        Keep the values as a list.
+        """
         for held, props in zip(by_seq, self.props[kind], strict=True):
             if props is not None:
                 props[name] = held
 
     def assign_single(self, found: _Values) -> None:
-        """Put the value of each position that holds one into its
-        properties; FormatError for a position that holds several."""
+        """Store the single value of each position that has one.
+
+        Put it in the properties of that position. Raise FormatError for
+        a position with several values.
+        """
         what, name, kind, by_seq = found
         for seq, (held, props) in enumerate(zip(by_seq, self.props[kind], strict=True)):
             if props is None:
@@ -245,8 +258,10 @@ class _Reader:
         return kind, qty, neighbors
 
     def read_in_order(self, entry: Mapping[str, Any]) -> None:
-        """Record the order of the edges of an incoming entry at their
-        targets."""
+        """Record edge order for an incoming entry.
+
+        Record the order at the targets of the edges.
+        """
         etype = str(entry["edgeLabel"])
         what = f"incoming edges {entry['nodeLabel']}.{etype}"
         kind, qty, neighbors = self.neighbors_of(entry, what)

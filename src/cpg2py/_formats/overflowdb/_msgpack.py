@@ -96,8 +96,10 @@ class Unpacker:
         return self._typed(first)
 
     def _typed(self, first: int) -> Any:
-        """Read the rest of a value whose first byte only names its
-        type."""
+        """Read the rest of a value after its first byte.
+
+        The first byte specifies only the type.
+        """
         if first == _NIL:
             return None
         if first in (_FALSE, _TRUE):

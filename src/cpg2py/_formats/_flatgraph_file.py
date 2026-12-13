@@ -93,8 +93,9 @@ class FlatgraphFile:
 
     @classmethod
     def from_bytes(cls, name: str, raw: bytes) -> FlatgraphFile:
-        """Decode the manifest of the file bytes raw read from the
-        path name.
+        """Decode the manifest from the file bytes raw.
+
+        The bytes come from the path name.
 
         Raises:
             FormatError: If the bytes lack the header or the manifest

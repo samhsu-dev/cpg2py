@@ -1,5 +1,7 @@
-"""Node querier of a code property graph read from a phpjoern CSV
-pair."""
+"""Node querier for a code property graph.
+
+The graph is read from a phpjoern CSV pair.
+"""
 
 from __future__ import annotations
 

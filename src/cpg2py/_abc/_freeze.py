@@ -53,8 +53,10 @@ def _edge_columns(
 
 
 def _outgoing(recorded: Recorded) -> tuple[Outgoing, array[int]]:
-    """Return the edges in edge index order, and the edge index of
-    each position in addition order."""
+    """Return the edges in edge index order.
+
+    Also return the edge index of each position in addition order.
+    """
     added_dst, added_typ = recorded.dst, recorded.typ
     out_off = _offsets(len(recorded.ids), recorded.src)
     new_of, old_of = _source_order(out_off, recorded.src)
@@ -71,8 +73,11 @@ def _outgoing(recorded: Recorded) -> tuple[Outgoing, array[int]]:
 
 
 def _incoming(recorded: Recorded, out: Outgoing) -> tuple[array[int], array[int]]:
-    """Return the start of the incoming slice of each node and the
-    edge indices of the incoming slices."""
+    """Return the incoming slice starts and edge indices.
+
+    Each node has a start offset into the edge indices of the incoming
+    slices.
+    """
     out_dst = out.dst
     order: Iterable[int] = range(len(out_dst))
     if recorded.named_in or not recorded.keys:
@@ -90,8 +95,10 @@ def _incoming(recorded: Recorded, out: Outgoing) -> tuple[array[int], array[int]
 
 
 def _offsets(nodes: int, ends: array[int]) -> array[int]:
-    """Return the start of the slice of each node among the edges
-    sorted by the node index that ends gives each edge."""
+    """Return the start of each node's slice.
+
+    The edges are sorted by the node index that ends gives each edge.
+    """
     counts = [0] * nodes
     for n in ends:
         counts[n] += 1
@@ -107,8 +114,11 @@ def _offsets(nodes: int, ends: array[int]) -> array[int]:
 def _source_order(
     out_off: array[int], src: array[int]
 ) -> tuple[array[int], array[int]]:
-    """Stable counting sort by source: return the edge index of each
-    position in addition order, and its inverse."""
+    """Sort edges by source with a stable counting sort.
+
+    Return the edge index of each position in addition order and the
+    inverse mapping.
+    """
     new_of = array("q", [0]) * len(src)
     fill = list(out_off[: len(out_off) - 1])
     for old, s in enumerate(src):
@@ -138,16 +148,20 @@ def _key_tuples(
 
 
 def _empty_keys(recorded: Mapping[int, int], edges: int) -> MutableSequence[int]:
-    """Return the edge key 0 for each edge index, in an array unless a
-    recorded edge key is too large for its items."""
+    """Return edge key 0 for each edge index.
+
+    Use an array unless a recorded edge key is too large for its items.
+    """
     if recorded and max(recorded.values()) > _MAX_ARRAY_KEY:
         return [0] * edges
     return array("I", [0]) * edges
 
 
 def _assign_keys(recorded: Recorded, out: Outgoing) -> None:
-    """Give the edges of each outgoing slice their edge keys: the
-    recorded ones first, then the smallest free ones."""
+    """Assign edge keys within each outgoing slice.
+
+    Assign recorded edge keys first, then the smallest free ones.
+    """
     keys, off, old_of = recorded.keys, out.off, out.old_of
     out_dst, out_typ, out_key = out.dst, out.typ, out.key
     for node in range(len(off) - 1):
@@ -173,9 +187,11 @@ def _reserve_smallest_keys(
     held: dict[tuple[int, int], set[int]],
     out_key: MutableSequence[int],
 ) -> None:
-    """Give each edge of free, listed under its target and edge type,
-    the smallest edge key that the edges of that target and edge type
-    do not hold yet."""
+    """Assign the smallest free edge key to each edge of free.
+
+    Group edges by target and edge type. Each key must be unused among
+    edges of that target and edge type.
+    """
     for group, edges in free.items():
         used = held.get(group, ())
         key = 0

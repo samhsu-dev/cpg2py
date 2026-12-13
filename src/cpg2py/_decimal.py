@@ -1,5 +1,8 @@
-"""Conversion of decimal text of any length to int, and the text
-that stands for a value whose decimal text Python refuses to write."""
+"""Decimal integer parsing and message formatting.
+
+Decimal text of any length converts to int. A placeholder stands for a
+value whose decimal text Python refuses to write.
+"""
 
 from __future__ import annotations
 
@@ -50,11 +53,14 @@ def decimal_int(text: str) -> int:
 
 
 def shown(value: Any) -> str:
-    """The text of value in a message. Python refuses the decimal text
-    of an int of more digits than sys.get_int_max_str_digits, alone or
-    inside a list; such a value is named by its type between angle
-    brackets, as <int too long to write>, and a tuple, as an edge
-    identifier with such an edge key, keeps its other items."""
+    """Return the text of value for a message.
+
+    Python refuses the decimal text of an int with more digits than
+    sys.get_int_max_str_digits allows, alone or inside a list. Name such
+    a value by its type between angle brackets, as in <int too long to
+    write>. A tuple such as an edge identifier with such an edge key
+    keeps its other items.
+    """
     try:
         return repr(value)
     except ValueError:

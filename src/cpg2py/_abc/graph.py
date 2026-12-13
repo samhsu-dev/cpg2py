@@ -1,5 +1,7 @@
-"""Base class of the graph queriers: node and edge queries and
-traversal."""
+"""Base class for graph queriers.
+
+It provides node and edge queries and traversal.
+"""
 
 from __future__ import annotations
 

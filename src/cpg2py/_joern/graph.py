@@ -1,5 +1,7 @@
-"""Graph querier of a CPG read from a Joern graph file format, and its
-loader."""
+"""Graph querier for a CPG and its loader.
+
+The CPG is read from a Joern graph file format.
+"""
 
 from __future__ import annotations
 
@@ -53,8 +55,11 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
     EdgeCondition = Callable[[JoernEdge], bool]
 
     def __init__(self, storage: Storage, *, schema: JoernSchema | None = None) -> None:
-        """Initialize over storage with the Joern schema that save
-        checks and writes with; None takes the bundled schema."""
+        """Initialize the graph querier over storage.
+
+        Use the Joern schema that save checks and writes with. None
+        selects the bundled schema.
+        """
         super().__init__(storage)
         self._schema = schema_or_bundled(schema)
 
@@ -92,8 +97,9 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
         return self.nodes_by_label(_METHOD)
 
     def callees(self, call: JoernNode) -> Iterable[JoernNode]:
-        """Return the nodes the call site may invoke, the targets of
-        its CALL edges, each once.
+        """Return the nodes the call site may invoke.
+
+        Include each target of its CALL edges once.
 
         Raises:
             ValueError: If call belongs to another storage.
@@ -102,8 +108,9 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
         return _each_once(self._successors(call.node_id, _is_call_edge))
 
     def callers(self, method: JoernNode) -> Iterable[JoernNode]:
-        """Return the nodes that may invoke the method, the sources of
-        its CALL edges, each once.
+        """Return the nodes that may invoke the method.
+
+        Include each source of its CALL edges once.
 
         Raises:
             ValueError: If method belongs to another storage.
@@ -142,8 +149,10 @@ class JoernGraph(GraphQuerier[JoernNode, JoernEdge]):
         return self.edge(*self.storage.add_edge(source, target, _CALL, key=0))
 
     def save(self, path: Path | str) -> dict[str, str]:
-        """Write the storage as a flatgraph file that Joern 4 loads,
-        checked and written with the schema of this graph querier.
+        """Write the storage as a flatgraph file that Joern 4 loads.
+
+        Use the schema of this graph querier to check and write the
+        storage.
 
         Returns:
             The map from each node identifier that changed to its new

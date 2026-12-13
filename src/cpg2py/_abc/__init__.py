@@ -1,5 +1,7 @@
-"""The storage and the base classes of the node, edge and graph
-queriers."""
+"""Storage and querier base classes.
+
+The base classes cover node, edge and graph queriers.
+"""
 
 from __future__ import annotations
 

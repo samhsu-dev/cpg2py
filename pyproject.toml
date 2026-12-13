@@ -62,7 +62,10 @@ files = ["src"]
 line-length = 88
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "I", "N", "UP", "B", "C4", "SIM", "PLC2701"]
+select = [
+    "E", "W", "F", "I", "N", "UP", "B", "C4", "SIM", "PLC2701",
+    "D", "PLR0913", "PLR0915", "RET503", "S101", "T10", "T20", "PT009", "PT027",
+]
 # StrEnum would make str(GraphFormat.FLATGRAPH) return "flatgraph"
 # instead of "GraphFormat.FLATGRAPH".
 ignore = ["UP042"]
@@ -73,4 +76,13 @@ explicit-preview-rules = true
 max-doc-length = 72
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["PLC2701"]
+"**/tests/**" = ["PLC2701", "D", "S101", "PLR0913"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.pylint]
+max-args = 5
+
+[tool.ruff.lint.isort]
+required-imports = ["from __future__ import annotations"]

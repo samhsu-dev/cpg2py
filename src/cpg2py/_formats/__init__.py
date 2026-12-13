@@ -1,5 +1,8 @@
-"""Graph file formats: detection, readers, the Joern schema and the
-flatgraph writer."""
+"""Graph file formats.
+
+This package provides format detection, readers, the Joern schema and
+the flatgraph writer.
+"""
 
 from __future__ import annotations
 

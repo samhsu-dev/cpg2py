@@ -1,5 +1,6 @@
-"""A read-only decoder of H2 MVStore files (file format 1, as H2
-1.4.200 writes them for OverflowDB).
+"""A read-only decoder for H2 MVStore files.
+
+It reads file format 1 as H2 1.4.200 writes it for OverflowDB.
 
 Layout:
 
@@ -84,8 +85,11 @@ def _hex(text: str, what: str) -> int:
 
 
 def _inflate(packed: bytes, size: int, start: int) -> bytes:
-    """Return the size bytes that the zlib stream packed of the page at
-    offset start expands to, producing at most size + 1 bytes."""
+    """Expand the zlib stream packed of the page at offset start.
+
+    Return the size bytes it expands to, producing at most size + 1
+    bytes.
+    """
     inflater = zlib.decompressobj()
     try:
         body = inflater.decompress(packed, size + 1)
@@ -99,9 +103,11 @@ def _inflate(packed: bytes, size: int, start: int) -> bytes:
 
 
 def _expanded(buf: Buffer, kind: int, start: int) -> Buffer:
-    """Return the expanded rest of the compressed page at offset start
-    with the type byte kind, whose bytes after the child positions buf
-    holds."""
+    """Expand the rest of the compressed page at offset start.
+
+    Return the expanded bytes for the page with type byte kind. The
+    buffer buf holds the bytes after the child positions.
+    """
     grow = buf.var_int()
     packed = buf.data[buf.at : buf.end]
     size = len(packed) + grow
@@ -126,9 +132,11 @@ class MapCodec:
 
 
 def _chunk_at(data: bytes, at: int) -> tuple[int, int, int] | None:
-    """Return (chunk id, version, meta map root) of a complete chunk
-    at offset at: a header whose block is at, and a footer with the
-    same id and version at the end of its blocks."""
+    """Return (chunk id, version, meta map root) for a complete chunk.
+
+    The header at offset ``at`` must name the block at that offset. The
+    footer at the end of the chunk's blocks has the same id and version.
+    """
     if not data.startswith(b"chunk:", at):
         return None
     head = _fields(data[at : at + BLOCK])
@@ -202,8 +210,9 @@ class MVStore:
     def read_map(
         self, name: str, keys: Decoder, values: Decoder
     ) -> Iterator[tuple[Any, Any]]:
-        """Return an iterator over every (key, value) of the map name
-        in key order; it yields none when the map is empty.
+        """Return an iterator over the entries of map name in key order.
+
+        Yield each (key, value) pair or nothing if the map is empty.
 
         Raises:
             DecodeError: If the file has no map name, or the meta map
@@ -221,8 +230,9 @@ class MVStore:
         return self.entries(root, MapCodec(map_id, keys, values))
 
     def entries(self, pos: int, codec: MapCodec) -> Iterator[tuple[Any, Any]]:
-        """Yield every (key, value) below the page at position pos of
-        the map of codec, in key order.
+        """Yield each (key, value) below the page at position pos.
+
+        Follow key order in the map of codec.
 
         Raises:
             DecodeError: If a page breaks the layout or the page tree
@@ -246,8 +256,11 @@ class MVStore:
     def _page(
         self, pos: int, codec: MapCodec
     ) -> tuple[list[int], list[tuple[Any, Any]]]:
-        """Return the child positions of an inner page, or the entries
-        of a leaf page."""
+        """Return the contents of a page.
+
+        Return child positions for an inner page or entries for a leaf
+        page.
+        """
         buf, start = self._checked_page(pos)
         if buf.var_int() != codec.map_id:
             raise DecodeError(f"page at {start} belongs to another map")
@@ -269,8 +282,10 @@ class MVStore:
         return [], [(key, codec.values(buf)) for key in page_keys]
 
     def _checked_page(self, pos: int) -> tuple[Buffer, int]:
-        """Return the bytes of the page at position pos after its
-        length and check value, and its file offset."""
+        """Return the bytes and file offset of the page at position pos.
+
+        Skip the length and check value in the returned bytes.
+        """
         chunk_id = pos >> _CHUNK_SHIFT
         offset = (pos >> _OFFSET_SHIFT) & _OFFSET_MASK
         base = self.chunks.get(chunk_id)

@@ -1,10 +1,15 @@
-"""The error of the OverflowDB codecs (``_lzf``, ``_msgpack``,
-``_mvstore``) and of the record decoders of the OverflowDB reader."""
+"""Decoding errors in the OverflowDB reader.
+
+The codecs (``_lzf``, ``_msgpack``, ``_mvstore``) and the record
+decoders share this error.
+"""
 
 from __future__ import annotations
 
 
 class DecodeError(Exception):
-    """Raised for bytes that break the layout a codec decodes. The
-    message names the broken element; the OverflowDB reader, which
-    knows the file, converts it into a FormatError."""
+    """An error in bytes that break the layout a codec decodes.
+
+    The message names the broken element. The OverflowDB reader knows
+    the file and converts the error into a FormatError.
+    """

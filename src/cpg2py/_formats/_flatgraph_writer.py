@@ -54,8 +54,10 @@ class _Column:
 
 
 class FlatgraphWriter:
-    """Turns a storage that passed JoernSchema.check into a flatgraph
-    file."""
+    """A writer for flatgraph files.
+
+    It converts a storage that passed JoernSchema.check.
+    """
 
     def __init__(self, storage: Storage, schema: JoernSchema) -> None:
         self._storage = storage
@@ -119,8 +121,10 @@ class FlatgraphWriter:
     # Positions
 
     def _assign_positions(self) -> tuple[_Positions, dict[str, int]]:
-        """Return the node at each position of each kind, and the new
-        64-bit identifier of each node."""
+        """Return the node at each position of each node kind.
+
+        Also return the new 64-bit node identifier of each node.
+        """
         kept, moved = self._kept_and_moved()
         positions: _Positions = []
         new_ids: dict[str, int] = {}
@@ -137,9 +141,12 @@ class FlatgraphWriter:
         return positions, new_ids
 
     def _kept_and_moved(self) -> tuple[list[dict[int, str]], list[list[str]]]:
-        """Return, per kind, the nodes that keep the position their
-        identifier names, by that position, and the other nodes in
-        storage order."""
+        """Separate nodes by whether they keep their position.
+
+        For each node kind, return the nodes that keep the position
+        their node identifier names, indexed by that position, and the
+        other nodes in storage order.
+        """
         schema, storage = self._schema, self._storage
         kept: list[dict[int, str]] = [{} for _ in schema.node_labels]
         moved: list[list[str]] = [[] for _ in schema.node_labels]
@@ -240,8 +247,10 @@ class FlatgraphWriter:
         return lists
 
     def _edge_value(self, eid: EdgeId) -> Any:
-        """Return the value the file holds for the edge property of
-        eid; None for an edge type without an edge property."""
+        """Return the edge property value the file holds for eid.
+
+        Return None for an edge type without an edge property.
+        """
         pname = self._schema.edge_property(eid[2])
         if pname is None:
             return None
@@ -251,8 +260,10 @@ class FlatgraphWriter:
     def _edge_entry(
         self, group: _EdgeGroup, by_seq: _EdgeLists, count: int
     ) -> dict[str, Any]:
-        """Write the arrays of one group of count positions and return
-        its manifest entry."""
+        """Write the arrays of one group of count positions.
+
+        Return the manifest entry for the group.
+        """
         kind, etype, inout = group
         qty = array("i", [0]) * (count + 1)
         neighbors = array("q")
@@ -278,9 +289,12 @@ class FlatgraphWriter:
 
 
 def _parallel_edges_by_key(edges: Iterable[EdgeId]) -> list[EdgeId]:
-    """Return edges in their order, except that the parallel edges of
-    each (source, target, edge type) take their places in edge key
-    order, since the reader numbers them in neighbor order."""
+    """Return edges with parallel edges in edge key order.
+
+    Keep the original order except within the positions of each (source,
+    target, edge type) group. The reader numbers parallel edges in
+    neighbor order.
+    """
     given = list(edges)
     places: dict[tuple[str, str, str], list[int]] = {}
     for i, eid in enumerate(given):

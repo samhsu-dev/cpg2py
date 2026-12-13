@@ -1,5 +1,8 @@
-"""The error conversion of reading a schema file
-(``JoernSchema.from_json``)."""
+"""Error conversion for schema files.
+
+This conversion applies when reading a file with
+``JoernSchema.from_json``.
+"""
 
 from __future__ import annotations
 
@@ -10,16 +13,21 @@ from ._conversion import ErrorConversion
 
 
 def typed(value: Any, types: type | tuple[type, ...]) -> Any:
-    """Return value; TypeError when it is no instance of types, the
-    types the schema file layout states for it."""
+    """Return value if it is an instance of types.
+
+    Raise TypeError otherwise. The schema file layout specifies the
+    allowed types.
+    """
     if not isinstance(value, types):
         raise TypeError(f"{value!r} is a {type(value).__name__}")
     return value
 
 
 class Reading(ErrorConversion):
-    """Context manager that raises a missing key or a malformed entry
-    that its block meets in a schema file as a SchemaError.
+    """A context manager for schema file errors.
+
+    It raises SchemaError for a missing key or malformed entry in its
+    block.
 
     Attributes:
         element: Set by the block to the element it reads, which the

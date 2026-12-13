@@ -61,8 +61,10 @@ class DeltaProperties(Generic[_Id]):
     # timings of reading node properties show.
 
     def current(self, element: _Id) -> dict[str, Any]:
-        """Return the property dictionary of element; the caller does
-        not change it."""
+        """Return the property dictionary of element.
+
+        The caller must leave the dictionary unchanged.
+        """
         props = self.added.get(element)
         if props is not None:
             return props
@@ -76,8 +78,11 @@ class DeltaProperties(Generic[_Id]):
         return {key: cols[key][idx] for key in self._keys[idx]}
 
     def writable(self, element: _Id) -> dict[str, Any]:
-        """Return the dictionary of the delta layer that holds the
-        properties of element, copying those of a base element once."""
+        """Return the properties of element in the delta layer.
+
+        Copy the properties of a base element into the dictionary only
+        once.
+        """
         props = self.added.get(element)
         if props is not None:
             return props
@@ -90,8 +95,10 @@ class DeltaProperties(Generic[_Id]):
         return props
 
     def value(self, element: _Id, key: str) -> Any | None:
-        """Return the property of element with property key key, or
-        None when element lacks it."""
+        """Return the property of element with property key key.
+
+        Return None if element lacks the property.
+        """
         props = self.added.get(element)
         if props is not None:
             return props.get(key)

@@ -1,5 +1,7 @@
-"""The storage: a directed multigraph of a base layer and a delta
-layer."""
+"""Storage for a directed multigraph.
+
+The storage consists of a base layer and a delta layer.
+"""
 
 from __future__ import annotations
 
@@ -75,8 +77,11 @@ class Storage(StorageReads):
         return edge
 
     def _free_key(self, source: str, target: str, edge_type: str) -> int:
-        """Return the smallest edge key that no edge with this source,
-        target and edge type holds."""
+        """Return the smallest free edge key.
+
+        Exclude keys held by edges with this source, target and edge
+        type.
+        """
         held = {
             e[3]
             for e in self._out_edges(source)

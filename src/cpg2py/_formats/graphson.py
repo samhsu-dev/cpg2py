@@ -19,8 +19,11 @@ _INTEGERS = ("g:Int32", "g:Int64")
 
 
 def _value(path: str, typed: Any) -> Any:
-    """The Python value of a GraphSON value: g:Int32 and g:Int64
-    become int, an untyped JSON value keeps its JSON type."""
+    """Convert a GraphSON value to a Python value.
+
+    Convert g:Int32 and g:Int64 to int and keep the JSON type of an
+    untyped value.
+    """
     if not isinstance(typed, dict):
         return typed
     vtype = typed.get("@type")

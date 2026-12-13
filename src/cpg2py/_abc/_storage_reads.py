@@ -1,5 +1,7 @@
-"""The reads of a storage, which merge its base layer and its delta
-layer."""
+"""Storage reads.
+
+Each read merges the base layer and the delta layer.
+"""
 
 from __future__ import annotations
 
@@ -156,8 +158,9 @@ class StorageReads:
         return dict(self._node_delta.current(str(node_id)))
 
     def node_property(self, node_id: str, name: str) -> Any | None:
-        """Return the node property with property key name; None if
-        the node lacks it.
+        """Return the node property with property key name.
+
+        Return None if the node lacks it.
 
         Raises:
             NodeNotFoundError: If the node is absent.
@@ -173,8 +176,9 @@ class StorageReads:
         return dict(self._edge_delta.current(as_edge_id(edge_id)))
 
     def edge_property(self, edge_id: EdgeArg, name: str) -> Any | None:
-        """Return the edge property with property key name; None if
-        the edge lacks it.
+        """Return the edge property with property key name.
+
+        Return None if the edge lacks it.
 
         Raises:
             EdgeNotFoundError: If the edge is absent.

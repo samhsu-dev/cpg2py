@@ -46,8 +46,9 @@ class Recorded:
 
 @dataclass(frozen=True, eq=False)
 class Outgoing:
-    """The edges in edge index order: sorted by source, the edges of
-    one source in addition order.
+    """The edges in edge index order.
+
+    Edges are sorted by source. Edges of one source keep addition order.
 
     Attributes:
         off: Start of the outgoing slice of each node; length is node
