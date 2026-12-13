@@ -10,8 +10,9 @@ _LONGEST = 2**31 - 1
 
 
 class LongCells:
-    """Context manager whose block reads CSV cells of up to 2**31 - 1
-    characters.
+    """A context manager for reading long CSV cells.
+
+    Its block can read cells of up to 2**31 - 1 characters.
 
     The csv module refuses a cell longer than csv.field_size_limit,
     131072 characters by default, a limit it keeps per process and

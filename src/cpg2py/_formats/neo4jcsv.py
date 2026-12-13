@@ -34,8 +34,10 @@ class _Column:
 
     @classmethod
     def from_spec(cls, path: str, spec: str) -> _Column:
-        """Return the property column that the header cell spec of the
-        header file path declares; FormatError for an unknown type."""
+        """Return the property column declared by header cell spec.
+
+        The header file is path. Raise FormatError for an unknown type.
+        """
         name, _, ctype = spec.partition(":")
         is_list = ctype.endswith("[]")
         base = ctype[:-2] if is_list else ctype
@@ -65,8 +67,10 @@ class _HeaderFile:
         return cls(str(header), header.with_name(stem + _DATA_SUFFIX), tuple(row))
 
     def position(self, column: str) -> int:
-        """The index of column in the header row; FormatError when
-        the header lacks it."""
+        """Return the index of column in the header row.
+
+        Raise FormatError if the header lacks it.
+        """
         if column not in self.columns:
             raise FormatError(self.header, f"header lacks column {column}")
         return self.columns.index(column)
@@ -81,8 +85,10 @@ class _HeaderFile:
 
 
 def _read_header(header: Path) -> _HeaderFile:
-    """Read the header row of a header file; FormatError when its data
-    file is missing."""
+    """Read the header row of a header file.
+
+    Raise FormatError if its data file is missing.
+    """
     with LongCells(), open(header, newline="", encoding="utf-8") as opened:
         file = _HeaderFile.from_header_row(header, next(csv.reader(opened), []))
     if not file.data.is_file():
@@ -91,8 +97,10 @@ def _read_header(header: Path) -> _HeaderFile:
 
 
 def _read_rows(file: _HeaderFile) -> list[tuple[int, list[str]]]:
-    """Read the data rows of file with their line numbers; FormatError
-    for a row whose length differs from the header."""
+    """Read the data rows of file with their line numbers.
+
+    Raise FormatError for a row whose length differs from the header.
+    """
     with LongCells(), open(file.data, newline="", encoding="utf-8") as opened:
         rows = list(enumerate(csv.reader(opened), 1))
     for line, row in rows:
@@ -124,10 +132,12 @@ def _node_values(
     columns: list[tuple[int, _Column]],
     default: Callable[[str], Any],
 ) -> dict[str, list[Any]]:
-    """Return the values of each property column of a node row; an
-    empty cell takes the value default gives for the column name
-    unless that is None. ValueError for a cell its column type cannot
-    decode."""
+    """Return the values of each property column of a node row.
+
+    For an empty cell, use the value default gives for the column name
+    unless it is None. Raise ValueError for a cell its column type
+    cannot decode.
+    """
     values: dict[str, list[Any]] = {}
     for i, column in columns:
         if row[i]:

@@ -1,5 +1,7 @@
-"""Graph querier of a code property graph read from a phpjoern CSV
-pair."""
+"""Graph querier for a code property graph.
+
+The graph is read from a phpjoern CSV pair.
+"""
 
 from __future__ import annotations
 
@@ -25,8 +27,9 @@ def _leads_to_top_file(edge: CpgEdge) -> bool:
 
 
 class CpgGraph(GraphQuerier[CpgNode, CpgEdge]):
-    """Graph querier over a code property graph (CPG) read from a
-    phpjoern CSV pair.
+    """A graph querier for a code property graph (CPG).
+
+    The graph is read from a phpjoern CSV pair.
 
     Every query returns CpgNode and CpgEdge instances.
 

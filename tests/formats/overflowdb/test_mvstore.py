@@ -39,7 +39,7 @@ from typing import Any
 
 import pytest
 
-from cpg2py._formats.overflowdb._decode import DecodeError
+from cpg2py._formats.overflowdb._exceptions import DecodeError
 from cpg2py._formats.overflowdb._mvstore import MVStore
 from cpg2py._formats.overflowdb._mvstore_values import (
     Buffer,

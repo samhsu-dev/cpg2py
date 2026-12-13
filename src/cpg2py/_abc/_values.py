@@ -9,8 +9,10 @@ from typing import Any
 def first_not_none(
     get: Callable[[str], Any | None], names: Iterable[str]
 ) -> Any | None:
-    """Return the first get(name) that is not None, in the order of
-    names, else None."""
+    """Return the first get(name) that is not None.
+
+    Try names in order and return None if no call gives a value.
+    """
     for name in names:
         value = get(name)
         if value is not None:

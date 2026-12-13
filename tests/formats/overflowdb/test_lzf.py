@@ -15,7 +15,7 @@ from __future__ import annotations
 import pytest
 
 from cpg2py._formats.overflowdb import _lzf
-from cpg2py._formats.overflowdb._decode import DecodeError
+from cpg2py._formats.overflowdb._exceptions import DecodeError
 
 
 @pytest.mark.parametrize(

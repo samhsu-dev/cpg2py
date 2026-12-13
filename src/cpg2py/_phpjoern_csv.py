@@ -40,8 +40,9 @@ def _edge_column(row: Mapping[str, str], name: str) -> str:
 def _last_column(
     path: str, header: Sequence[str] | None, required: Iterable[tuple[str, str]]
 ) -> str:
-    """Return the last column of a header row that names one column
-    of each required pair.
+    """Return the last column of the header row.
+
+    The row must name one column of each required pair.
 
     Raises:
         FormatError: If the file has no header row, or the header row
@@ -145,8 +146,10 @@ def _add_node_row(storage: Storage, repeated: _Cases, row: dict[str, Any]) -> No
 def _add_edge_row(
     storage: Storage, counts: tuple[_Cases, _Cases], row: dict[str, Any]
 ) -> None:
-    """Add the edge of one edge row and each node it lacks; counts
-    holds the repeated edges, then the created nodes."""
+    """Add the edge of one edge row and each missing node.
+
+    The tuple counts holds the repeated edges, then the created nodes.
+    """
     source = _node_id(_edge_column(row, "start"), "source")
     target = _node_id(_edge_column(row, "end"), "target")
     key_cell = row.pop(_KEY_COLUMN, None)
@@ -248,8 +251,11 @@ def write_storage(storage: Storage, nodes: Path | str, edges: Path | str) -> Non
 
 
 def _edge_rows(storage: Storage, parts: int, rest: list[str]) -> Iterator[list[str]]:
-    """Return an iterator over the row of each edge: the first parts
-    items of its edge identifier, then the cells of rest."""
+    """Return an iterator over the rows of the edges.
+
+    Each row starts with the first parts items of the edge identifier,
+    followed by the cells of rest.
+    """
     return (
         [
             *(str(part) for part in eid[:parts]),

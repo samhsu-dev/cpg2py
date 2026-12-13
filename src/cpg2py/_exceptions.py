@@ -8,8 +8,11 @@ from ._decimal import shown
 
 
 def _restored(kind: type[CpgError], args: tuple[Any, ...]) -> CpgError:
-    """Return an error of kind with args, without calling the
-    constructor of kind, whose parameters are not args."""
+    """Return an error of kind with args.
+
+    Skip the constructor of kind because its parameters differ from
+    args.
+    """
     error = kind.__new__(kind)
     error.args = args
     return error
@@ -19,8 +22,10 @@ class CpgError(Exception):
     """Base class of every cpg2py exception."""
 
     def __reduce__(self) -> tuple[Any, ...]:
-        """Return what pickle and copy rebuild this error from: its
-        type, its args and its attributes."""
+        """Return the data pickle and copy use to rebuild this error.
+
+        The data consists of its type, its args and its attributes.
+        """
         return (_restored, (type(self), self.args), vars(self) or None)
 
 
@@ -70,8 +75,10 @@ class EdgeNotFoundError(CpgError):
 
 
 class FormatError(CpgError, ValueError):
-    """Raised when a path matches no graph file format, or a file breaks
-    the layout of its format; also a ValueError.
+    """A ValueError for an invalid graph file format.
+
+    The path matches no graph file format or the file breaks the layout
+    of its format.
 
     Attributes:
         path: The file or folder.
@@ -85,8 +92,10 @@ class FormatError(CpgError, ValueError):
 
 
 class SchemaError(CpgError):
-    """Raised when a storage fails the Joern schema check, or a schema
-    file is malformed.
+    """An error in a Joern schema check or schema file.
+
+    The storage fails the Joern schema check or the schema file is
+    malformed.
 
     Attributes:
         problems: One line per problem, naming its node or edge.

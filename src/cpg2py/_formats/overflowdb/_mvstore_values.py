@@ -10,7 +10,7 @@ import struct
 from collections.abc import Callable
 from typing import Any
 
-from ._decode import DecodeError
+from ._exceptions import DecodeError
 
 # ObjectDataType type tags of H2 1.4.200.
 _NULL = 0
@@ -32,10 +32,11 @@ _BYTE_CLASS = 1  # common class id of byte in an ObjectDataType array
 
 
 class Buffer:
-    """A read position in a byte string up to an end offset (the end of
-    the string when None), with the MVStore primitive decoders. Every
-    decoder raises DecodeError when the value runs past the end
-    offset."""
+    """A read position in a byte string with MVStore primitive decoders.
+
+    The end offset defaults to the end of the string when None. Every
+    decoder raises DecodeError when the value runs past the end offset.
+    """
 
     def __init__(self, data: bytes, at: int = 0, end: int | None = None) -> None:
         self.data = data
@@ -70,8 +71,10 @@ class Buffer:
             shift += 7
 
     def chars(self, count: int) -> str:
-        """Return the next count UTF-16 code units, each stored in one
-        to three bytes as in UTF-8."""
+        """Return the next count UTF-16 code units.
+
+        Each occupies one to three bytes as in UTF-8.
+        """
         units: list[int] = []
         for _ in range(count):
             x = self.byte()
@@ -90,15 +93,18 @@ Decoder = Callable[[Buffer], Any]
 
 
 def string_value(buf: Buffer) -> str:
-    """Decode one key or value of the string data type: the length in
-    UTF-16 code units, then the code units."""
+    """Decode one key or value of the string data type.
+
+    The length in UTF-16 code units precedes the code units.
+    """
     return buf.chars(buf.var_int())
 
 
 def object_value(buf: Buffer) -> Any:
-    """Decode one key or value of the object data type: a type tag,
-    then the value. Covers null, booleans, int and long values, strings
-    and byte arrays, the types OverflowDB stores.
+    """Decode one key or value of the object data type.
+
+    A type tag precedes the value. OverflowDB stores null, booleans, int
+    and long values, strings and byte arrays.
 
     Raises:
         DecodeError: For any other type tag.
@@ -124,8 +130,11 @@ def object_value(buf: Buffer) -> Any:
 
 
 def _tagged_value(buf: Buffer, tag: int) -> Any:
-    """Decode a value whose type tag holds the value or its length: an
-    int or a long from 0, a string or a byte array of up to 15 items."""
+    """Decode a value whose type tag holds the value or its length.
+
+    The value is an int or a long from 0, or a string or byte array of
+    up to 15 items.
+    """
     if tag < _LONG_0_7:
         return tag - _INT_0_15
     if tag < _STRING_0_15:
@@ -136,8 +145,10 @@ def _tagged_value(buf: Buffer, tag: int) -> Any:
 
 
 def _byte_array(buf: Buffer) -> bytes:
-    """Decode an array, which holds a class id, its length and its
-    items; DecodeError unless it is a byte array."""
+    """Decode an array from its class id, length and items.
+
+    Raise DecodeError unless it is a byte array.
+    """
     kind = buf.byte()
     if kind != _BYTE_CLASS:
         raise DecodeError(f"MVStore array of class id {kind}")

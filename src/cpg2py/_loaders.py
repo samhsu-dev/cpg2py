@@ -1,7 +1,9 @@
-"""Load a Storage from any graph file format and a CpgGraph from a
-phpjoern CSV pair.
+"""Load and write graph files.
 
-Also writes a Storage back as a JSON file, as the phpjoern CSV pair or
+Load a Storage from any graph file format and a CpgGraph from a phpjoern
+CSV pair.
+
+Write a Storage back as a JSON file, as the phpjoern CSV pair or
 as a flatgraph file.
 """
 

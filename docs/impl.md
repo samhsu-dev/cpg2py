@@ -28,7 +28,7 @@ Paired designs: [design-storage.md](design-storage.md), [design-storage-base-lay
 - Clone: `git clone https://github.com/samhsu-dev/cpg2py.git && cd cpg2py`.
 - `uv sync` — creates `.venv` with the package and the development group.
 - `uv run ruff format --check` — checks the format of Python files and of Python code blocks in `README.md` and `docs/*.md`; `uv run ruff format` rewrites them.
-- `uv run ruff check` — lint rules `E`, `W`, `F`, `I`, `N`, `UP`, `B`, `C4`, `SIM`, `PLC2701`, without `UP042`, since `StrEnum` changes what `str()` returns for an enumeration member; line length 88, docstring and comment length 72.
+- `uv run ruff check` — enforce `E`, `W`, `F`, `I`, `N`, `UP`, `B`, `C4`, `SIM`, `PLC2701`, `D`, `PLR0913`, `PLR0915`, `RET503`, `S101`, `T10`, `T20`, `PT009` and `PT027`. Preview rules require explicit selection. Exclude `UP042` because `StrEnum` changes what `str()` returns for an enumeration member. Use Google docstrings, limit functions to five arguments and require `from __future__ import annotations`. Limit lines to 88 characters and docstrings and comments to 72. Tests skip `PLC2701`, `D`, `S101` and `PLR0913`.
 - `uv run mypy` — strict mode over `src`.
 - `uv run pytest --cov` — runs `tests/` with coverage; warnings fail a test, except `DeprecationWarning`.
 - `uv build` — writes the source distribution and the wheel of the version in `pyproject.toml` to `dist/`; `uv publish` uploads them to PyPI.

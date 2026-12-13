@@ -57,8 +57,10 @@ def read_storage(path: Path | str) -> Storage:
 
 
 def _build(data: Any) -> GraphBase:
-    """Build the base layer of the parsed JSON text; a ValueError
-    names the element that breaks the layout."""
+    """Build the base layer from the parsed JSON text.
+
+    A ValueError names the element that breaks the layout.
+    """
     _check(data, dict, "the top-level value")
     for name in ("nodes", "edges"):
         if name not in data:
@@ -133,8 +135,10 @@ def _add_incoming(builder: GraphBuilder, incoming: Any) -> None:
 
 
 def _add_in_edges(builder: GraphBuilder, dst: str, pairs: list[Any]) -> None:
-    """Record the incoming order of dst from its [edge type, source]
-    pairs, with one add_in_edges call per run of one edge type."""
+    """Record the incoming order of dst from [edge type, source] pairs.
+
+    Call add_in_edges once per run of one edge type.
+    """
     run: list[str] = []
     run_type = ""
     for pair in pairs:
@@ -153,9 +157,12 @@ def _add_in_edges(builder: GraphBuilder, dst: str, pairs: list[Any]) -> None:
 def _incoming_pairs(
     storage: Storage, nodes: list[str], edges: list[EdgeId]
 ) -> dict[str, list[list[str]]]:
-    """[edge type, source] pairs of the incoming edges of each node
-    whose incoming order differs from the order read_storage gives
-    without pairs: by source position in nodes, then edges order."""
+    """Return [edge type, source] pairs for incoming edges.
+
+    Include only nodes whose incoming order differs from the order
+    read_storage gives without pairs. That order follows source position
+    in nodes, then the order in edges.
+    """
     position = {nid: i for i, nid in enumerate(nodes)}
     loaded: dict[str, list[tuple[int, str, str]]] = {}
     for src, dst, etype, _ in edges:

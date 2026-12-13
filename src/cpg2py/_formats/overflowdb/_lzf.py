@@ -9,7 +9,7 @@ distance - 1 back from the end of the output.
 
 from __future__ import annotations
 
-from ._decode import DecodeError
+from ._exceptions import DecodeError
 
 _LITERAL_MAX = 32  # a control byte below it starts a literal run
 _LENGTH_SHIFT = 5  # the length is the top 3 bits of the control byte

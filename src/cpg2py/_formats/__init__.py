@@ -1,7 +1,21 @@
-"""Graph file formats: detection, readers, the Joern schema and the
-flatgraph writer."""
+"""Graph file formats.
+
+This package provides format detection, readers, the Joern schema and
+the flatgraph writer.
+"""
 
 from __future__ import annotations
+
+__all__ = [
+    "FormatError",
+    "GraphFormat",
+    "JoernSchema",
+    "PropertyQuantity",
+    "PropertySpec",
+    "PropertyType",
+    "detect_format",
+    "read_graph",
+]
 
 import enum
 from collections.abc import Callable
@@ -118,15 +132,3 @@ def read_graph(path: Path, fmt: GraphFormat | str, schema: JoernSchema) -> Graph
     if name is not None and path.is_dir():
         path = path / name
     return reader(path, schema)
-
-
-__all__ = [
-    "FormatError",
-    "GraphFormat",
-    "JoernSchema",
-    "PropertyQuantity",
-    "PropertySpec",
-    "PropertyType",
-    "detect_format",
-    "read_graph",
-]

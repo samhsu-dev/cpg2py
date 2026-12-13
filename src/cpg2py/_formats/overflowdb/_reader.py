@@ -1,5 +1,6 @@
-"""Reader of OverflowDB files, the ``cpg.bin`` of Joern before
-version 4.
+"""Reader for OverflowDB files.
+
+Joern versions before 4 use this format for ``cpg.bin``.
 
 The file is an H2 MVStore file (``_mvstore``). Its map
 ``stringToIntMappings`` gives the index of every node label, edge type
@@ -28,7 +29,7 @@ from ..._exceptions import FormatError
 from .._export import FileEdges, NodeTable, edge_property_name
 from ..schema import JoernSchema
 from . import _msgpack, _mvstore
-from ._decode import DecodeError
+from ._exceptions import DecodeError
 from ._mvstore_values import object_value
 
 # OverflowDB ValueTypes ids (overflowdb-core 1.193).
@@ -71,8 +72,10 @@ def _is_int(value: Any) -> bool:
 
 
 def _fits(vtype: int, value: Any) -> bool:
-    """Whether value is a value of the single-value type id vtype, as
-    NodeSerializer packs it."""
+    """Check whether value matches the single-value type id vtype.
+
+    Use the representation packed by NodeSerializer.
+    """
     if vtype == _BOOLEAN:
         return isinstance(value, bool)
     if vtype == _STRING:
@@ -96,8 +99,7 @@ def _single(vtype: int, value: Any, nid: Any) -> Any:
 
 
 def _value(pair: Any, nid: Any) -> Any:
-    """Decode one property value, stored as the pair
-    ``[value type id, value]``."""
+    """Decode a property value from pair ``[value type id, value]``."""
     if not isinstance(pair, list) or len(pair) != 2:
         raise DecodeError(f"node {nid}: {pair!r} is not a [value type id, value] pair")
     vtype, value = pair
@@ -115,8 +117,7 @@ def _value(pair: Any, nid: Any) -> Any:
 
 
 def _held(typed: Any, nid: Any) -> list[Any]:
-    """The values a node property holds: the items of a list value, or
-    the one value."""
+    """Return a node property's list items or its single value."""
     value = _value(typed, nid)
     return value if isinstance(value, list) else [value]
 
@@ -173,8 +174,10 @@ class _RecordReader:
         }
 
     def out_edges(self) -> list[tuple[str, str, dict[str, Any]]]:
-        """Return the outgoing edges as (target, edge type, edge
-        properties)."""
+        """Return the outgoing edges.
+
+        Each entry is a tuple of (target, edge type, edge properties).
+        """
         value, nid = self._value, self.nid
         edges: list[tuple[str, str, dict[str, Any]]] = []
         for _ in range(_count(value(), nid, "edge group count")):
@@ -217,10 +220,12 @@ class _RecordReader:
 
 
 def _record(key: Any, reader: _RecordReader) -> Any:
-    """Decode the node record of reader, held under key, into (node
-    identifier, node label, property values, outgoing edges as (target,
-    edge type, edge properties), incoming edges as (edge type, sources)
-    per group)."""
+    """Decode the node record of reader held under key.
+
+    Return (node identifier, node label, property values, outgoing
+    edges, incoming edges). Each outgoing edge gives (target, edge type,
+    edge properties). Each incoming group gives (edge type, sources).
+    """
     nid = reader.identifier(key)
     label = reader.label()
     values = reader.values()
@@ -283,8 +288,10 @@ def _read_nodes(
 
 
 def _add_defaults(table: NodeTable, label: str, values: dict[str, list[Any]]) -> None:
-    """Give each property of the node label that values lacks its
-    schema default; runs once per node."""
+    """Apply schema defaults for the node label.
+
+    Set each property missing from values. This runs once per node.
+    """
     for pname in table.schema.properties(label):
         if pname in values:
             continue

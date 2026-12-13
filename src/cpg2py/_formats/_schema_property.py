@@ -1,5 +1,7 @@
-"""The type and quantity of a Joern node property, and the check of
-a property value against them."""
+"""Joern node property type and property quantity.
+
+Property values are checked against both.
+"""
 
 from __future__ import annotations
 
@@ -54,8 +56,10 @@ def _type_ok(storage: Storage, ptype: PropertyType, value: Any) -> bool:
 
 
 def value_problem(storage: Storage, spec: PropertySpec, value: Any) -> str | None:
-    """Return why value breaks spec, or None. A value of type REF
-    must name a node of storage."""
+    """Return why value breaks spec, or None.
+
+    A value of type REF must name a node of storage.
+    """
     expected = spec.type.value
     if spec.type is PropertyType.REF:
         expected = "node identifier of the storage"

@@ -12,8 +12,10 @@ from ._flatgraph_file import MAGIC, little_endian
 
 
 class FlatgraphBody:
-    """Collects the compressed arrays and the string pool of one
-    flatgraph file."""
+    """A collection of compressed arrays and a string pool.
+
+    Both belong to one flatgraph file.
+    """
 
     def __init__(self) -> None:
         """Initialize with the header and an empty string pool."""
@@ -22,8 +24,10 @@ class FlatgraphBody:
         self._pool_index: dict[str, int] = {}
 
     def data(self, ftype: str, data: bytes) -> dict[str, Any]:
-        """Append data as one compressed frame and return its
-        descriptor of array type ftype."""
+        """Append data as one compressed frame.
+
+        Return its descriptor of array type ftype.
+        """
         frame = _zstd.compress(data)
         desc = {
             "type": ftype,
@@ -39,8 +43,10 @@ class FlatgraphBody:
         return self.data(ftype, little_endian(values))
 
     def string(self, value: str) -> int:
-        """Return the index of value in the string pool, adding it
-        when the pool lacks it."""
+        """Return the index of value in the string pool.
+
+        Add value if the pool lacks it.
+        """
         index = self._pool_index.get(value)
         if index is None:
             index = self._pool_index[value] = len(self._pool)
@@ -48,8 +54,10 @@ class FlatgraphBody:
         return index
 
     def string_pool(self) -> dict[str, Any]:
-        """Append the string pool and return its two manifest
-        entries."""
+        """Append the string pool.
+
+        Return its two manifest entries.
+        """
         lengths = array("i", (len(s.encode("utf-8")) for s in self._pool))
         pool = "".join(self._pool).encode("utf-8")
         return {
@@ -58,8 +66,10 @@ class FlatgraphBody:
         }
 
     def finish(self, manifest: dict[str, Any]) -> bytes:
-        """Return the file: the arrays, then manifest, whose offset the
-        header takes."""
+        """Return the assembled file.
+
+        The arrays precede manifest. The header holds its offset.
+        """
         body = self._body
         struct.pack_into("<q", body, len(MAGIC), len(body))
         return bytes(body + json.dumps(manifest).encode("utf-8"))

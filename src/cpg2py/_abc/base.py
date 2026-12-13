@@ -86,9 +86,11 @@ class GraphBuilder:
                 col[eidx] = value
 
     def _add_type(self, etype: str) -> int:
-        """Return the index of a new edge type; the type indices of the
-        edges move to wider items once the short ones no longer hold
-        it."""
+        """Return the index of a new edge type.
+
+        Move the type indices of the edges to wider items when the short
+        ones can no longer hold the index.
+        """
         tidx = self._type_index[etype] = len(self._types)
         self._types.append(etype)
         if tidx == _MAX_SHORT_TYPES:
@@ -96,8 +98,9 @@ class GraphBuilder:
         return tidx
 
     def add_in_edges(self, dst: str, etype: str, srcs: Iterable[str]) -> None:
-        """Record that the next incoming edges of dst are edges of
-        etype from srcs, in that order.
+        """Record the next incoming edges of dst.
+
+        The edges have edge type etype and follow the order of srcs.
 
         Raises:
             KeyError: If dst or a source names no added node; nothing

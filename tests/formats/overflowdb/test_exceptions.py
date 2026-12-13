@@ -1,4 +1,4 @@
-"""Tests of DecodeError (cpg2py._formats.overflowdb._decode).
+"""Tests of DecodeError (cpg2py._formats.overflowdb._exceptions).
 
 test_overflowdb_read_codec_error_is_cause_of_format_error:
     The FormatError of a record a codec rejects carries the message of
@@ -15,7 +15,7 @@ import pytest
 
 from cpg2py._exceptions import FormatError
 from cpg2py._formats import overflowdb
-from cpg2py._formats.overflowdb._decode import DecodeError
+from cpg2py._formats.overflowdb._exceptions import DecodeError
 from cpg2py._formats.schema import JoernSchema
 
 

@@ -1,5 +1,7 @@
-"""The error conversion that the readers of graph files and of schema
-files share."""
+"""Error conversion for file readers.
+
+Graph file readers and schema file readers share this conversion.
+"""
 
 from __future__ import annotations
 
@@ -11,9 +13,12 @@ _READ_ERRORS = (KeyError, TypeError, ValueError, AttributeError)
 
 
 class ErrorConversion:
-    """Context manager that raises a missing key or a value of the
-    wrong type that its block meets as the error converted returns for
-    it. Every other error leaves the block as it is."""
+    """A context manager for converting errors.
+
+    For a missing key or a value of the wrong type in the block, it
+    raises the error returned by converted.
+    Every other error propagates unconverted.
+    """
 
     def __enter__(self) -> Self:
         return self
@@ -25,6 +30,8 @@ class ErrorConversion:
                 raise converted from error
 
     def converted(self, error: Exception) -> Exception | None:
-        """Return the error to raise in place of error, or None to
-        leave error as it is."""
+        """Return the replacement for error.
+
+        Return None to leave error unchanged.
+        """
         raise NotImplementedError

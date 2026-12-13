@@ -79,8 +79,9 @@ class EdgeQuerier(abc.ABC):  # noqa: B024
 
     @property
     def properties(self) -> dict[str, Any]:
-        """Return a new dictionary of the edge properties; its values
-        are the objects the storage holds.
+        """Return a new dictionary of the edge properties.
+
+        Its values are the objects the storage holds.
 
         Raises:
             EdgeNotFoundError: If the edge was removed.

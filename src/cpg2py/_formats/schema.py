@@ -24,8 +24,11 @@ _NO_PROPERTIES: dict[str, PropertySpec] = {}
 
 
 class JoernSchema:
-    """The node labels, properties, edge types, edge properties and
-    property defaults of one Joern version."""
+    """The schema of one Joern version.
+
+    It holds node labels, properties, edge types, edge properties and
+    property defaults.
+    """
 
     def __init__(
         self,
@@ -34,9 +37,12 @@ class JoernSchema:
         edges: Mapping[str, str | None],
         defaults: Mapping[str, Any],
     ) -> None:
-        """Initialize from node labels in node kind order, with the
-        PropertySpec of each of their properties, from edge types
-        with their edge property key, and from property defaults."""
+        """Initialize the Joern schema.
+
+        Supply node labels in node kind order with the PropertySpec of
+        each property, edge types with their edge property keys and
+        property defaults.
+        """
         self._version = version
         self._node_labels = tuple(nodes)
         self._edge_types = tuple(edges)
@@ -134,8 +140,10 @@ class JoernSchema:
         return self._nodes.get(label, _NO_PROPERTIES).get(name)
 
     def properties(self, label: str) -> Mapping[str, PropertySpec]:
-        """Return a read-only view of the specs of every property of
-        label."""
+        """Return a read-only view of the property specifications.
+
+        The view covers every property of label.
+        """
         # The view is built here and not kept: a kept mappingproxy
         # would bar pickling and deep copy of the schema.
         return MappingProxyType(self._nodes.get(label, _NO_PROPERTIES))

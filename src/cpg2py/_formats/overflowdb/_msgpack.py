@@ -14,7 +14,7 @@ import struct
 from collections.abc import Callable
 from typing import Any
 
-from ._decode import DecodeError
+from ._exceptions import DecodeError
 
 # Fixed-width types: first byte -> struct format of the value after it.
 _FIXED = {
@@ -96,8 +96,10 @@ class Unpacker:
         return self._typed(first)
 
     def _typed(self, first: int) -> Any:
-        """Read the rest of a value whose first byte only names its
-        type."""
+        """Read the rest of a value after its first byte.
+
+        The first byte specifies only the type.
+        """
         if first == _NIL:
             return None
         if first in (_FALSE, _TRUE):

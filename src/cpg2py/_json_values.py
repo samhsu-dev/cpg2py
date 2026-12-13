@@ -4,9 +4,12 @@ from __future__ import annotations
 
 
 class Serializing:
-    """Context manager that raises the ValueError of the json module
-    for a value that holds itself as the TypeError of a value that is
-    not JSON-serializable. A UnicodeError of the file is kept."""
+    """A context manager for JSON serialization errors.
+
+    It converts the json module's ValueError for a value that holds
+    itself to the TypeError for a value that is not JSON-serializable.
+    It preserves a UnicodeError from the file.
+    """
 
     def __enter__(self) -> None:
         return None

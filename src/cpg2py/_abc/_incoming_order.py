@@ -1,5 +1,8 @@
-"""The order in which the incoming slices of a base layer take the
-edges: the edges the supplied incoming orders name, then the others."""
+"""Edge order in the incoming slices of a base layer.
+
+The edges named by the supplied incoming orders come first, followed by
+the others.
+"""
 
 from __future__ import annotations
 
@@ -13,8 +16,9 @@ _NO_EDGE = -1  # stands for the edge index of a named edge not found yet
 
 
 def incoming_order(recorded: Recorded, out: Outgoing) -> list[int]:
-    """Return the edge indices in the order the incoming slices take
-    them: the named edges in call and source order, then the other
+    """Return edge indices in incoming slice order.
+
+    Named edges come first in call and source order, then the other
     edges in edge index order. When no edge key is recorded, the
     parallel edges of out take the edge keys 0, 1, ... in edge index
     order.
@@ -36,8 +40,10 @@ def incoming_order(recorded: Recorded, out: Outgoing) -> list[int]:
 
 
 class _Matching:
-    """Matches the named edges with the edge indices of one base
-    layer."""
+    """A matcher for the named edges of one base layer.
+
+    It matches each named edge with its edge index.
+    """
 
     def __init__(self, recorded: Recorded, out: Outgoing) -> None:
         added_src = recorded.src
@@ -54,8 +60,10 @@ class _Matching:
         self._missing = (recorded.named_count, 0, 0)
 
     def match(self, etype: str, group: array[int]) -> None:
-        """Place the edges of one edge type, whose edge indices group
-        holds in edge index order."""
+        """Place the edges of one edge type.
+
+        The argument group holds their edge indices in edge index order.
+        """
         nodes, out_src, out_dst = self._nodes, self._out_src, self._out_dst
         # Source and target form the key source * nodes + target.
         keys = [out_src[e] * nodes + out_dst[e] for e in group]
@@ -76,8 +84,10 @@ class _Matching:
     def _parallel(
         self, keys: list[int], group: array[int], first: dict[int, int]
     ) -> dict[int, deque[int]]:
-        """Return, per key of parallel edges, its edges other than the
-        first in edge index order."""
+        """Return the remaining parallel edges for each key.
+
+        Exclude the first edge in edge index order for each key.
+        """
         later: dict[int, deque[int]] = {}
         for key, e in zip(keys, group, strict=True):
             if first[key] != e:
@@ -98,9 +108,11 @@ class _Matching:
         first: dict[int, int],
         later: dict[int, deque[int]],
     ) -> None:
-        """Give each named edge of one edge type, given as its source
-        node indices, target node indices and positions, its edge
-        index, taking the index out of first or later."""
+        """Assign an edge index to each named edge of one edge type.
+
+        The source node indices, target node indices and positions
+        specify the edges. Take each index out of first or later.
+        """
         nodes = self._nodes
         in_src, in_dst, in_pos = named_edges
         keys = [s * nodes + d for s, d in zip(in_src, in_dst, strict=True)]
